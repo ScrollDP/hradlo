@@ -21,6 +21,12 @@ Takhle nakreslíte kolej:
 Konec koleje se chytí nejbližší větve výhybky nebo konce jiné koleje. Místo ukáže kroužek. S klávesou
 `Alt` se kolej nepřichytává. Skoro vodorovnou nebo svislou kolej Hradlo samo narovná.
 
+Staniční kolej se šikmými konci nakreslíte jako jednu kolej:
+
+1. Klikněte na větev první výhybky.
+2. Klikněte na oba rohy koleje. Hradlo je srovná do směru větví.
+3. Dvojklikněte na větev druhé výhybky.
+
 Když konec koleje leží uprostřed jiné koleje, Hradlo tam výhybku přidá samo. Ručně výhybku přidáte
 tak, že kliknete na „+ Výhybka“ a potom do plánku. Ke každé větvi výhybky dotáhněte
 kolej. Větev bez koleje označí žlutý kroužek. Výhybku s takovou větví Hradlo nemůže použít. Dvě
@@ -38,6 +44,9 @@ Koleje se můžou křížit. Tyto věci úprava plánu odmítne a napíše důvo
 - návěstidlo na výhybce
 
 Když něco na takové místo přesunete, Hradlo to vrátí zpátky.
+
+Když umístíte návěstidlo blízko koleje, Hradlo ho posune přesně na ni. Stejně to funguje, když
+návěstidlo nebo výhybku táhnete. S klávesou `Alt` se nepřichytí.
 
 Vybranou výhybku, návěstidlo nebo kolej otočíte klávesou `R`. Návěstidlo pak platí pro opačný směr.
 Kolej se otočí o 90 stupňů.

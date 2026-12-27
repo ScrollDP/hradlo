@@ -22,6 +22,12 @@ Das Ende eines Gleises rastet am nächsten Strang einer Weiche oder am Ende eine
 Ein Ring zeigt die Stelle. Mit der Taste `Alt` rastet das Gleis nicht ein. Ein fast
 waagerechtes oder senkrechtes Gleis richtet Hradlo gerade aus.
 
+Ein Bahnhofsgleis mit schrägen Enden zeichnen Sie als ein Gleis:
+
+1. Klicken Sie auf den Strang der ersten Weiche.
+2. Klicken Sie auf die beiden Ecken des Gleises. Hradlo richtet sie nach den Strängen aus.
+3. Doppelklicken Sie auf den Strang der zweiten Weiche.
+
 Liegt das Ende eines Gleises in der Mitte eines anderen Gleises, setzt Hradlo dort eine Weiche ein. Um
 eine Weiche von Hand einzusetzen, klicken Sie auf „+ Weiche“ und dann in den Gleisplan. Zeichnen Sie ein
 Gleis an jeden Strang der Weiche. Ein gelber Ring markiert einen Strang ohne Gleis. Eine Weiche mit
@@ -40,6 +46,9 @@ Gleise dürfen sich kreuzen. Diese Dinge lehnt Hradlo beim Bearbeiten ab und nen
 - ein Signal auf einer Weiche
 
 Verschieben Sie etwas an eine solche Stelle, setzt Hradlo es zurück.
+
+Setzen Sie ein Signal nahe an ein Gleis, rückt Hradlo es genau auf das Gleis. Das gilt auch, wenn Sie
+ein Signal oder eine Weiche ziehen. Mit der Taste `Alt` rastet es nicht ein.
 
 Die Taste `R` dreht die ausgewählte Weiche, das Signal oder das Gleis. Ein Signal gilt dann für die
 Gegenrichtung. Ein Gleis dreht sich um 90 Grad.

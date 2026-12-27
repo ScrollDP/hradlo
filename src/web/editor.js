@@ -411,18 +411,51 @@ class Editor {
     const b = planPoint(e.clientX, e.clientY);
     this.caught = null;
     if (snap) {
+      const at = [b.x, b.y], q = this.drawing && this.drawing[this.drawing.length - 1];
+      if (q && gapOf(q, at) < MEET) return [...q];
+      // the switch where this piece of the track starts must not take its other end back
+      const own = q ? this.p.switches.flatMap(v => v.symbols).map(m => [[m.x, m.y], ...legEnds(m)]).filter(m => m.some(l => gapOf(l, q) <= MEET)).flat() : [];
       // the nearest one counts; free legs of switches and their centers before ends of tracks
       const ends = [...freeLegs(this.p, line), ...this.p.switches.flatMap(v => v.symbols.map(z => [z.x, z.y])),
-        ...this.p.sections.flatMap(u => u.lines).flatMap(c => [0, c.length - 1].filter(k => c !== line || k !== i).map(k => c[k]))];
+        ...this.p.sections.flatMap(u => u.lines).flatMap(c => [0, c.length - 1].filter(k => c !== line || k !== i).map(k => c[k]))]
+        .filter(k => !q || ![q, ...own].some(o => gapOf(o, k) < .5));
       // on a small plan it catches from the same distance on the screen
       const reach = Math.min(24, Math.max(SNAP, 16 / canvas.getScreenCTM().a));
-      const [k] = ends.map(k => [gapOf(k, [b.x, b.y]), k]).filter(k => k[0] < reach).sort((a, b) => a[0] - b[0]);
+      const [k] = ends.map(k => [gapOf(k, at), k]).filter(k => k[0] < reach).sort((a, b) => a[0] - b[0]);
+      const [corner] = q ? this.corners(q, at, reach).map(c => [gapOf(c, at), c]).sort((a, b) => a[0] - b[0]) : [];
+      if (corner && (!k || corner[0] < k[0])) return corner[1];
       if (k) return [...this.caught = k[1]];
       // a branch has to start exactly on the track, which may lie off the grid
       const x = Math.round(b.x / GRID) * GRID, y = this.trackY([x, b.y], line);
-      if (y !== b.y && Math.abs(y - b.y) < 8) return [x, y];
+      if (y !== b.y && Math.abs(y - b.y) < 8) {
+        // a slanted piece ends in the direction that a leg of a switch has
+        const slanted = q && q[0] + Math.sign(b.x - q[0]) * Math.abs(y - q[1]) / 2;
+        return [q && y !== q[1] && Math.abs(slanted - b.x) <= 8 ? slanted : x, y];
+      }
     }
     return [Math.round(b.x / GRID) * GRID, Math.round(b.y / GRID) * GRID];
+  }
+
+  /// Corners near `at` with which the track drawn from `q` goes exactly in the direction of a leg of a switch
+  corners(q, at, reach) {
+    const legs = this.p.switches.flatMap(v => v.symbols).flatMap(m => legEnds(m).map(l => ({l, center:[m.x, m.y], d:[l[0] - m.x, l[1] - m.y]})));
+    const lines = this.p.sections.flatMap(u => u.lines), found = [];
+    // before the leg where the track is going to end
+    for (const {l, d} of legs) if (d[1] && (q[1] - l[1]) * d[1] > 0) {
+      const c = [l[0] + (q[1] - l[1]) * d[0] / d[1], q[1]];
+      if (gapOf(c, at) < reach && gapOf(c, q) > MEET) found.push(c);
+    }
+    // behind the leg where it starts, or on a track where a switch is going to be added
+    const from = legs.find(({l}) => gapOf(l, q) <= MEET), branches = lines.some(c => c.slice(1).some((b, k) => b[1] === c[k][1] && gapOf(nearestOn(q, c[k], b), q) < .5));
+    const base = from ? from.center[1] : q[1];
+    // as high as another track there, or by the grid counted from the track with the switch
+    const heights = lines.flatMap(c => c.slice(1).filter((b, k) => b[1] === c[k][1]).map(b => b[1])).filter(y => Math.abs(y - at[1]) <= GRID / 2);
+    const y = heights.sort((a, b) => Math.abs(a - at[1]) - Math.abs(b - at[1]))[0] ?? base + Math.round((at[1] - base) / GRID) * GRID;
+    for (const d of from ? [from.d] : branches ? [[10, 20], [-10, 20], [10, -20], [-10, -20]] : []) if ((y - q[1]) * d[1] > 0) {
+      const beside = Math.abs((at[0] - q[0]) * d[1] - (at[1] - q[1]) * d[0]) / Math.hypot(...d);
+      if (beside <= (from ? 8 : 5)) found.push([q[0] + (y - q[1]) * d[0] / d[1], y]);
+    }
+    return found;
   }
 
   /// A ring where the end of the track joins a switch or another track
@@ -458,8 +491,8 @@ class Editor {
       }
       this.addSwitch(this.newSymbol(b));
     } else if (this.tool === "signal") {
-      const y = this.trackY(b);
-      if (this.place(p => p.signals.push({name:say(`Signal ${p.signals.length + 1}`, `Návěstidlo ${p.signals.length + 1}`, `Signal ${p.signals.length + 1}`), x:b[0], y, left:false, shunting:false, stop:null, proceed:{}, distant:false}))) this.select("signals", this.p.signals.length - 1);
+      const [x, y] = e.altKey ? b : this.onTrack(b, 20);
+      if (this.place(p => p.signals.push({name:say(`Signal ${p.signals.length + 1}`, `Návěstidlo ${p.signals.length + 1}`, `Signal ${p.signals.length + 1}`), x, y, left:false, shunting:false, stop:null, proceed:{}, distant:false}))) this.select("signals", this.p.signals.length - 1);
     } else if (this.tool === "turntable") {
       this.change(p => {
         const names = new Set((p.turntables ||= []).map(t => t.name)), base = say("Turntable", "Točna", "Drehscheibe");
@@ -497,8 +530,12 @@ class Editor {
     const dx = b[0] - t.from[0], dy = b[1] - t.from[1];
     if (t.c !== undefined) v.lines[t.c] = this.bent(o.lines[t.c], t.b, b, v.lines[t.c]);
     else if (this.sel.list === "sections") v.lines = o.lines.map(c => c.map(p => [p[0] + dx, p[1] + dy]));
-    else if (this.sel.list === "switches") Object.assign(v.symbols[t.z], {x:o.symbols[t.z].x + dx, y:o.symbols[t.z].y + dy});
-    else { v.x = o.x + dx; v.y = o.y + dy; }
+    else {
+      // a click without a move changes nothing
+      const from = this.sel.list === "switches" ? o.symbols[t.z] : o, q = [from.x + dx, from.y + dy], stays = !dx && !dy || e.altKey;
+      const [x, y] = stays ? q : this.sel.list === "switches" ? this.onBranch(q) : this.sel.list === "signals" ? this.onTrack(q, SNAP) : q;
+      Object.assign(this.sel.list === "switches" ? v.symbols[t.z] : v, {x, y});
+    }
     t.moved = JSON.stringify(this.p) !== t.original;
     this.drawCanvas(); this.showCaught(); canvas.setPointerCapture(this.pointer);
     t.before ||= collisions(JSON.parse(t.original));
@@ -548,6 +585,25 @@ class Editor {
       if (a[1] === b[1] && x >= Math.min(a[0], b[0]) - 20 && x <= Math.max(a[0], b[0]) + 20 && d < n[0]) n = [d, a[1]];
     });
     return n[1];
+  }
+  /// The place on the nearest track, whatever its direction, or the point itself when no track is within
+  /// `reach`. Tracks may lie off the grid, so a signal or a switch moved only by the grid would miss them.
+  onTrack(q, reach) {
+    let best = null, near = reach;
+    for (const c of this.p.sections.flatMap(u => u.lines)) c.slice(1).forEach((b, i) => {
+      const a = c[i], gap = gapOf(nearestOn(q, a, b), q);
+      if (gap < near && gapOf(a, b)) { near = gap; best = [a, b]; }
+    });
+    if (!best) return q;
+    // along the track it keeps its place in the grid
+    const [a, b] = best, k = Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]) ? 0 : 1, t = Math.max(0, Math.min(1, (q[k] - a[k]) / (b[k] - a[k])));
+    return [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+  }
+  /// The same for a switch: it belongs first of all to the place where tracks meet
+  onBranch(q) {
+    const ends = this.p.sections.flatMap(u => u.lines).flatMap(c => [c[0], c[c.length - 1]]);
+    const [end] = ends.map(e => [gapOf(e, q), e]).filter(e => e[0] < GRID).sort((a, b) => a[0] - b[0]);
+    return end ? end[1] : this.onTrack(q, SNAP);
   }
   /// New switch symbol; guesses the branch direction from a slanted track nearby. If it fits the
   /// track there in no direction, the track is a slanted one.

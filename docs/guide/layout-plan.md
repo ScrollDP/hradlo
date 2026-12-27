@@ -22,6 +22,12 @@ The end of a track catches on the nearest leg of a switch or on the end of a dif
 shows the place. To draw without this, hold the key `Alt`. If a track is nearly horizontal or
 vertical, Hradlo makes it straight.
 
+You can draw a station track with slanted ends as one track. To do this:
+
+1. Click the leg of the first switch.
+2. Click the two corners of the track. Hradlo puts them in the direction of the legs.
+3. Double-click the leg of the second switch.
+
 If the end of a track lies in the middle of a different track, Hradlo adds a switch there. To add a
 switch by hand, click "+ Switch" and then click the plan. Draw a track to each leg of the switch. A
 yellow ring marks a leg without a track. Hradlo cannot use a switch that has such a leg. You can
@@ -39,6 +45,9 @@ Tracks can cross. The editor refuses these things and tells you the reason:
 - a signal on a switch
 
 If you move something to such a place, Hradlo puts it back.
+
+If you put a signal near a track, Hradlo moves it exactly onto the track. The same applies when you
+drag a signal or a switch. To drag without this, hold the key `Alt`.
 
 To turn the selected switch, signal or track, press `R`. A signal then applies to the opposite
 direction. A track turns by 90 degrees.
