@@ -69,8 +69,16 @@ jobs:
           cargo fmt --all --check
           cargo clippy --workspace --all-targets -- -D warnings
 
+      # what has failed is shown on the page of the run, the whole log needs an account
       - name: Tests
-        run: cargo test --workspace --no-fail-fast
+        run: |
+          cargo test --workspace --no-fail-fast 2>&1 | tee tests.log && exit 0
+          sed $'s/\x1b\\[[0-9;]*m//g' tests.log | tr -d '\r' > plain.log
+          for test in $(sed -n 's/^test \(.*\) \.\.\. FAILED$/\1/p' plain.log); do
+            text=$(grep -F -A 12 -- "---- $test stdout ----" plain.log | cut -c 1-600 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error::$text"
+          done
+          exit 1
 
       - name: Package
         env:
