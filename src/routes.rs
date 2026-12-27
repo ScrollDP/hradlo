@@ -8,6 +8,7 @@
 //! Nothing here depends on one particular layout.
 
 use crate::lang::pick;
+use crate::mistakes::{Mistake, Repair};
 use crate::tr;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -190,7 +191,7 @@ struct Node {
 pub struct Tracks {
     pub routes: Vec<Route>,
     /// Mistakes in the drawing, for the user.
-    pub problems: Vec<String>,
+    pub problems: Vec<Mistake>,
     sections: Vec<usize>,
     edges: Vec<Edge>,
     nodes: Vec<Node>,
@@ -323,11 +324,34 @@ fn leg_ends(m: &SwitchSymbol) -> [Point; 3] {
     })
 }
 
+/// Legs of a switch symbol over which the track leads or at whose ends it ends.
+fn covered_legs(m: &SwitchSymbol, line: &[Point]) -> [bool; 3] {
+    let (center, legs) = ([m.x, m.y], directions(m));
+    let mut covers = [false; 3];
+    for w in line.windows(2) {
+        let (gap, t) = project(center, w[0], w[1]);
+        let q = along(w[0], w[1], t);
+        // every track that leaves the middle belongs to the leg with the nearest direction
+        for e in w.iter().filter(|e| gap <= REACH && distance(**e, q) > SNAP) {
+            let fits = legs.map(|l| dot(l, unit(sub(*e, q))));
+            let best = (0..3).max_by(|a, b| fits[*a].total_cmp(&fits[*b]));
+            if let Some(best) = best.filter(|&b| fits[b] > 0.3) {
+                covers[best] = true;
+            }
+        }
+    }
+    for end in line.first().into_iter().chain(line.last()) {
+        for (covered, leg) in covers.iter_mut().zip(leg_ends(m)) {
+            *covered |= distance(*end, leg) <= SNAP;
+        }
+    }
+    covers
+}
+
 /// Sensors of the section in which a switch lies: the one whose track leads over it, or else the
 /// one at its points. The neighbors do not count, a train standing there must not block the
 /// switch. The editor does the same (`sensorsUnder`).
 pub fn sensors_under(plan: &Plan, m: &SwitchSymbol) -> Vec<u16> {
-    let (center, legs, ends) = ([m.x, m.y], directions(m), leg_ends(m));
     // sensor and which legs its track covers
     let mut found: Vec<(u16, [bool; 3])> = Vec::new();
     for section in &plan.sections {
@@ -336,24 +360,8 @@ pub fn sensors_under(plan: &Plan, m: &SwitchSymbol) -> Vec<u16> {
         };
         let mut covers = [false; 3];
         for line in &section.lines {
-            for w in line.windows(2) {
-                let (gap, t) = project(center, w[0], w[1]);
-                let q = along(w[0], w[1], t);
-                for e in w
-                    .iter()
-                    .filter(|e| gap <= REACH && distance(**e, q) > REACH / 2.0)
-                {
-                    let fits = legs.map(|l| dot(l, unit(sub(*e, q))));
-                    let best = (0..3)
-                        .max_by(|a, b| fits[*a].total_cmp(&fits[*b]))
-                        .unwrap_or(0);
-                    covers[best] |= fits[best] > 0.3;
-                }
-            }
-            for e in line.first().into_iter().chain(line.last()) {
-                for (covered, end) in covers.iter_mut().zip(&ends) {
-                    *covered |= distance(*e, *end) <= REACH / 2.0;
-                }
+            for (c, own) in covers.iter_mut().zip(covered_legs(m, line)) {
+                *c |= own;
             }
         }
         if covers.contains(&true) {
@@ -370,6 +378,35 @@ pub fn sensors_under(plan: &Plan, m: &SwitchSymbol) -> Vec<u16> {
         (true, false) => points,
         _ => found.iter().take(1).map(|x| x.0).collect(),
     }
+}
+
+/// Ends of those legs of switches where neither a track nor another switch follows, with the
+/// indexes of the switch and of its symbol. The editor marks the same ones (`freeLegs`).
+fn free_legs(plan: &Plan) -> Vec<(usize, usize, Point)> {
+    let lines: Vec<&Vec<Point>> = plan.sections.iter().flat_map(|u| &u.lines).collect();
+    let switches = plan.switches.iter().enumerate();
+    let symbols = switches.flat_map(|(i, v)| {
+        let own = v.symbols.iter().enumerate();
+        own.map(move |(k, m)| (i, k, m))
+    });
+    let symbols: Vec<(usize, usize, &SwitchSymbol)> = symbols.collect();
+    let mut free = vec![];
+    for (i, k, m) in &symbols {
+        let mut taken = [false; 3];
+        for line in &lines {
+            for (t, c) in taken.iter_mut().zip(covered_legs(m, line)) {
+                *t |= c;
+            }
+        }
+        for (leg, _) in leg_ends(m).into_iter().zip(taken).filter(|l| !l.1) {
+            let others = symbols.iter().filter(|o| (o.0, o.1) != (*i, *k));
+            let mut ends = others.flat_map(|o| leg_ends(o.2));
+            if !ends.any(|e| distance(e, leg) <= SNAP) {
+                free.push((*i, *k, leg));
+            }
+        }
+    }
+    free
 }
 
 /// Tracks under those legs of switches where the user has drawn none: up to the end of a track
@@ -461,15 +498,19 @@ impl Tracks {
         let Some(mut t) = Self::joined(plan) else {
             return Tracks {
                 sections: (0..plan.sections.len()).collect(),
-                problems: vec![tr!(
-                    "the plan is too complicated",
-                    "plán je příliš složitý",
-                    "der Gleisplan ist zu kompliziert"
-                )],
+                problems: vec![Mistake {
+                    text: pick(
+                        "the plan is too complicated",
+                        "plán je příliš složitý",
+                        "der Gleisplan ist zu kompliziert",
+                    )
+                    .into(),
+                    ..Mistake::default()
+                }],
                 ..Tracks::default()
             };
         };
-        t.check_branches();
+        t.check_branches(plan);
         if plan.by_sections {
             // a signal among switches must not stop a train there
             let runs = t.waiting_tracks(plan);
@@ -564,11 +605,66 @@ impl Tracks {
             .collect()
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.edges.is_empty()
+    }
+
+    /// Does a track lead from the section to another one?
+    pub fn is_joined(&self, section: usize) -> bool {
+        let section = self.sections[section];
+        let leaves = |e: usize| self.leaves((e, true)) || self.leaves((e, false));
+        (0..self.edges.len()).any(|e| self.edges[e].section == section && leaves(e))
+    }
+
+    /// Does the section end at a branching without a switch? Nothing can ride over that.
+    pub fn lacks_switch(&self, section: usize) -> bool {
+        let own = |e: &&Edge| e.section == self.sections[section];
+        let mut nodes = self.edges.iter().filter(own).flat_map(|e| e.nodes);
+        nodes.any(|n| {
+            let node = &self.nodes[n];
+            node.edges.len() == 3 && node.switch.is_none()
+        })
+    }
+
+    /// The node where a drawn point has ended up.
+    fn node_at(&self, p: Point) -> Option<usize> {
+        let drawn = (0..self.nodes.len()).filter(|&n| !self.nodes[n].edges.is_empty());
+        let near = drawn.map(|n| (distance(self.place(n, self.nodes[n].edges[0]), p), n));
+        near.filter(|x| x.0 <= SNAP)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|x| x.1)
+    }
+
+    /// Ends of tracks to which nothing is connected, except in dead ends.
+    pub fn loose_ends(&self, plan: &Plan) -> Vec<(usize, Point)> {
+        let open = plan.sections.iter().enumerate().filter(|u| !u.1.dead_end);
+        let ends = open.flat_map(|(i, u)| {
+            let ends = u.lines.iter().flat_map(|l| [l.first(), l.last()]);
+            ends.flatten().map(move |&p| (i, p))
+        });
+        let alone = |p: Point| {
+            self.node_at(p)
+                .is_some_and(|n| self.nodes[n].edges.len() == 1)
+        };
+        ends.filter(|e| alone(e.1)).collect()
+    }
+
+    /// Connected pieces of the tracks of its sensor to which the drawn section belongs.
+    pub fn pieces(&self, plan: &Plan, section: usize) -> BTreeSet<usize> {
+        let nodes = plan.sections[section]
+            .lines
+            .iter()
+            .filter_map(|l| l.first());
+        let nodes = nodes.filter_map(|&p| self.node_at(p));
+        let edges = nodes.flat_map(|n| self.nodes[n].edges.iter().map(|&e| &self.edges[e]));
+        let own = edges.filter(|e| e.section == self.sections[section]);
+        own.map(|e| e.piece).collect()
+    }
+
     /// Why no route leads from the section, if it is clear from the drawing.
     pub fn why_no_route(&self, plan: &Plan, section: usize) -> Option<&'static str> {
         let own = || (0..self.edges.len()).filter(|&e| self.edges[e].section == section);
-        let leaves = |e: usize| self.leaves((e, true)) || self.leaves((e, false));
-        if !own().any(leaves) {
+        if !self.is_joined(section) {
             return Some(pick(
                 "it is not connected to any other track",
                 "není spojená s žádnou další kolejí",
@@ -782,9 +878,50 @@ impl Tracks {
         }
     }
 
+    /// Edges of the node that belong to the points, the straight and the diverging leg of the
+    /// symbol, and how well they fit together. None = the symbol is turned otherwise.
+    fn legs_at(&self, n: usize, m: &SwitchSymbol) -> Option<(f64, [usize; 3])> {
+        let e = &self.nodes[n].edges;
+        let fit = |edge: usize, d: Point| dot(self.direction(n, edge), d);
+        let [stem, straight, diverging] = directions(m);
+        let mut best: Option<(f64, [usize; 3])> = None;
+        for &a in e {
+            for &b in e.iter().filter(|&&b| b != a) {
+                for &c in e.iter().filter(|&&c| c != a && c != b) {
+                    let f = [fit(a, stem), fit(b, straight), fit(c, diverging)];
+                    let sum: f64 = f.iter().sum();
+                    if f.iter().all(|&x| x > 0.3) && best.is_none_or(|x| sum > x.0) {
+                        best = Some((sum, [a, b, c]));
+                    }
+                }
+            }
+        }
+        best
+    }
+
+    /// A symbol at the node turned as its tracks lead, and how well it fits.
+    fn fitting_symbol(&self, n: usize, [x, y]: Point) -> Option<(f64, SwitchSymbol)> {
+        let turned = (0..8).map(|i| SwitchSymbol {
+            x,
+            y,
+            right: i & 1 == 0,
+            down: i & 2 == 0,
+            slanted: i & 4 != 0,
+        });
+        let fits = turned.filter_map(|m| Some((self.legs_at(n, &m)?.0, m)));
+        fits.max_by(|a, b| a.0.total_cmp(&b.0))
+    }
+
     fn place_switches(&mut self, plan: &Plan) {
-        for v in &plan.switches {
-            for m in &v.symbols {
+        let free = free_legs(plan);
+        for (i, v) in plan.switches.iter().enumerate() {
+            for (k, m) in v.symbols.iter().enumerate() {
+                let mistake = |text: String| Mistake {
+                    text,
+                    at: Some([m.x, m.y]),
+                    item: Some(("switches", i)),
+                    repair: None,
+                };
                 let node = (0..self.nodes.len())
                     .filter(|&n| self.nodes[n].edges.len() >= 3)
                     .map(|n| {
@@ -793,58 +930,65 @@ impl Tracks {
                     })
                     .filter(|x| x.0 <= REACH)
                     .min_by(|a, b| a.0.total_cmp(&b.0));
+                let name = match v.name.as_str() {
+                    "" => pick("a switch", "výhybka", "eine Weiche"),
+                    name => name,
+                };
                 let name = tr!(
-                    "switch {} (address {})",
-                    "výhybka {} (adresa {})",
-                    "Weiche {} (Adresse {})",
-                    v.name,
+                    "{name} (address {})",
+                    "{name} (adresa {})",
+                    "{name} (Adresse {})",
                     v.address
                 );
                 let Some((_, n)) = node else {
-                    self.problems.push(tr!(
-                        "{name} does not lie where the tracks branch",
-                        "{name} neleží na rozvětvení kolejí",
-                        "{name} liegt nicht an einer Gleisverzweigung"
-                    ));
+                    let leg = free.iter().find(|f| (f.0, f.1) == (i, k));
+                    self.problems.push(match leg {
+                        Some(leg) => Mistake {
+                            at: Some(leg.2),
+                            ..mistake(tr!(
+                                "{name} does not have a track at every leg",
+                                "{name} nemá kolej u každé větve",
+                                "{name} hat nicht an jedem Strang ein Gleis"
+                            ))
+                        },
+                        None => mistake(tr!(
+                            "{name} does not lie where the tracks branch",
+                            "{name} neleží na rozvětvení kolejí",
+                            "{name} liegt nicht an einer Gleisverzweigung"
+                        )),
+                    });
                     continue;
                 };
                 if self.nodes[n].switch.is_some() {
-                    self.problems.push(tr!(
+                    self.problems.push(mistake(tr!(
                         "{name} lies at the same place as another one",
                         "{name} leží na stejném místě jako jiná",
                         "{name} liegt an derselben Stelle wie eine andere Weiche"
-                    ));
+                    )));
                     continue;
                 }
-                let e = &self.nodes[n].edges;
-                let fit = |edge: usize, d: Point| dot(self.direction(n, edge), d);
-                let [stem, straight, diverging] = directions(m);
-                let mut best: Option<(f64, [usize; 3])> = None;
-                for &a in e {
-                    for &b in e.iter().filter(|&&b| b != a) {
-                        for &c in e.iter().filter(|&&c| c != a && c != b) {
-                            let f = [fit(a, stem), fit(b, straight), fit(c, diverging)];
-                            let sum: f64 = f.iter().sum();
-                            if f.iter().all(|&x| x > 0.3) && best.is_none_or(|x| sum > x.0) {
-                                best = Some((sum, [a, b, c]));
-                            }
-                        }
-                    }
+                let legs = self.legs_at(n, m);
+                let turned = self.fitting_symbol(n, [m.x, m.y]);
+                // turned otherwise it may still find three legs, but not those that belong together
+                let fit = legs.map_or(f64::MIN, |l| l.0 + 0.25);
+                let turned = turned.filter(|t| t.0 > fit);
+                if turned.is_some() || legs.is_none() {
+                    self.problems.push(Mistake {
+                        repair: turned.map(|t| Repair::Turn(k, t.1)),
+                        ..mistake(tr!(
+                            "{name} is turned otherwise than the tracks under it",
+                            "{name} je natočená jinak než koleje pod ní",
+                            "{name} ist anders gedreht als die Gleise darunter"
+                        ))
+                    });
                 }
-                match best {
-                    Some((_, [stem, straight, diverging])) => {
-                        self.nodes[n].switch = Some(Switch {
-                            address: v.address,
-                            stem,
-                            straight,
-                            diverging,
-                        })
-                    }
-                    None => self.problems.push(tr!(
-                        "{name} is turned otherwise than the tracks under it",
-                        "{name} je natočená jinak než koleje pod ní",
-                        "{name} ist anders gedreht als die Gleise darunter"
-                    )),
+                if let Some((_, [stem, straight, diverging])) = legs {
+                    self.nodes[n].switch = Some(Switch {
+                        address: v.address,
+                        stem,
+                        straight,
+                        diverging,
+                    });
                 }
             }
         }
@@ -874,12 +1018,17 @@ impl Tracks {
                     }
                 });
             let Some((n, (_, t))) = near else {
-                self.problems.push(tr!(
-                    "signal {} does not lie on a track",
-                    "návěstidlo {} neleží na koleji",
-                    "Signal {} liegt nicht auf einem Gleis",
-                    s.name
-                ));
+                self.problems.push(Mistake {
+                    text: tr!(
+                        "signal {} does not lie on a track",
+                        "návěstidlo {} neleží na koleji",
+                        "Signal {} liegt nicht auf einem Gleis",
+                        s.name
+                    ),
+                    at: Some([s.x, s.y]),
+                    item: Some(("signals", i)),
+                    repair: None,
+                });
                 continue;
             };
             // the program puts its own ones close to the end to which they belong
@@ -916,7 +1065,7 @@ impl Tracks {
         }
     }
 
-    fn check_branches(&mut self) {
+    fn check_branches(&mut self, plan: &Plan) {
         for n in 0..self.nodes.len() {
             let node = &self.nodes[n];
             if node.edges.len() < 3 || node.switch.is_some() {
@@ -925,11 +1074,24 @@ impl Tracks {
             // a plain crossing is fine: every track continues straight on
             if node.edges.iter().any(|&e| self.opposite(n, e).is_none()) {
                 let [x, y] = self.place(n, node.edges[0]);
-                self.problems.push(tr!(
-                    "the tracks branch at {x:.0}, {y:.0}, but there is no switch",
-                    "v místě {x:.0}, {y:.0} se koleje větví, ale není tam výhybka",
-                    "bei {x:.0}, {y:.0} verzweigen sich die Gleise, dort ist aber keine Weiche"
-                ));
+                // a switch that is there, but turned wrong, has been reported already
+                let mut symbols = plan.switches.iter().flat_map(|v| &v.symbols);
+                if symbols.any(|m| distance([m.x, m.y], [x, y]) <= REACH) {
+                    continue;
+                }
+                let symbol = Some(n).filter(|&n| self.nodes[n].edges.len() == 3);
+                let symbol = symbol.and_then(|n| self.fitting_symbol(n, [x, y]));
+                self.problems.push(Mistake {
+                    text: pick(
+                        "the tracks branch, but there is no switch",
+                        "koleje se větví, ale není tam výhybka",
+                        "die Gleise verzweigen sich, dort ist aber keine Weiche",
+                    )
+                    .into(),
+                    at: Some([x, y]),
+                    item: None,
+                    repair: symbol.map(|s| Repair::AddSwitch(s.1)),
+                });
             }
         }
     }
@@ -1170,11 +1332,15 @@ impl Tracks {
             }
         }
         if budget == 0 {
-            self.problems.push(tr!(
-                "the plan has too many possible routes, some are missing",
-                "plán má příliš mnoho možných cest, některé chybí",
-                "der Gleisplan hat zu viele mögliche Fahrstraßen, einige fehlen"
-            ));
+            self.problems.push(Mistake {
+                text: pick(
+                    "the plan has too many possible routes, some are missing",
+                    "plán má příliš mnoho možných cest, některé chybí",
+                    "der Gleisplan hat zu viele mögliche Fahrstraßen, einige fehlen",
+                )
+                .into(),
+                ..Mistake::default()
+            });
         }
         let sees = |s: usize| plan.sections[s].sensor.is_some();
         let same = |a: &Route, b: &Route| {
@@ -1523,7 +1689,7 @@ mod tests {
     fn test_plan_matches_passages() {
         let plan = Plan::test();
         let t = Tracks::new(&plan);
-        assert_eq!(t.problems, Vec::<String>::new());
+        assert_eq!(t.problems, []);
         let mut listed: BTreeSet<Passage> =
             serde_json::from_str(include_str!("../tests/data/passages.json")).unwrap();
         // the list leaves out that a train can weave out of 34 over 33 and back
@@ -1740,7 +1906,7 @@ mod tests {
             vec![signal(80.0, 100.0, false), signal(250.0, 100.0, true)],
         );
         let t = Tracks::new(&p);
-        assert_eq!(t.problems, Vec::<String>::new());
+        assert_eq!(t.problems, []);
         assert_eq!(
             describe(&p, &t, "80"),
             [
@@ -1777,7 +1943,7 @@ mod tests {
         p.switches[0].sensors = vec![2];
         let check = |p: &Plan, first: &str| {
             let t = Tracks::new(p);
-            assert_eq!(t.problems, Vec::<String>::new());
+            assert_eq!(t.problems, []);
             assert_eq!(
                 describe(p, &t, first),
                 [
@@ -1918,7 +2084,7 @@ mod tests {
             vec![signal(220.0, 100.0, false), signal(580.0, 140.0, true)],
         );
         let t = Tracks::new(&p);
-        assert_eq!(t.problems, Vec::<String>::new());
+        assert_eq!(t.problems, []);
         let ends = |signal: &str| -> Vec<(u16, Positions)> {
             let all = describe(&p, &t, signal).into_iter();
             // a switch on the border of two sections belongs to both of them

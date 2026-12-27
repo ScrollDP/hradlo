@@ -13,7 +13,9 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::catalogue::Catalogue;
+use crate::mistakes::mistakes;
 use crate::pictures::{self, Pictures};
+use crate::plan::Plan;
 
 pub const ICON: &str = include_str!("../tools/icon.svg");
 const PAGE: &str = include_str!("web/panel.html");
@@ -46,7 +48,8 @@ const CHAPTERS: &str = include_str!("web/chapters.js");
 const BOARD: &str = include_str!("web/board.html");
 pub const LANG: &str = include_str!("web/lang.js");
 /// Where the panel posts its requests, besides plans to be saved.
-const REQUESTS: [&str; 6] = [
+const REQUESTS: [&str; 7] = [
+    "/mistakes",
     "/command",
     "/measure",
     "/check",
@@ -63,6 +66,16 @@ const MAX_FROM_DEVICE: usize = 16;
 const HEADER_TIME: Duration = Duration::from_secs(5);
 /// The same for the body from somebody who may control the layout.
 const BODY_TIME: Duration = Duration::from_secs(30);
+
+/// The page of the panel in the language of the program.
+pub fn panel_page() -> String {
+    looks::fill(&lang::page(PAGE))
+}
+
+/// The page of the departure board in the language of the program.
+pub fn board_page() -> String {
+    lang::page(BOARD)
+}
 
 pub enum Request {
     Command(String),
@@ -435,12 +448,7 @@ fn serve(
             );
             refuse(&mut s, &mut reader, length, "401 Unauthorized", why)
         }
-        ("GET", "/") => respond(
-            &mut s,
-            "200 OK",
-            "text/html",
-            &looks::fill(&lang::page(PAGE)),
-        ),
+        ("GET", "/") => respond(&mut s, "200 OK", "text/html", &panel_page()),
         // only this computer shows the code
         ("GET", "/tablet") if own && tablet.is_some() => {
             let body = tablet.map(Tablet::json).unwrap_or_default();
@@ -525,7 +533,7 @@ fn serve(
             let body = board.traffic.lock().unwrap().clone();
             respond(&mut s, "200 OK", "application/json", &body)
         }
-        ("GET", "/board") => respond(&mut s, "200 OK", "text/html", &lang::page(BOARD)),
+        ("GET", "/board") => respond(&mut s, "200 OK", "text/html", &board_page()),
         ("GET", "/departures") => {
             let body = board.departures.lock().unwrap().clone();
             respond(&mut s, "200 OK", "application/json", &body)
@@ -581,6 +589,18 @@ fn serve(
             }
             let mut body = vec![0; length];
             reader.read_exact(&mut body)?;
+            if c == "/mistakes" {
+                // a plan that is just being edited: nothing is changed or stored
+                let plan = Plan::from_json(&String::from_utf8_lossy(&body));
+                let found = plan.map(|p| mistakes(&p.with_track_ends()));
+                return match found {
+                    Ok(m) => {
+                        let m = serde_json::to_string(&m).expect("mistakes are plain data");
+                        respond(&mut s, "200 OK", "application/json", &m)
+                    }
+                    Err(e) => respond(&mut s, "409 Conflict", text, &e),
+                };
+            }
             let (tx, rx) = channel();
             let p = if let Some(address) = picture {
                 Request::Picture(address, body)

@@ -11,6 +11,7 @@ pub mod lang;
 pub mod lbserver;
 pub mod loconet;
 pub mod looks;
+pub mod mistakes;
 pub mod overview;
 pub mod pictures;
 pub mod plan;

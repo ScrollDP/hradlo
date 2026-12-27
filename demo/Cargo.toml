@@ -1,0 +1,14 @@
+[package]
+name = "hradlo-demo"
+version = "0.0.0"
+edition = "2021"
+description = "The demo on the website: Hradlo with its simulator in a browser"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+hradlo = { path = ".." }
+serde_json = "1.0.157"

@@ -2402,7 +2402,7 @@ mod tests {
     fn example_layout_runs() {
         let plan = crate::profiles::example();
         let t = crate::routes::Tracks::new(&plan);
-        assert_eq!(t.problems, Vec::<String>::new());
+        assert_eq!(t.problems, []);
         let mut z = Bench::on(plan.clone(), None);
         assert_eq!(z.r.timetable_mistakes(), "");
         z.run(5.0);

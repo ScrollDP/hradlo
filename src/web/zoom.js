@@ -54,6 +54,14 @@ function moveView(dx, dy) {
   zoom.x -= dx / scale; zoom.y -= dy / scale;
   showView();
 }
+/// Moves the plan only when the place is not in sight
+function showPlace([x, y]) {
+  const p = new DOMPoint(x, y).matrixTransform(canvas.getScreenCTM()), r = $("#plan").getBoundingClientRect();
+  if (p.x > r.left + 40 && p.x < r.right - 40 && p.y > r.top + 40 && p.y < r.bottom - 40) return;
+  stopFlight();
+  zoom.x = x; zoom.y = y;
+  showView();
+}
 const zoomAll = () => { stopFlight(); Object.assign(zoom, homeView()); showView(); };
 
 // --- the flight to a panel shows which part of the plan it is

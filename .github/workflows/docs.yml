@@ -1,10 +1,16 @@
-# Makes the website https://hradlo-app.github.io/hradlo/ from the folder docs.
+# Makes the website https://hradlo-app.github.io/hradlo/ from the folder docs, and the demo in it
+# from the last released version.
 name: Website
 
 on:
   push:
     branches: [main]
     paths: ["docs/**", "tools/build_website.sh", ".github/workflows/docs.yml"]
+  # a new release has a new demo
+  workflow_run:
+    workflows: [Build]
+    types: [completed]
+    branches: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -15,13 +21,15 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  RUSTUP_TOOLCHAIN: "1.95.0"
   MDBOOK: "0.5.4"
   MDBOOK_SHA256: 3f28de05dafca9d0f2eab99c662116b0e37b89b1d96a08f8f430b9eeae958cd7
 
 jobs:
   website:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       contents: read
       pages: write
@@ -40,6 +48,20 @@ jobs:
           tar -xzf "$file" -C "$RUNNER_TEMP/mdbook"
           rm "$file"
       - run: tools/build_website.sh "$RUNNER_TEMP/mdbook/mdbook"
+      - name: Demo of the released version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          rustup toolchain install $RUSTUP_TOOLCHAIN --profile minimal --target wasm32-wasip1
+          tag=$(gh release view --json tagName --jq .tagName)
+          git fetch --depth 1 origin "refs/tags/$tag:refs/tags/$tag"
+          git worktree add "$RUNNER_TEMP/released" "$tag"
+          if [ -f "$RUNNER_TEMP/released/tools/build_demo.sh" ]; then
+            "$RUNNER_TEMP/released/tools/build_demo.sh" "$PWD/target/book/demo"
+          else
+            # versions up to 0.2.25 have no demo, so nothing leads to it
+            sed -i -E 's|<a class="button" href="[^"]*demo/[^"]*">[^<]*</a>||' target/book/index.html target/book/cs/index.html target/book/de/index.html
+          fi
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:

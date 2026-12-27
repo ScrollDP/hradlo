@@ -21,9 +21,13 @@ Takhle nakreslíte kolej:
 Konec koleje se chytí nejbližší větve výhybky nebo konce jiné koleje. Místo ukáže kroužek. S klávesou
 `Alt` se kolej nepřichytává. Skoro vodorovnou nebo svislou kolej Hradlo samo narovná.
 
-Výhybku přidáte tak, že kliknete na „+ Výhybka“ a potom do plánku. Ke každé větvi výhybky dotáhněte
+Když konec koleje leží uprostřed jiné koleje, Hradlo tam výhybku přidá samo. Ručně výhybku přidáte
+tak, že kliknete na „+ Výhybka“ a potom do plánku. Ke každé větvi výhybky dotáhněte
 kolej. Větev bez koleje označí žlutý kroužek. Výhybku s takovou větví Hradlo nemůže použít. Dvě
 výhybky můžete dát i přímo k sobě. Když se jejich větve dotýkají, Hradlo je spojí.
+
+Nová výhybka rozdělí kolej pod sebou na dvě části. Obě části si nechají číslo snímače. Když má každá
+část vlastní snímač, zadejte druhé číslo.
 
 Koleje se můžou křížit. Tyto věci úprava plánu odmítne a napíše důvod:
 
@@ -39,11 +43,23 @@ Vybranou výhybku, návěstidlo nebo kolej otočíte klávesou `R`. Návěstidlo
 Kolej se otočí o 90 stupňů.
 
 Plán můžete nejdřív nakreslit a čísla snímačů zadat později. V úpravě plánu Hradlo zvýrazní každou
-kolej, která nemá číslo snímače. Když není nic vybrané, formulář ukazuje, kolik takových kolejí
-zbývá.
+kolej, která nemá číslo snímače.
 
 Výhybka převezme snímač koleje, na které leží, i když jeho číslo zadáte později. Když je tento snímač
 obsazený, Hradlo se před přestavením výhybky zeptá. Snímače můžete změnit ve formuláři výhybky.
+
+## Kontrola plánu
+
+Hradlo najde chyby, které brání jízdě vlaků. Jejich počet je na tlačítku „Kontrola plánu“. Takhle
+chyby opravíte:
+
+1. V úpravě plánu klikněte na „Kontrola plánu“.
+2. Klikněte na chybu. Hradlo ukáže její místo v plánku.
+3. Když je pod chybou tlačítko, klikněte na něj. Například „Přidat výhybku“ výhybku přidá.
+4. Když tam tlačítko není, opravte plán ručně.
+
+Chyba je například kolej bez čísla snímače nebo špatně natočená výhybka. Když má kolej volný konec,
+klikněte na „Je to kusá kolej“ nebo konec připojte.
 
 ## Výhybky, snímače, návěstidla a osvětlení
 

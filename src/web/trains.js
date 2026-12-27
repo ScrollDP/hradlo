@@ -308,7 +308,7 @@ const SIDES = [["left", say("to the left", "doleva", "nach links")], ["right", s
 
 class Timetable {
   constructor(address) {
-    start = null;
+    start = startTrack = null;
     const t = plan.trains.find(t => t.address === address);
     this.old = t ? address : null;
     this.t = t ? copy(t) : {address, stops:[{tracks:[], departure:"left", wait:10}], forward:true,

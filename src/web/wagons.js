@@ -96,7 +96,7 @@ function editWagon(address, draft = {}) {
     html("label", {}, say("Goes with the locomotive", "Jede s lokomotivou", "Fährt mit der Lok"), pulls), follow,
     html("div", {className:"actions"}, error,
       ...(w ? [html("button", {type:"button", className:"danger", textContent:say("Delete from the list", "Smazat ze seznamu", "Aus der Liste löschen"), onclick:() => save(p => { p.wagons = p.wagons.filter(w => w.address !== address); })}),
-        html("button", {type:"button", textContent:say("Programming…", "Programování…", "Programmierung…"), onclick:() => { o.close(); openDecoder(address); }})] : []),
+        ...(isDemo ? [] : [html("button", {type:"button", textContent:say("Programming…", "Programování…", "Programmierung…"), onclick:() => { o.close(); openDecoder(address); }})])] : []),
       html("button", {type:"button", textContent:say("Cancel", "Zrušit", "Abbrechen"), onclick:() => o.close()}),
       html("button", {className:"primary", textContent:say("Save", "Uložit", "Speichern")}))));
   if (!o.open) o.showModal();

@@ -127,7 +127,9 @@ svg .backdrop{fill:var(--plan);pointer-events:none}
 .routes .setting,.routes .releasing{stroke-dasharray:3 4}
 .routes .shunt{stroke:var(--shunt)}
 .routes .broken{stroke:var(--broken)}
-.block.target{cursor:pointer}.block.target .hit{stroke:var(--glow)}
+:is(.block.target,.block.leads){cursor:pointer}.block.target .hit{stroke:var(--glow)}
+/* a band under the track, whose own color still says whether it is occupied */
+.startline{fill:none;stroke:var(--select);stroke-width:14}
 .signal.start .mark{stroke:var(--select)!important;fill:var(--select)}.signal.start.shunting .mark{fill:none}
 .switch.locked .active{stroke:var(--route)}
 .locked.shunt .active{stroke:var(--shunt)}
@@ -292,6 +294,9 @@ form{display:grid;gap:10px;align-content:start}
 #properties{padding:12px;border-left:1px solid var(--edge);background:var(--panel);overflow:auto}
 form h3{margin:0;font-size:14px;font-weight:600;color:var(--heading)} form p{margin:0;color:var(--muted)}
 form label{display:grid;gap:3px}
+#tools .wrong{color:var(--missing)}.mistakes{display:grid;gap:8px;justify-items:start}.mistakes:empty{display:none}.mistakes h4{margin:0}
+.mistakes ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}.mistakes li{display:grid;gap:6px;justify-items:start}
+.mistakes .plain{min-height:0;padding:0;border:0;background:none;text-align:left;white-space:normal;color:var(--missing)}.mistakes .plain:hover:enabled{text-decoration:underline}
 form label.inline{display:flex;align-items:center;gap:8px}
 form input:not([type=checkbox]),form select{width:100%;height:28px;padding:0 8px;border:1px solid var(--edge);border-radius:var(--round);background:var(--input)}
 form input[type=checkbox]{width:17px;height:17px;accent-color:var(--accent)}

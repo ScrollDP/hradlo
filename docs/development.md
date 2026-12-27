@@ -42,9 +42,9 @@ If a sensor changes 10 times or more in one minute, Hradlo reports that it flick
 
 ## Tests
 
-    cargo test
+    cargo test --workspace          # with the demo of the website
     cargo test --lib -- --ignored   # hours of random automatic traffic, about 40 s
-    cargo clippy --all-targets
+    cargo clippy --workspace --all-targets
     cargo fmt --check
 
 ## Source files
@@ -75,6 +75,7 @@ If a sensor changes 10 times or more in one minute, Hradlo reports that it flick
 | `src/decoders.rs`, `src/cv.rs` | stored CV values, their changes and backups; number of a CV with its page |
 | `src/catalogue.rs`, `data/decoders/` | catalogue of decoder models |
 | `src/routes.rs` | finds the possible train routes in the plan |
+| `src/mistakes.rs` | finds what keeps trains from riding on a drawn plan, for the list in the editor |
 | `src/signals.rs` | aspects of signals and the choice of the nearest one |
 | `src/trips.rs` | turns a timetable into a sequence of routes and stops |
 | `src/journey.rs` | finds the way of a train sent to a track |
@@ -114,6 +115,7 @@ If a sensor changes 10 times or more in one minute, Hradlo reports that it flick
 | `src/overview.rs` | terminal output |
 | `tools/build_app.sh`, `build_dmg.sh`, `build_linux.sh`, `build_windows.sh`, `windows_setup.iss` | packages for the three systems |
 | `tools/build_website.sh`, `tools/promo/record.mjs`, `tools/promo/guide.mjs` | the website, its promo and the pictures of the guide |
+| `demo/`, `tools/build_demo.sh` | the demo on the website: the panel and the simulator in a browser, without a server |
 | `tools/export_decoders.py` | makes the catalogue of decoders |
 
 In `src/example.json`, a text such as `"South|Jih|Süd"` contains the English, Czech and German
@@ -137,6 +139,15 @@ To see the website before you publish it:
 
     tools/build_website.sh
     python3 -m http.server -d target/book
+
+The demo is Hradlo with its simulator as WebAssembly. It has no connection to a command station. To
+build it, you also need Node.js:
+
+    rustup target add wasm32-wasip1
+    tools/build_demo.sh
+
+The demo on the website is always from the last released version. If that version has no demo, the
+website does not show the button.
 
 Scripts record the promo and the pictures in the simulator. If the panel changes, make them again:
 

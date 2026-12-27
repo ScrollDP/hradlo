@@ -225,7 +225,12 @@ impl Controller {
     /// Rebuilds the routes after the drawing has changed.
     pub(super) fn rebuild_tracks(&mut self) {
         self.tracks = Tracks::new(&self.plan);
-        for p in self.tracks.problems.clone().into_iter().take(5) {
+        let problems = self.tracks.problems.iter().map(|p| match (p.item, p.at) {
+            // nothing with a name is there
+            (None, Some([x, y])) => format!("{} ({x:.0}, {y:.0})", p.text),
+            _ => p.text.clone(),
+        });
+        for p in problems.take(5).collect::<Vec<String>>() {
             self.notify(tr!(
                 "Plan, train routes: {p}",
                 "Plán, jízdní cesty: {p}",

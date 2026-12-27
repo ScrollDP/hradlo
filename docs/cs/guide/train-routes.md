@@ -2,8 +2,9 @@
 
 Takhle postavíte jízdní cestu:
 
-1. Klikněte na návěstidlo.
+1. Klikněte na kolej, na které vlak stojí, nebo na návěstidlo před vlakem.
 2. Klikněte na jednu ze zvýrazněných kolejí.
+3. Když se Hradlo zeptá na směr, vyberte ho.
 
 Hradlo přestaví výhybky, zamkne cestu a povolí jízdu na návěstidle. Za vlakem uvolňuje cestu úsek po
 úseku. Úsek je volný až po 4 s bez vlaku, protože vlaky na krátké chvíle ztrácejí kontakt.
@@ -14,15 +15,15 @@ Hradlo přestaví výhybky, zamkne cestu a povolí jízdu na návěstidle. Za vl
 
 Posunem se vlak dostane na jinou kolej stejné stanice. Kolejiště přitom neobjíždí.
 
-1. Klikněte na návěstidlo před vlakem.
+1. Klikněte na kolej, na které vlak stojí, nebo na návěstidlo před vlakem.
 2. Klikněte na „Posun“.
 3. Klikněte na zvýrazněný úsek za výhybkami.
 4. Dojeďte vlakem do tohoto úseku, až bude celý za výhybkami.
 5. Změňte směr vlaku.
-6. Postavte jízdní cestu od návěstidla před vlakem na novou kolej.
+6. Postavte jízdní cestu na novou kolej.
 
 Návěstidlo ukáže „posun dovolen“. Volný musí být i úsek za zvýrazněným úsekem, protože vlak může
-zastavit pozdě. Tlačítko „Posun“ se ukáže jen u návěstidel, od kterých je posun možný.
+zastavit pozdě. Tlačítko „Posun“ se ukáže jen tam, odkud je posun možný.
 
 „Poslat…“ udělá všechny tyto kroky samo. Popisuje to
 [Automatický provoz](automatic-operation.md#poslání-vlaku-na-kolej).
@@ -33,8 +34,7 @@ Návěstidla jsou jen doplněk. Když v plánu žádná nejsou, vlaky jezdí od 
 používá jen snímače. Vlak může zastavit na každé koleji, která má snímač. V krátkém úseku s výhybkami
 nezastaví.
 
-„Poslat…“ a jízdní řády fungují bez návěstidel. Když chcete postavit cestu ručně, musí být na jejím
-začátku návěstidlo.
+„Poslat…“, jízdní řády i ručně stavěné cesty fungují bez návěstidel.
 
 Když do takového plánu návěstidla přidáte, vlaky dál jezdí od úseku k úseku. V ukázce a v plánech s
 návěstidly z verze 0.2.24 a starších jezdí vlaky od návěstidla k návěstidlu. Takhle to změníte:

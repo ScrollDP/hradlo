@@ -9,6 +9,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
+#[cfg(not(target_family = "wasm"))]
 use serialport::{FlowControl, SerialPort};
 
 use super::{protocol, Address, Out, Protocol, Settings, System};
@@ -164,6 +165,7 @@ struct Open {
 enum Port {
     Tcp(TcpStream),
     Udp(UdpSocket, SocketAddr),
+    #[cfg(not(target_family = "wasm"))]
     Serial(Box<dyn SerialPort>),
 }
 
@@ -181,6 +183,7 @@ impl Port {
         match self {
             Port::Tcp(s) => s.write_all(b),
             Port::Udp(s, to) => s.send_to(b, *to).map(|_| ()),
+            #[cfg(not(target_family = "wasm"))]
             Port::Serial(s) => s.write_all(b),
         }
     }
@@ -254,6 +257,10 @@ impl Line {
                 };
                 (Port::Udp(s, to), Box::new(read))
             }
+            // a browser has no ports
+            #[cfg(target_family = "wasm")]
+            Address::Serial(_) => return Err(ErrorKind::Unsupported.into()),
+            #[cfg(not(target_family = "wasm"))]
             Address::Serial(_) => {
                 let wrong = || {
                     io::Error::new(
@@ -377,6 +384,7 @@ impl Line {
 }
 
 /// Serial ports of this computer, those of USB first.
+#[cfg(not(target_family = "wasm"))]
 pub fn serial_ports() -> Vec<String> {
     let mut ports: Vec<String> = serialport::available_ports()
         .unwrap_or_default()

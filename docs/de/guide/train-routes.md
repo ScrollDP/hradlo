@@ -2,8 +2,9 @@
 
 So stellen Sie eine Fahrstraße ein:
 
-1. Klicken Sie auf ein Signal.
+1. Klicken Sie auf das Gleis, auf dem der Zug steht, oder auf das Signal vor dem Zug.
 2. Klicken Sie auf eines der hervorgehobenen Gleise.
+3. Fragt Hradlo nach der Richtung, wählen Sie sie aus.
 
 Hradlo stellt die Weichen, verschließt die Fahrstraße und stellt das Signal auf Fahrt. Hinter dem
 Zug löst es die Fahrstraße Abschnitt für Abschnitt auf. Ein Abschnitt ist erst nach 4 s ohne Zug
@@ -16,16 +17,16 @@ frei, weil Züge für kurze Momente den Kontakt verlieren.
 Beim Rangieren kommt ein Zug auf ein anderes Gleis desselben Bahnhofs. Er fährt dabei nicht um die
 Anlage.
 
-1. Klicken Sie auf das Signal vor dem Zug.
+1. Klicken Sie auf das Gleis, auf dem der Zug steht, oder auf das Signal vor dem Zug.
 2. Klicken Sie auf „Rangieren“.
 3. Klicken Sie auf den hervorgehobenen Abschnitt hinter den Weichen.
 4. Fahren Sie den Zug in diesen Abschnitt, bis er ganz hinter den Weichen steht.
 5. Wechseln Sie die Richtung des Zuges.
-6. Stellen Sie eine Fahrstraße vom Signal vor dem Zug auf das neue Gleis ein.
+6. Stellen Sie eine Fahrstraße auf das neue Gleis ein.
 
 Das Signal zeigt „Rangieren erlaubt“. Auch der Abschnitt nach dem hervorgehobenen muss frei sein,
-weil der Zug zu spät halten kann. Die Schaltfläche „Rangieren“ erscheint nur bei Signalen, von denen
-Rangieren möglich ist.
+weil der Zug zu spät halten kann. Die Schaltfläche „Rangieren“ erscheint nur dort, wo Rangieren
+möglich ist.
 
 „Senden…“ macht alle diese Schritte von selbst. Lesen Sie dazu
 [Automatikbetrieb](automatic-operation.md#einen-zug-auf-ein-gleis-senden).
@@ -36,8 +37,7 @@ Signale sind nur eine Ergänzung. Hat der Gleisplan keine Signale, fahren Züge 
 Abschnitt. Hradlo verwendet dann nur die Melder. Ein Zug kann auf jedem Gleis halten, das einen Melder
 hat. In einem kurzen Abschnitt mit Weichen hält er nicht.
 
-„Senden…“ und Fahrpläne funktionieren ohne Signale. Um eine Fahrstraße von Hand einzustellen,
-brauchen Sie ein Signal an ihrem Anfang.
+„Senden…“, Fahrpläne und von Hand eingestellte Fahrstraßen funktionieren ohne Signale.
 
 Fügen Sie einem solchen Gleisplan Signale hinzu, fahren die Züge weiter von Abschnitt zu Abschnitt.
 Im Beispiel und in Gleisplänen mit Signalen aus Version 0.2.24 und älter fahren die Züge von Signal

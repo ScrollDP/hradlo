@@ -4,6 +4,8 @@ const NS = "http://www.w3.org/2000/svg";
 let plan = null, version = 0, mistakes = {}, state = null, lastState = 0;   // state = last state sent by the program, lastState = when it came
 let editor = null;                                   // unfinished edit of the plan (editor.js)
 const dragging = {};
+/// The demo on the website has only the simulator (demo/demo.js)
+const isDemo = !!window.hradloDemo;
 
 /// For requests that may start a train: the program refuses them if Stop came before them
 const drivingHeaders = () => ({"X-Hradlo-Panel":"1", ...(state ? {"X-Hradlo-Stops":state.stops} : {})});
@@ -90,7 +92,7 @@ function icon(name, more = "") {
 }
 /// A button with a mark only, the title says what it does
 const iconButton = (name, title, onclick, attrs) => html("button", {type:"button", className:"only", title, ariaLabel:title, onclick, ...attrs}, icon(name));
-let sectionViews = [], switchViews = [], signalViews = [], labelViews = [], canvas = null;
+let sectionViews = [], switchViews = [], signalViews = [], labelViews = [], startLine = null, canvas = null;
 const CHAMFER = 20;
 /// Chamfers a right-angled (or sharper) joint a-p-b: returns the points where the slanted
 /// part starts and ends. A gentler bend, such as a switch branch, stays (null).
@@ -203,6 +205,7 @@ function draw(p, view) {
   // legs of switches a little longer, so that no seam stays where two of them meet
   for (const m of p.switches.flatMap(v => v.symbols))
     svg("path", {d:switchLegs(p, m).map(([x, y]) => `M${m.x} ${m.y}L${m.x + (x - m.x) * 1.04} ${m.y + (y - m.y) * 1.04}`).join(""), class:"bed"}, s);
+  startLine = svg("path", {class:"startline", "pointer-events":"none"}, s);
   sectionViews = p.sections.map((u, i) => {
     const g = svg("g", {class:"block", "data-list":"sections", "data-i":i}, s), d = sectionPath(p, u);
     svg("path", {d, class:isSiding(p, u) ? "siding" : ""}, g);
@@ -210,7 +213,7 @@ function draw(p, view) {
     svg("path", {d, class:"hit"}, g);
     return {u, g, t:svg("title", {}, g)};
   });
-  sectionViews.forEach(({g}, i) => g.onclick = () => { if (timetable) timetable.pick(i); else if (!editor && start !== null) setRoute(i); });
+  sectionViews.forEach(({g}, i) => g.onclick = () => { if (timetable) timetable.pick(i); else if (!editor) clickTrack(i); });
   routeLayer = svg("g", {class:"routes"}, s); routeKey = null;
   svg("path", {d:joints(p), class:"joints", "pointer-events":"none"}, s);
   labelViews = [];
@@ -287,45 +290,68 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)");
 /// A blade of a switch that has just moved
 const showMove = e => { if (!calm.matches && e.animate) e.animate([{opacity:.1}, {opacity:1}], {duration:280, easing:"ease-out"}); };
 
-// --- train routes: click the start signal, then the target track
+// --- train routes: click the track where the train stands or its signal, then the target track
 // `shunts` = only behind a signal, where the train turns and comes back to another track
-let routes = [], start = null, shunts = false, routeLayer = null, routeKey = null, heldSections = new Map();
+// `asked` = the target lies on both sides of the start track, the user has to choose
+let routes = [], start = null, startTrack = null, startable = new Set(), asked = null, shunts = false, routeLayer = null, routeKey = null, heldSections = new Map();
 const sameSection = (i, j) => i === j || plan.sections[i].sensor !== null && plan.sections[i].sensor === plan.sections[j].sensor;
-const isTarget = i => start !== null && routes.some(r => r.signal === start && r.shunting === shunts && sameSection(r.target, i));
+const isChosen = () => start !== null || startTrack !== null;
+const isFromStart = r => start !== null ? r.signal === start : startTrack !== null && sameSection(r.start, startTrack);
+const leaving = () => isChosen() ? routes.filter(r => r.shunting === shunts && isFromStart(r)) : [];
+const isTarget = i => leaving().some(r => sameSection(r.target, i));
 
-function selectStart(i, shunting = false) { start = i; shunts = shunting; if (state) refresh(); }
-async function setRoute(section) { if (await command(`${shunts ? "shunt" : "route"} ${start} ${section}`)) selectStart(null); }
+function selectStart(signal, shunting = false, track = null) { start = signal; startTrack = track; shunts = shunting; asked = null; if (state) refresh(); }
+async function setRoute(section, signal = start) {
+  if (signal === null) {
+    const to = leaving().filter(r => sameSection(r.target, section));
+    const ways = to.length ? to : leaving().filter(r => r.parts.some(p => sameSection(p.section, section)));
+    // on each side the signal of trains before the one only for shunting
+    const best = left => ways.filter(r => plan.signals[r.signal].left === left).sort((a, b) => plan.signals[a.signal].shunting - plan.signals[b.signal].shunting || a.parts.length - b.parts.length)[0];
+    const sides = [best(true), best(false)].filter(r => r);
+    if (!sides.length) return toast(say("No route leads directly there. Set it from track to track, or use \"Send…\".", "Přímo tam cesta nevede. Stavte ji od koleje ke koleji, nebo použijte „Poslat…“.", "Dorthin führt keine direkte Fahrstraße. Stellen Sie sie von Gleis zu Gleis ein, oder verwenden Sie „Senden…“."));
+    if (sides.length === 2) { asked = {section, signals:sides.map(r => r.signal)}; return refresh(); }
+    signal = sides[0].signal;
+  }
+  if (await command(`${shunts ? "shunt" : "route"} ${signal} ${section}`)) selectStart(null);
+}
+function clickTrack(i) {
+  if (!isChosen()) { if (startable.has(i)) selectStart(null, false, i); }
+  else if (startTrack !== null && sameSection(startTrack, i) && !isTarget(i)) selectStart(null);
+  else setRoute(i);
+}
 function clickSignal(i) {
-  if (start === null) return selectStart(i);
+  if (!isChosen()) return selectStart(i);
   if (start === i) return selectStart(null);
   // a signal standing on a possible target track means that track
   const n = plan.signals[i];
   const at = plan.sections.reduce((a, u, j) => { const d = distance([n.x, n.y], u); return d < a[0] ? [d, j] : a; }, [12, null])[1];
   if (at !== null && isTarget(at)) setRoute(at); else selectStart(i);
 }
-/// Bar for the selected signal: what to do next, routes to cancel, manual aspects
+/// Bar for the selected track or signal: what to do next, routes to cancel, manual aspects
 function showRouteBar() {
   const bar = $("#routebar"), n = start === null ? null : plan.signals[start];
-  bar.hidden = !n || !!editor || !!timetable;
-  if (!n) { bar.dataset.key = ""; return; }
-  const own = state.routes.filter(l => routes[l.route] && routes[l.route].signal === start);
+  bar.hidden = !isChosen() || !!editor || !!timetable;
+  if (!isChosen()) { bar.dataset.key = ""; return; }
+  const own = state.routes.filter(l => routes[l.route] && isFromStart(routes[l.route]));
   const waiting = own.some(l => l.phase !== "passing"), automatic = own.some(l => l.train !== null);
-  const key = JSON.stringify([start, shunts, version, own.map(l => [l.id, l.phase]), state.aspects[start]]);
+  const key = JSON.stringify([start, startTrack, asked, shunts, version, own.map(l => [l.id, l.phase]), state.aspects[start]]);
   if (bar.dataset.key === key) return;
   bar.dataset.key = key;
   const button = (textContent, onclick, className = "") => html("button", {textContent, onclick, className});
   const phases = {setting:say("being set", "staví se", "wird eingestellt"), ready:say("set", "postavená", "eingestellt"), passing:say("train passing", "projíždí vlak", "Zug fährt durch"), releasing:say("being released", "uvolňuje se", "wird aufgelöst"), broken:say("disturbed", "narušená", "gestört")};
-  const leads = shunting => routes.some(r => r.signal === start && r.shunting === shunting);
+  const leads = shunting => routes.some(r => isFromStart(r) && r.shunting === shunting);
+  const targetName = u => u.name || (u.sensor === null ? say("the destination track", "cílovou kolej", "Zielgleis") : trackName(u.sensor));
   bar.replaceChildren(
-    html("b", {textContent:say(`Signal ${n.name}`, `Návěstidlo ${n.name}`, `Signal ${n.name}`)}),
-    ...(state.aspects[start] ? [html("span", {className:"aspect"}, lamps(n, state.aspects[start]), aspectName(n, state.aspects[start]))] : []),
-    html("span", {textContent:waiting ? "" : shunts ? say("click the section where the train changes direction", "klikněte na úsek, kde vlak změní směr", "klicken Sie auf den Abschnitt, in dem der Zug die Richtung wechselt") : leads(false) ? say("click the destination track", "klikněte na cílovou kolej", "klicken Sie auf das Zielgleis") : say("no route leads from it", "nevede od něj žádná cesta", "von hier führt keine Fahrstraße")}),
+    html("b", {textContent:n ? say(`Signal ${n.name}`, `Návěstidlo ${n.name}`, `Signal ${n.name}`) : sectionTitle(plan.sections[startTrack])}),
+    ...(n && state.aspects[start] ? [html("span", {className:"aspect"}, lamps(n, state.aspects[start]), aspectName(n, state.aspects[start]))] : []),
+    html("span", {textContent:asked ? say("which way?", "kterým směrem?", "in welche Richtung?") : waiting ? "" : shunts ? say("click the section where the train changes direction", "klikněte na úsek, kde vlak změní směr", "klicken Sie auf den Abschnitt, in dem der Zug die Richtung wechselt") : leads(false) ? say("click the destination track", "klikněte na cílovou kolej", "klicken Sie auf das Zielgleis") : say("no route leads from it", "nevede od něj žádná cesta", "von hier führt keine Fahrstraße")}),
+    ...(asked ? asked.signals.map(s => button(capital((plan.signals[s].left ? SIDES[0] : SIDES[1])[1]), () => setRoute(asked.section, s))) : []),
     ...own.flatMap(l => [
-      html("span", {textContent:`${routes[l.route].shunting ? say("shunting to", "posun na", "Rangieren nach") : say("route to", "cesta na", "Fahrstraße nach")} ${routes[l.route].shunting ? trackName(plan.sections[routes[l.route].target].sensor) : plan.sections[routes[l.route].target].name || say("the destination track", "cílovou kolej", "Zielgleis")}: ${phases[l.phase]}${l.train === null ? "" : `, ${say("automatically", "automaticky", "automatisch")} ${locoName(l.train)}`}`}),
+      html("span", {textContent:`${routes[l.route].shunting ? say("shunting to", "posun na", "Rangieren nach") : say("route to", "cesta na", "Fahrstraße nach")} ${targetName(plan.sections[routes[l.route].target])}: ${phases[l.phase]}${l.train === null ? "" : `, ${say("automatically", "automaticky", "automatisch")} ${locoName(l.train)}`}`}),
       ...(l.phase === "releasing" || l.train !== null ? [] : [button(say("Cancel the route", "Zrušit cestu", "Fahrstraße auflösen"), async () => { if (await command(`cancel ${l.id}`)) selectStart(null); }, "danger")])]),
-    ...(own.length || !leads(true) ? [] : [html("button", {textContent:say("Shunting", "Posun", "Rangieren"), ariaPressed:shunts, onclick:() => selectStart(start, !shunts),
+    ...(own.length || !leads(true) ? [] : [html("button", {textContent:say("Shunting", "Posun", "Rangieren"), ariaPressed:shunts, onclick:() => selectStart(start, !shunts, startTrack),
       title:say("The train goes only behind the switches, changes direction and comes back to another track", "Vlak zajede jen za výhybky, změní směr a vrátí se na jinou kolej", "Der Zug fährt nur hinter die Weichen, wechselt die Richtung und kommt auf ein anderes Gleis zurück")})]),
-    ...(!automatic ? [allows(state.aspects[start])
+    ...(n && !automatic ? [allows(state.aspects[start])
       ? button(say("Set to stop", "Dát na stůj", "Auf Halt stellen"), () => command(`signal ${start} 0`))
       : button(waiting ? say("Allow a ride", "Povolit jízdu", "Fahrt erlauben") : say("Allow by hand", "Povolit ručně", "Von Hand erlauben"), () => command(`signal ${start} 1`)),
       ...(own.length ? [] : aspectChoice(n, start))] : []),
@@ -359,7 +385,8 @@ function renderAll() {
 async function loadPlan() {
   const o = await (await fetch("/plan")).json();
   plan = o.plan; version = o.version; routes = o.routes; mistakes = o.mistakes;
-  if (start >= plan.signals.length) start = null;
+  startable = new Set(plan.sections.map((_, i) => i).filter(i => routes.some(r => sameSection(r.start, i))));
+  if (start >= plan.signals.length || startTrack !== null && !startable.has(startTrack)) start = startTrack = asked = null;
   renderAll();
   if (state) refresh();
 }
@@ -504,10 +531,12 @@ function refresh() {
   });
   sectionViews.forEach(({u, g, t}, i) => {
     const [o] = state.sensors[u.sensor] || [null];
-    const c = "block" + sectionStates[i] + (heldSections.has(i) ? " reserved" : "") + (editor && editor.isSelected(g) ? " selected" : "") + (!editor && isTarget(i) ? " target" : "") + (timetable ? timetable.sectionClass(i) : "");
+    const c = "block" + sectionStates[i] + (heldSections.has(i) ? " reserved" : "") + (editor && editor.isSelected(g) ? " selected" : "") + (editor || timetable ? "" : isTarget(i) ? " target" : startTrack !== null && sameSection(startTrack, i) || !isChosen() && startable.has(i) ? " leads" : "") + (timetable ? timetable.sectionClass(i) : "");
     if (g.getAttribute("class") !== c) g.setAttribute("class", c);
     text(t, `${sectionTitle(u)}: ${o === null ? say("unknown state", "neznámý stav", "unbekannter Zustand") : o ? say("occupied", "obsazeno", "besetzt") : say("free", "volno", "frei")}`);
   });
+  const from = editor || timetable || startTrack === null ? "" : plan.sections.filter((_, i) => sameSection(startTrack, i)).map(u => sectionPath(plan, u)).join("");
+  if ((startLine.getAttribute("d") || "") !== from) startLine.setAttribute("d", from);
   const setClass = (e, c) => { if (e.getAttribute("class") !== c) e.setAttribute("class", c); };
   for (const {e, section} of labelViews) setClass(e, "track" + (sectionStates[section] || "") + (heldSections.get(section) || "") + (editor && editor.isSelected(e) ? " selected" : ""));
   for (const v of switchViews) {
@@ -660,7 +689,7 @@ addEventListener("keydown", e => {
   if (!askBox.hidden) { e.preventDefault(); return closeAsk(); }
   if (editor || timetable || document.querySelector("dialog[open]")) return;
   e.preventDefault(); // or the same key would close the question at once
-  if (start !== null) selectStart(null);
+  if (isChosen()) selectStart(null);
   else if (window.hasBoard) $("#leave").click();
 });
 

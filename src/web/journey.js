@@ -4,7 +4,7 @@
 class JourneyForm {
   /// `measuring` = choose the way on which the speed is measured
   constructor(address, measuring = false) {
-    start = null; this.measuring = measuring;
+    start = startTrack = null; this.measuring = measuring;
     this.live = true;                                // names of trains stay on the plan
     this.points = [];                                // chosen by the user, the last one is the destination
     this.answer = null; this.problem = null; this.choosing = false;

@@ -5,7 +5,7 @@
 const recordOf = address => (state && state.upkeep.locomotives[address]) || null;
 
 // --- pictures
-const pictureOf = address => { const n = state && state.upkeep.pictures[address]; return n ? `/picture/${address}/${n}` : ""; };
+const pictureOf = address => { const n = state && state.upkeep.pictures[address]; return !n ? "" : isDemo ? window.hradloDemo.pictures[address] : `/picture/${address}/${n}`; };
 function showPicture(img, address) {
   const src = pictureOf(address);
   if (img.dataset.src === src) return;

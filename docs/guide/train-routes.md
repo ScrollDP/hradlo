@@ -2,8 +2,9 @@
 
 To set a train route:
 
-1. Click a signal.
+1. Click the track where the train stands, or the signal in front of the train.
 2. Click one of the highlighted tracks.
+3. If Hradlo asks for the direction, select it.
 
 Hradlo moves the switches, locks the route and clears the signal. Behind the train, it releases the
 route section by section. A section is free only after 4 s without a train, because trains lose
@@ -16,16 +17,16 @@ contact for short moments.
 With shunting, a train goes to a different track of the same station. It does not go around the
 layout.
 
-1. Click the signal in front of the train.
+1. Click the track where the train stands, or the signal in front of the train.
 2. Click "Shunting".
 3. Click the highlighted section behind the switches.
 4. Drive the train into this section until all of it is behind the switches.
 5. Change the direction of the train.
-6. Set a train route from the signal in front of the train to the new track.
+6. Set a train route to the new track.
 
 The signal shows "shunting permitted". The section after the highlighted section must also be free,
-because the train can stop too late. The button "Shunting" is only available for signals from which
-shunting is possible.
+because the train can stop too late. The button "Shunting" is only available where shunting
+is possible.
 
 "Send…" does all these steps automatically. Refer to
 [Automatic operation](automatic-operation.md#sending-a-train-to-a-track).
@@ -36,7 +37,7 @@ Signals are only an addition. If the plan has no signals, trains go from section
 then uses only the sensors. A train can stop on each track that has a sensor. It does not stop in a
 short section with switches.
 
-"Send…" and timetables work without signals. To set a route by hand, you need a signal at its start.
+"Send…", timetables and routes that you set by hand work without signals.
 
 If you add signals to such a plan, trains continue to go from section to section. In the example and
 in plans with signals from version 0.2.24 and older, trains go from signal to signal. To change this:

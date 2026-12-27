@@ -22,9 +22,13 @@ The end of a track catches on the nearest leg of a switch or on the end of a dif
 shows the place. To draw without this, hold the key `Alt`. If a track is nearly horizontal or
 vertical, Hradlo makes it straight.
 
-To add a switch, click "+ Switch" and then click the plan. Draw a track to each leg of the switch. A
+If the end of a track lies in the middle of a different track, Hradlo adds a switch there. To add a
+switch by hand, click "+ Switch" and then click the plan. Draw a track to each leg of the switch. A
 yellow ring marks a leg without a track. Hradlo cannot use a switch that has such a leg. You can
 also put two switches directly next to each other. If their legs meet, Hradlo connects them.
+
+A new switch divides the track under it into two parts. Both parts keep the number of the sensor. If
+each part has its own sensor, enter the second number.
 
 Tracks can cross. The editor refuses these things and tells you the reason:
 
@@ -40,12 +44,24 @@ To turn the selected switch, signal or track, press `R`. A signal then applies t
 direction. A track turns by 90 degrees.
 
 You can draw the plan first and enter the numbers of the sensors later. In the editor, Hradlo
-highlights each track that has no sensor number. When you select nothing, the form shows how many
-such tracks there are.
+highlights each track that has no sensor number.
 
 A switch takes the sensor of the track under it, also when you enter the number later. If this sensor
 is occupied, Hradlo asks you before it moves the switch. You can change the sensors in the form of the
 switch.
+
+## Check of the plan
+
+Hradlo finds the mistakes that keep trains from riding. The number of mistakes is on the button "Check
+of the plan". To repair the mistakes:
+
+1. In the editor, click "Check of the plan".
+2. Click a mistake. Hradlo shows its place on the plan.
+3. If there is a button below the mistake, click it. For example, "Add a switch" adds the switch.
+4. If there is no button, correct the plan by hand.
+
+A mistake is, for example, a track without a sensor number or a switch that is turned incorrectly. If
+a track has a free end, click "It is a dead end" or connect the end.
 
 ## Switches, sensors, signals and lights
 

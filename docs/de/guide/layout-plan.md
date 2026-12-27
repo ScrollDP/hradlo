@@ -22,10 +22,14 @@ Das Ende eines Gleises rastet am nächsten Strang einer Weiche oder am Ende eine
 Ein Ring zeigt die Stelle. Mit der Taste `Alt` rastet das Gleis nicht ein. Ein fast
 waagerechtes oder senkrechtes Gleis richtet Hradlo gerade aus.
 
-Um eine Weiche einzusetzen, klicken Sie auf „+ Weiche“ und dann in den Gleisplan. Zeichnen Sie ein
+Liegt das Ende eines Gleises in der Mitte eines anderen Gleises, setzt Hradlo dort eine Weiche ein. Um
+eine Weiche von Hand einzusetzen, klicken Sie auf „+ Weiche“ und dann in den Gleisplan. Zeichnen Sie ein
 Gleis an jeden Strang der Weiche. Ein gelber Ring markiert einen Strang ohne Gleis. Eine Weiche mit
 einem solchen Strang kann Hradlo nicht verwenden. Zwei Weichen können auch direkt nebeneinander
 liegen. Berühren sich ihre Stränge, verbindet Hradlo sie.
+
+Eine neue Weiche teilt das Gleis darunter in zwei Teile. Beide Teile behalten die Meldernummer. Hat
+jeder Teil einen eigenen Melder, geben Sie die zweite Nummer ein.
 
 Gleise dürfen sich kreuzen. Diese Dinge lehnt Hradlo beim Bearbeiten ab und nennt den Grund:
 
@@ -41,12 +45,24 @@ Die Taste `R` dreht die ausgewählte Weiche, das Signal oder das Gleis. Ein Sign
 Gegenrichtung. Ein Gleis dreht sich um 90 Grad.
 
 Sie können zuerst den Gleisplan zeichnen und die Meldernummern später eintragen. Beim Bearbeiten hebt
-Hradlo jedes Gleis ohne Meldernummer hervor. Ist nichts ausgewählt, zeigt das Formular die Zahl
-dieser Gleise.
+Hradlo jedes Gleis ohne Meldernummer hervor.
 
 Eine Weiche übernimmt den Melder des Gleises, auf dem sie liegt, auch wenn Sie seine Nummer später
 eintragen. Ist dieser Melder besetzt, fragt Hradlo vor dem Stellen der Weiche nach. Sie können die
 Melder im Formular der Weiche ändern.
+
+## Prüfung des Gleisplans
+
+Hradlo findet die Fehler, die Zugfahrten verhindern. Ihre Zahl steht auf der Schaltfläche „Prüfung des
+Gleisplans“. So beheben Sie die Fehler:
+
+1. Klicken Sie beim Bearbeiten auf „Prüfung des Gleisplans“.
+2. Klicken Sie auf einen Fehler. Hradlo zeigt seine Stelle im Gleisplan.
+3. Steht unter dem Fehler eine Schaltfläche, klicken Sie darauf. „Weiche einsetzen“ setzt zum Beispiel die Weiche ein.
+4. Steht dort keine Schaltfläche, korrigieren Sie den Gleisplan von Hand.
+
+Ein Fehler ist zum Beispiel ein Gleis ohne Meldernummer oder eine falsch gedrehte Weiche. Hat ein Gleis
+ein freies Ende, klicken Sie auf „Es ist ein Stumpfgleis“ oder verbinden Sie das Ende.
 
 ## Weichen, Melder, Signale und Lichter
 

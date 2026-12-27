@@ -1,0 +1,4 @@
+/* Only the simulator is in the demo: no command station, programming, other devices or files */
+#decoders,#tablet,#report,#leave,#connection,#tab-traffic{display:none!important}
+#simBar a{color:inherit;margin-left:12px}
+#demoFailed{color:#fff;background:var(--stop)}

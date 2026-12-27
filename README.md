@@ -9,6 +9,7 @@
 
 <p align="center">
   <b><a href="https://github.com/hradlo-app/hradlo/releases/latest">Download</a></b> ·
+  <b><a href="https://hradlo-app.github.io/hradlo/demo/index.html">Try the demo</a></b> ·
   <a href="https://hradlo-app.github.io/hradlo/">Website with a video</a> ·
   User guide in <a href="https://hradlo-app.github.io/hradlo/guide/first-steps.html">English</a>,
   <a href="https://hradlo-app.github.io/hradlo/cs/guide/first-steps.html">Czech</a> and
@@ -27,8 +28,8 @@
   goes there automatically.
 - **Control panel.** The plan of your layout looks like a Czech railway control panel. Occupied
   tracks are red and set routes are green. The plan shows the names of the trains.
-- **Train routes.** Click a signal and a track. Hradlo moves the switches, locks the route and
-  clears the signal.
+- **Train routes.** Click the track where the train stands and the destination. Hradlo moves the
+  switches, locks the route and clears the signal.
 - **Rules.** A rule tells the layout what to do automatically. For example, the lights turn on when
   a train enters a section.
 - **Several locomotives in one train.** You can also move turntables and traversers from the plan.
