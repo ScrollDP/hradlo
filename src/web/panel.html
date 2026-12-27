@@ -40,6 +40,7 @@ if (location.hash) history.replaceState(null, "", location.pathname);
   <h1><img src="/icon.svg" alt="">Hradlo</h1>
   <span id="connection" role="status" data-cs="připojuji…" data-de="Verbindung wird aufgebaut…">connecting…</span>
   <button id="modelTime" title="Set the model time" data-cs-title="Nastavit modelový čas" data-de-title="Modellzeit stellen" hidden><span data-cs="Modelový čas" data-de="Modellzeit">Model time</span> <b></b></button>
+  <button id="board" data-cs="Odjezdová tabule" data-de="Abfahrtstafel">Departure board</button>
   <button id="tablet" data-cs="Další zařízení" data-de="Weitere Geräte" hidden>Other devices</button>
   <button id="more" aria-haspopup="true" aria-expanded="false" aria-controls="moreMenu" data-cs="Více" data-de="Mehr">More</button>
   <button id="power" class="ctl"><span class="led"></span><span data-cs="Napájení ?" data-de="Gleisspannung ?">Track power ?</span></button>
@@ -48,7 +49,6 @@ if (location.hash) history.replaceState(null, "", location.pathname);
 <div id="rowMenu" class="popup" role="group" aria-label="Other choices" data-cs-aria-label="Další volby" data-de-aria-label="Weitere Optionen" hidden></div>
 <div id="moreMenu" class="popup" role="group" aria-label="More" data-cs-aria-label="Více" data-de-aria-label="Mehr" hidden>
   <button id="edit" data-cs="Upravit plán" data-de="Gleisplan bearbeiten">Edit plan</button>
-  <button id="board" data-cs="Odjezdová tabule" data-de="Abfahrtstafel">Departure board</button>
   <button id="firstSteps" data-cs="Průvodce" data-de="Einführung">Guide</button>
   <label><span data-cs="Vzhled plánu" data-de="Aussehen des Gleisplans">Look of the plan</span> <select id="look"></select></label>
   <label class="check"><input id="sounds" type="checkbox"> <span data-cs="Zvuky" data-de="Töne">Sounds</span></label>

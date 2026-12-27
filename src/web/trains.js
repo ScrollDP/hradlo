@@ -9,6 +9,10 @@ const locoName = address => (vehicle(address) || {name:say(`Locomotive ${address
 /// The locomotive to which this one is coupled, or null
 const leaderOf = address => (plan.locomotives.find(l => (l.helpers || []).some(h => h.address === address)) || {address:null}).address;
 const helpersOf = address => ((plan.locomotives.find(l => l.address === address) || {}).helpers || []).map(h => h.address);
+/// Number of the train that the locomotive pulls, when it has one
+const trainNumber = address => (plan.locomotives.find(l => l.address === address) || {}).train_number || "";
+/// What stands in the track: the number of the train, otherwise the name of the locomotive
+const trainLabel = address => trainNumber(address) || locoName(address);
 const coupledNames = address => helpersOf(address).map(locoName);
 const sectionWith = sensor => plan.sections.findIndex(u => u.sensor === sensor);
 const trackName = sensor => {
@@ -64,7 +68,7 @@ function renderTrains() {
     r.f = functionButtons(functions, a, loco ? loco.functions : NO_FUNCTIONS, "ctl");
     r.more = html("tr", {className:"more", hidden:true}, html("td"), html("td", {colSpan:5}, functions));
     r.tr = html("tr", {ondblclick:e => { if (loco && !e.target.closest("button")) editLoco(a); }}, html("td", {}, r.led), html("td", {className:"num", textContent:a}),
-      html("td", {className:"name", title:loco ? say("Double click: edit the locomotive", "Dvojklik: upravit lokomotivu", "Doppelklick: Lok bearbeiten") : ""}, r.picture, html("b", {textContent:[locoName(a), ...coupledNames(a)].join(" + ")})), r.speed,
+      html("td", {className:"name", title:loco ? say("Double click: edit the locomotive", "Dvojklik: upravit lokomotivu", "Doppelklick: Lok bearbeiten") : ""}, r.picture, html("b", {textContent:[locoName(a), ...coupledNames(a)].join(" + ")}), ...(trainNumber(a) ? [html("span", {className:"quiet number", title:say("Train number", "Číslo vlaku", "Zugnummer"), textContent:trainNumber(a)})] : [])), r.speed,
       html("td", {className:"what", title:t.stops ? route(t) : ""}, r.text, r.tune),
       // these are always there and have their places, so that the same buttons are under each other
       html("td", {}, html("div", {className:"buttons"}, r.clear, r.moveUp, r.cancel, html("span", {}, r.drive, r.take), html("span", {}, r.send), html("span", {className:"run"}, r.toggle), open)));
@@ -262,20 +266,20 @@ function showNames(alive) {
     for (const t of trains) {
       if (t.section === null) continue;
       busy.add(t.section);
-      const name = locoName(t.address);
+      const name = trainLabel(t.address);
       names.push([t.section, t.stage === "faulty" ? `! ${name}` : t.lost ? `${name} ?` : name, t.stage]);
       if (t.ahead !== null) next.push([t.ahead, name, ""]);
     }
     for (const p of offers()) {
       if (p.section === null || busy.has(p.section)) continue;
       busy.add(p.section);
-      names.push([p.section, `${locoName(p.address)} ?`, ""]);
+      names.push([p.section, `${trainLabel(p.address)} ?`, ""]);
     }
     // a train that has not started yet, if there is only one possibility
     plan.sections.forEach((u, i) => {
       if (busy.has(i) || (state.sensors[u.sensor] || [])[0] !== true) return;
       const here = plan.trains.filter(t => t.stops[0].tracks[0].sensor === u.sensor && !run(t.address));
-      if (here.length === 1) names.push([i, locoName(here[0].address), ""]);
+      if (here.length === 1) names.push([i, trainLabel(here[0].address), ""]);
     });
   }
   const list = [...names, ...next].map(([i, name, kind], k) => [i, name, `train${sectionStates[i]}${heldSections.get(i) || ""} ${kind}`, k < names.length]);

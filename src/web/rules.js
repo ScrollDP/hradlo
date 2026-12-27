@@ -2,7 +2,7 @@
 // The tab with the rules of the user and the form for one of them. What a rule does is
 // carried out by the program, see controller/rules.rs.
 
-const switchLabel = a => { const v = plan.switches.find(v => v.address === a); return v && v.name || say(`switch ${a}`, `výhybka ${a}`, `Weiche ${a}`); };
+const switchLabel = a => { const v = plan.switches.find(v => v.address === a); return v && v.name ? switchName(v) : say(`switch ${a}`, `výhybka ${a}`, `Weiche ${a}`); };
 const lightLabel = a => (plan.lights.find(l => l.address === a) || {name:say(`light ${a}`, `světlo ${a}`, `Licht ${a}`)}).name;
 const functionLabel = (address, n) => { const l = vehicle(address); return l && l.functions[n] ? `F${n} ${l.functions[n]}` : `F${n}`; };
 const positionLabel = p => p ? say("straight", "přímo", "gerade") : say("diverging", "odbočkou", "abzweigend");

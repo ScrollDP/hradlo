@@ -20,6 +20,7 @@ Diese Sicherungen gelten auch:
   Hradlo nennt dann den Melder, den Sie prüfen sollen.
 - Nach dem Start bewegt sich kein Zug von selbst. Bestätigen Sie zuerst die gespeicherten
   Positionen. Setzen Sie dann den Automatikbetrieb fort.
+- Nach dem Verbinden stellt Hradlo die Signale nacheinander auf Halt.
 - Schweigt eine LocoNet-Zentrale 4 s lang, sendet Hradlo ihr eine Frage. Ohne Antwort gilt die
   Verbindung nach etwa 12 s als verloren. Hradlo verbindet sich dann neu.
 

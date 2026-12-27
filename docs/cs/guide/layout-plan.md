@@ -33,7 +33,8 @@ kolej. Větev bez koleje označí žlutý kroužek. Výhybku s takovou větví H
 výhybky můžete dát i přímo k sobě. Když se jejich větve dotýkají, Hradlo je spojí.
 
 Nová výhybka rozdělí kolej pod sebou na dvě části. Obě části si nechají číslo snímače. Když má každá
-část vlastní snímač, zadejte druhé číslo.
+část vlastní snímač, zadejte druhé číslo. Délku v cm Hradlo rozdělí podle kresby. Když znáte skutečné
+délky, opravte je.
 
 Koleje se můžou křížit. Tyto věci úprava plánu odmítne a napíše důvod:
 

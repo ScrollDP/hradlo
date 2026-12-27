@@ -93,6 +93,9 @@ pub struct Position {
     pub place: Place,
     /// The route the train has, if it has not reached its end.
     pub ride: Option<Ride>,
+    /// It has started on that route, so it may stand on a switch behind the signal.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub started: bool,
     /// Set if the train had just come there and was still moving.
     pub arriving: Option<Arrival>,
     /// Sensors of sections behind it that it has not left yet.
@@ -470,6 +473,12 @@ impl Controller {
                 "der Melder sieht den Zug dort nicht"
             ));
         }
+        // another route could move a switch under it
+        if let Some(index) = known.index.filter(|_| o.position.started) {
+            if self.tracks.routes[origin.moves[index].route].approach {
+                return Ok(Spot::Route(known.node, index, 0));
+            }
+        }
         Ok(Spot::Node(known.node, o.position.arriving))
     }
 
@@ -690,6 +699,7 @@ mod tests {
     use super::super::tests::Bench;
     use super::*;
     use crate::lbserver::Event;
+    use crate::loconet::{decode, Message};
 
     impl Bench {
         /// Closes the program, lets the trains roll to a stop and starts it again.
@@ -765,12 +775,16 @@ mod tests {
         z.run(3.0);
         // they are shown, but the program neither moves them nor relies on them
         let state = z.state();
-        assert!(state["switches"].as_object().unwrap().is_empty());
+        let known = state["switches"].as_object().unwrap();
+        assert!(!known.contains_key("200") && !known.contains_key("203"));
         let last = &state["lastSwitches"];
         assert_eq!((&last["200"], &last["203"]), (&false.into(), &true.into()));
-        // the only messages like that ask the sensors about their state
-        let asks = |b: &Vec<u8>| b[0] != 0xB0 || b[2] & 0x0F == 7;
-        assert!(z.sent.iter().all(asks), "{:X?}", z.sent);
+        // signals go to stop, but no switch gets a command
+        let moves = |b: &Vec<u8>| match decode(b) {
+            Ok(Message::Switch { address, .. }) => (200..=220).contains(&address),
+            _ => false,
+        };
+        assert!(!z.sent.iter().any(moves), "{:X?}", z.sent);
         z.route("Sig-2-C", 31, "").unwrap();
         z.run(2.0);
         assert!(z.r.state.switches[&200]);
@@ -841,7 +855,7 @@ mod tests {
     fn nothing_moves_before_the_user_agrees() {
         let mut z = on_the_line();
         let place = z.at(11);
-        z.sent.clear();
+        z.settle();
         z.run(10.0);
         let quiet = |z: &Bench| z.sent.iter().all(|b| !matches!(b[0], 0xA0 | 0xA1 | 0xB0));
         assert!(quiet(&z), "{:X?}", z.sent);

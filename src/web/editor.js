@@ -5,7 +5,7 @@ const GRID = 10, SNAP = 14;
 /// So near the end of a track is joined to a leg of a switch, as in routes.rs
 const MEET = 6;
 const HINTS = {
-  select: say("Click a track, switch, signal or label. Drag to move it. The key R turns a track, a switch or a signal. Drag an empty place to move the zoomed plan.", "Klikněte na kolej, výhybku, návěstidlo nebo nápis. Tažením je posunete. Klávesa R otočí kolej, výhybku nebo návěstidlo. Tažením za prázdné místo posunete přiblížený plán.", "Klicken Sie auf ein Gleis, eine Weiche, ein Signal oder eine Beschriftung. Zum Verschieben ziehen. Die Taste R dreht ein Gleis, eine Weiche oder ein Signal. Ziehen Sie eine leere Stelle, um den vergrößerten Plan zu verschieben."),
+  select: say("Click a track, switch, signal or label. Drag to move it. The key R turns a track, a switch or a signal. Drag an empty place to move the plan.", "Klikněte na kolej, výhybku, návěstidlo nebo nápis. Tažením je posunete. Klávesa R otočí kolej, výhybku nebo návěstidlo. Tažením za prázdné místo posunete plán.", "Klicken Sie auf ein Gleis, eine Weiche, ein Signal oder eine Beschriftung. Zum Verschieben ziehen. Die Taste R dreht ein Gleis, eine Weiche oder ein Signal. Ziehen Sie eine leere Stelle, um den Plan zu verschieben."),
   track: say("Click to draw a track point by point. Its end catches on switches and other tracks, with the key Alt it does not. Finish it by a double click or Enter, cancel it by Esc. Then you can draw another one.", "Klikáním kreslete kolej bod po bodu. Konec se přichytí k výhybce i k jiné koleji, s klávesou Alt ne. Kolej dokončíte dvojklikem nebo klávesou Enter, zrušíte Esc. Potom můžete kreslit další.", "Zeichnen Sie das Gleis mit Klicks Punkt für Punkt. Das Ende rastet an Weichen und anderen Gleisen ein, mit der Taste Alt nicht. Doppelklick oder Enter beendet es, Esc bricht ab. Danach können Sie das nächste zeichnen."),
   switch: say("Click the place on the plan for the switch.", "Klikněte do plánku, kam výhybku umístit.", "Klicken Sie auf die Stelle im Gleisplan für die Weiche."),
   label: say("Click the place on the plan for the text.", "Klikněte do plánku, kam napsat text.", "Klicken Sie auf die Stelle im Gleisplan für den Text."),
@@ -66,7 +66,7 @@ function freeLegs(p, except) {
 function collisions(p) {
   const found = new Map();
   const pieces = p.sections.flatMap((u, i) => u.lines.flatMap((c, l) => c.slice(1).map((b, k) => ({key:`${i}.${l}.${k}`, a:c[k], b})))).filter(t => gapOf(t.a, t.b));
-  const symbols = p.switches.flatMap((v, i) => v.symbols.map((m, z) => ({key:`w${i}.${z}`, name:v.name, at:[m.x, m.y], legs:legEnds(m)})));
+  const symbols = p.switches.flatMap((v, i) => v.symbols.map((m, z) => ({key:`w${i}.${z}`, name:switchName(v), at:[m.x, m.y], legs:legEnds(m)})));
   const signals = p.signals.map((n, i) => ({key:`s${i}`, name:n.name, at:[n.x, n.y], left:n.left}));
   const same = (a, b) => found.set(`${a.key} ${b.key}`, say(`${a.name} and ${b.name} would lie at the same place.`, `${a.name} a ${b.name} by ležely na stejném místě.`, `${a.name} und ${b.name} würden an derselben Stelle liegen.`));
   // does the piece lead over the middle part of the leg?
@@ -162,9 +162,10 @@ function divideTracks(p, {x, y}) {
     for (const c of side) for (const d of rest) if (!side.includes(d) && meet(c, d)) side.push(d);
     if (side.some(c => c !== two && meet(c, one) && !meet(c, [q, q]))) continue;
     const halves = [[one, ...rest.filter(c => !side.includes(c))], side].sort((a, b) => all(b) - all(a));
-    // a buffer stop is only at the part with a free end, a length of the whole track is not known for its parts
+    // a buffer stop is only at the part with a free end, the length is divided as the track is drawn
     const free = halves.map(ls => u.dead_end && ls.some(c => [c[0], c[c.length - 1]].some(e => gapOf(e, q) > MEET && isLoose(u, e))));
-    const [first, second] = halves.map((lines, i) => ({...u, lines, dead_end:u.dead_end && (free[i] || !free.includes(true)), length:null}));
+    const share = Math.round(u.length * long(halves[1][0]) / (long(one) + long(two))), lengths = u.length > 1 ? [u.length - share, share].map(l => Math.max(1, l)) : [u.length, null];
+    const [first, second] = halves.map((lines, i) => ({...u, lines, dead_end:u.dead_end && (free[i] || !free.includes(true)), length:lengths[i]}));
     Object.assign(u, first);
     parts.push({...second, name:""});
     break;
@@ -296,7 +297,14 @@ class Editor {
   get selected() { return this.sel && this.p[this.sel.list][this.sel.i]; }
 
   // --- drawing
-  render() { this.drawCanvas(); this.showProperties(); if (state) refresh(); this.check(); }
+  render() { this.grow(); this.drawCanvas(); this.showProperties(); if (state) refresh(); this.check(); }
+  /// "Whole plan" has to show also what was drawn beside the plan
+  grow() {
+    const [x, y, w, h] = this.view, [px, py, pw, ph] = bounds(this.p, 90), left = Math.min(x, px), top = Math.min(y, py);
+    const view = [left, top, Math.max(x + w, px + pw) - left, Math.max(y + h, py + ph) - top];
+    if (view.every((v, i) => v === this.view[i])) return;
+    growView(this.view = view);
+  }
   /// Asks the program what keeps trains from riding on the plan as it is drawn now
   check() {
     clearTimeout(this.checking);
@@ -465,15 +473,18 @@ class Editor {
   }
 
   // --- mouse and touch
+  isSecond(e) { const last = this.pressed; return !!last && gapOf(last.at, [e.clientX, e.clientY]) < 6 && e.timeStamp - last.time < 600; }
   down(e) {
     if (e.button) return;
+    // the last message must not cover the plan any longer; the second press of a double click belongs to the first
+    if (!this.isSecond(e)) toastBox.hidden = true;
     // what is written in the form counts, although the form is about to disappear
     this.takeField();
     const b = this.point(e, this.tool === "track" && !e.altKey);
     if (this.tool === "track") {
       // the second press of a double click is not another point
-      const at = [e.clientX, e.clientY], last = this.pressed;
-      if (this.drawing && gapOf(last.at, at) < 6 && e.timeStamp - last.time < 600) return;
+      const at = [e.clientX, e.clientY];
+      if (this.drawing && this.isSecond(e)) return;
       if (!this.drawing && this.sel) { this.sel = null; this.render(); }
       this.drawing = this.drawing || [];
       const p = this.drawing[this.drawing.length - 1], wrong = this.drawnOver(b);
@@ -492,7 +503,10 @@ class Editor {
       this.addSwitch(this.newSymbol(b));
     } else if (this.tool === "signal") {
       const [x, y] = e.altKey ? b : this.onTrack(b, 20);
-      if (this.place(p => p.signals.push({name:say(`Signal ${p.signals.length + 1}`, `Návěstidlo ${p.signals.length + 1}`, `Signal ${p.signals.length + 1}`), x, y, left:false, shunting:false, stop:null, proceed:{}, distant:false}))) this.select("signals", this.p.signals.length - 1);
+      if (this.place(p => p.signals.push({name:say(`Signal ${p.signals.length + 1}`, `Návěstidlo ${p.signals.length + 1}`, `Signal ${p.signals.length + 1}`), x, y, left:false, shunting:false, stop:null, proceed:{}, distant:false}))) {
+        this.select("signals", this.p.signals.length - 1);
+        if (this.p.signals.length === 1 && this.p.by_sections) this.askAboutSignals();
+      }
     } else if (this.tool === "turntable") {
       this.change(p => {
         const names = new Set((p.turntables ||= []).map(t => t.name)), base = say("Turntable", "Točna", "Drehscheibe");
@@ -577,6 +591,19 @@ class Editor {
     return this.addSwitches(onTrack);
   }
   select(list, i, z = 0) { this.tool = "select"; this.addTo = this.at = null; this.sel = {list, i, z}; this.render(); }
+  /// The first signal of a plan: without this question trains would go on without regard to signals and
+  /// nothing would tell the user. The answer belongs to the signal, "Undo" takes back both.
+  askAboutSignals() {
+    const o = $("#dialog"), answer = by_sections => () => { this.p.by_sections = by_sections; o.close(); this.render(); };
+    o.replaceChildren(html("form", {onsubmit:e => e.preventDefault()}, html("h3", {textContent:say("How should trains go?", "Jak mají vlaky jezdit?", "Wie sollen Züge fahren?")}),
+      html("p", {textContent:say("From signal to signal: routes start and end only at signals. Draw them at all tracks where trains stop.", "Od návěstidla k návěstidlu: cesty začínají a končí jen u návěstidel. Nakreslete je u všech kolejí, kde vlaky zastavují.", "Von Signal zu Signal: Fahrstraßen beginnen und enden nur an Signalen. Zeichnen Sie sie an allen Gleisen, auf denen Züge halten.")}),
+      html("p", {textContent:say("From section to section: signals are only an addition.", "Od úseku k úseku: návěstidla jsou jen doplněk.", "Von Abschnitt zu Abschnitt: Signale sind nur eine Ergänzung.")}),
+      html("p", {textContent:say("You can change it later: select nothing in the editor of the plan.", "Později to změníte v úpravě plánu, když nic nevyberete.", "Später ändern Sie es beim Bearbeiten des Gleisplans, wenn nichts ausgewählt ist.")}),
+      html("div", {className:"actions"},
+        html("button", {type:"button", textContent:say("From section to section", "Od úseku k úseku", "Von Abschnitt zu Abschnitt"), onclick:answer(true)}),
+        html("button", {type:"button", textContent:say("From signal to signal", "Od návěstidla k návěstidlu", "Von Signal zu Signal"), onclick:answer(false)}))));
+    o.showModal();
+  }
   /// Height of the nearest horizontal track, so that a symbol sits exactly on it
   trackY([x, y], except) {
     let n = [20, y];
@@ -712,7 +739,7 @@ class Editor {
         a => { this.change(() => v.sensor = a); toast(say(`Sensor ${a} set.`, `Snímač ${a} nastaven.`, `Melder ${a} eingetragen.`)); }));
       d.push(html("button", {type:"button", textContent:say("Draw another part", "Přikreslit další část", "Weiteren Teil zeichnen"), onclick:() => {
         const i = this.sel.i; this.setTool("track"); this.addTo = i; }}));
-      input(say("Length in cm (for the simulator)", "Délka v cm (pro simulátor)", "Länge in cm (für den Simulator)"), v.length, t => {
+      input(say("Length in cm", "Délka v cm", "Länge in cm"), v.length, t => {
         const n = toNumber(t, 100000);
         if (t && n === null) return reject(say("A length is 1 to 100000 cm.", "Délka je 1 až 100000 cm.", "Eine Länge ist 1 bis 100000 cm."));
         this.change(() => v.length = n);
@@ -735,6 +762,11 @@ class Editor {
         v.proceed = c ? {[x ? "shunting" : "clear"]:c} : {};
       });
       if (!v.shunting) checkbox(say("Has a distant signal (entry from a long line)", "Má předvěst (vjezd z dlouhé trati)", "Hat ein Vorsignal (Einfahrt von einer langen Strecke)"), v.distant, x => v.distant = x);
+      if (!v.shunting) input(say("At stop, trains halt after (s)", "Na Stůj zastavit po (s)", "Bei Halt anhalten nach (s)"), v.stops_after ? v.stops_after.toLocaleString(LOCALE) : "", t => {
+        const n = +t.trim().replace(",", ".");
+        if (!(n >= 0 && n <= 60)) return reject(say("The time is 0 to 60 s.", "Čas je 0 až 60 s.", "Die Zeit ist 0 bis 60 s."));
+        this.change(() => v.stops_after = Math.round(n * 10) / 10);
+      }, {inputMode:"decimal", title:say("Counted from entering the section in front of the signal, for automatic trains", "Počítá se od vjezdu do úseku před návěstidlem, pro automatické vlaky", "Gezählt ab der Einfahrt in den Abschnitt vor dem Signal, für automatische Züge")});
       d.push(html("h4", {textContent:say("Commands for aspects", "Povely pro návěsti", "Befehle für Signalbegriffe")}), aspectTable(v, f => this.change(f), reject),
         html("p", {textContent:v.shunting ? say("Without an address the signal changes only on the plan.", "Bez adresy se návěstidlo mění jen na plánku.", "Ohne Adresse ändert sich das Signal nur im Gleisplan.")
           : say("Fill in only the aspects the signal has. Instead of a missing one it shows a stricter one. Without addresses it changes only on the plan.", "Vyplňte jen návěsti, které návěstidlo umí. Místo chybějící ukáže přísnější. Bez adres se mění jen na plánku.", "Tragen Sie nur die Begriffe ein, die das Signal hat. Statt eines fehlenden zeigt es einen strengeren. Ohne Adressen ändert es sich nur im Gleisplan.")}));
@@ -817,6 +849,8 @@ function editLoco(address, draft = {}) {
   const v = plan.locomotives.find(l => l.address === address), o = $("#dialog");
   const [nameLabel, name] = field(say("Name", "Jméno", "Name"), v ? v.name : draft.name, null, {maxLength:60, required:true});
   const [addressLabel, addr] = field(say("DCC address", "DCC adresa", "DCC-Adresse"), address ?? draft.address, null, {type:"number", min:1, max:9983, required:true});
+  const [numberLabel, number] = field(say("Train number", "Číslo vlaku", "Zugnummer"), v && v.train_number || "", null, {maxLength:20});
+  numberLabel.title = say("The plan and the departure board show it instead of the name", "Plánek a odjezdová tabule ho ukazují místo jména", "Gleisplan und Abfahrtstafel zeigen sie statt des Namens");
   const names = html("div", {className:"fields"}), fnFields = [];
   fillFunctions(names, v ? v.functions : NO_FUNCTIONS, i => {
     const [label, input] = field(`F${i}`, v ? v.functions[i] : i ? "" : say("Lights", "Světla", "Licht"), null, {maxLength:60});
@@ -836,6 +870,7 @@ function editLoco(address, draft = {}) {
     // older versions can open the plan when only F0-F8 have names
     while (functions.length > 9 && !functions[functions.length - 1]) functions.pop();
     const n = {address:+addr.value, name:name.value.trim(), functions}, helpers = coupling.get();
+    if (number.value.trim()) n.train_number = number.value.trim();
     if (helpers.length) n.helpers = helpers;
     save(p => {
       const i = p.locomotives.findIndex(l => l.address === address);
@@ -848,7 +883,7 @@ function editLoco(address, draft = {}) {
         for (const s of r.steps) if (s.kind === "function" && s.address === address) s.address = n.address;
       }
     }, n.address);
-  }}, html("h3", {textContent:v ? say(`Edit: ${v.name}`, `Upravit: ${v.name}`, `Bearbeiten: ${v.name}`) : say("New locomotive", "Nová lokomotiva", "Neue Lok")}), ...(v ? [] : [vehicleKind(false, name, addr)]), nameLabel, addressLabel, picture.box,
+  }}, html("h3", {textContent:v ? say(`Edit: ${v.name}`, `Upravit: ${v.name}`, `Bearbeiten: ${v.name}`) : say("New locomotive", "Nová lokomotiva", "Neue Lok")}), ...(v ? [] : [vehicleKind(false, name, addr)]), nameLabel, addressLabel, numberLabel, picture.box,
     html("p", {textContent:say("Names of functions, empty ones stay as F1, F2…", "Popisky funkcí, prázdné zůstanou jen jako F1, F2…", "Namen der Funktionen, leere bleiben F1, F2…")}),
     names, coupling.box,
     html("div", {className:"actions"}, error,

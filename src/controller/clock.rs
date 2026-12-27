@@ -411,7 +411,7 @@ impl Controller {
                  \"delay\":{},\"here\":{},\"about\":{}}}",
                 text_json(&d.station),
                 minute(d.time),
-                text_json(&self.train_name(d.address)),
+                text_json(&self.plan.train_label(d.address)),
                 text_json(&d.to),
                 json_list(d.via.iter().map(|s| text_json(s))),
                 d.track.as_deref().map_or("null".into(), text_json),

@@ -19,6 +19,7 @@ Platí také tyto pojistky:
   který snímač máte zkontrolovat.
 - Po spuštění se žádný vlak nerozjede sám. Nejdřív potvrďte uložené polohy. Potom pokračujte v
   automatickém provozu.
+- Po připojení nastaví Hradlo návěstidla postupně na Stůj.
 - Když centrála LocoNet 4 s mlčí, Hradlo jí pošle dotaz. Bez odpovědi se spojení asi po 12 s počítá
   za ztracené. Hradlo se pak připojí znovu.
 

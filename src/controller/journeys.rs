@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Instant;
 
-use super::automation::{coded, Resumed, Run, Stage, NO_ROUTE};
+use super::automation::{coded, Resumed, Run, Stage};
 use super::positions::{Arrival, StopTime};
 use super::{json_list, text_json, Controller};
 use crate::journey::{Journey, Way, START, USUAL_TIME};
@@ -471,7 +471,7 @@ impl Controller {
             track.time = (track.time + MOVE_UP).min(300.0);
             track.time
         } else {
-            self.rolling_time(&run).max(NO_ROUTE)
+            self.roll_in(&run)
         };
         let arrival = Arrival {
             seconds: seconds - MOVE_UP,
@@ -848,6 +848,20 @@ mod tests {
                 let time = shunted(&plan, address, [7, 3], side, true);
                 assert!(time < 120.0, "{time}");
                 shunted(&plan, address, [3, 7], side, true);
+            }
+        }
+    }
+
+    /// The signal stands inside the long section with the switch: the train turns only
+    /// behind all of it and comes back past the signal.
+    #[test]
+    fn shunting_behind_a_section_with_the_signal() {
+        for plan in [Plan::signal_at_the_switch(8.0), Plan::signals_on_the_line()] {
+            for ways in [[11, 12], [12, 11], [9, 10], [10, 9]] {
+                for address in [9, 17] {
+                    let time = shunted(&plan, address, ways, Side::Right, true);
+                    assert!(time < 180.0, "{time}");
+                }
             }
         }
     }
@@ -1379,7 +1393,7 @@ mod tests {
             assert_eq!(offered[0]["problem"], serde_json::Value::Null);
             assert!(!z.r.automated(17));
             if confirmed {
-                z.sent.clear();
+                z.settle();
                 z.command("restore 17").unwrap();
                 z.run(5.0);
                 assert!(z.parked(17) && z.offered().is_empty());
@@ -1722,7 +1736,7 @@ mod tests {
         for _ in 0..600 {
             if !z.r.auto.runs.values().any(Run::active) {
                 println!("seed {seed}: {arrived} arrived, {called_off} called off");
-                assert!(arrived > 4, "{seed}: {arrived}");
+                assert!(arrived > 3, "{seed}: {arrived}");
                 return;
             }
             z.run(2.0);

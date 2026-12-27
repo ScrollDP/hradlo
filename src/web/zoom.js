@@ -11,12 +11,19 @@ const planPoint = (x, y) => new DOMPoint(x, y).matrixTransform(canvas.getScreenC
 
 /// A redrawn plan keeps the zoom
 function setView(base) { zoom.base = base; showView(); }
+/// The plan has become bigger in the editor. What is visible stays where it is.
+function growView(base) {
+  const r = canvas.getBoundingClientRect(), fit = ([, , w, h]) => Math.min(r.width / w, r.height / h);
+  zoom.k *= fit(zoom.base) / fit(base);
+  zoom.base = base;
+}
 function showView() {
   if (!canvas) return;
   const [bx, by, bw, bh] = zoom.base, k = zoom.k = limitZoom(zoom.k), w = bw / k, h = bh / k;
+  // the editor also shows a piece beside the plan, to draw there
   const inside = (c, from, whole, part) => {
-    const a = from + part / 2, b = from + whole - part / 2;
-    return Math.max(Math.min(a, b), Math.min(Math.max(a, b), c));
+    const middle = from + whole / 2, far = Math.abs(whole - part) / 2 + (editor ? part / 4 : 0);
+    return Math.max(middle - far, Math.min(middle + far, c));
   };
   zoom.x = inside(zoom.x, bx, bw, w); zoom.y = inside(zoom.y, by, bh, h);
   canvas.setAttribute("viewBox", [zoom.x - w / 2, zoom.y - h / 2, w, h].join(" "));
@@ -138,7 +145,7 @@ function flyHome(from, time) {
     }
     // released where this page could not see it
     if (!e.buttons) end(e);
-    if (!drag || drag.id !== e.pointerId || zoom.k === 1) return;
+    if (!drag || drag.id !== e.pointerId || zoom.k === 1 && !editor) return;
     // a small movement is still a click
     if (!drag.on && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 5) return;
     if (!drag.on) { drag.on = moved = true; area.setPointerCapture(e.pointerId); area.classList.add("moving"); }

@@ -175,7 +175,7 @@ h2{font-size:13px;font-weight:600;margin:0;color:var(--heading)}
 :is(#roster,#list) tr.own{background:var(--own)!important}
 :is(#roster,#list) .name{white-space:nowrap}#roster .name b{font-weight:600;vertical-align:middle}
 :is(#roster,#list) .what{width:100%}
-:is(#roster,#list) .quiet{color:var(--muted)}
+:is(#roster,#list) .quiet{color:var(--muted)}#roster .number{margin-left:8px;vertical-align:middle}
 :is(#roster,#list) .tune{margin-left:10px;color:var(--muted);white-space:nowrap}
 :is(#roster,#list) button{min-height:24px;padding:0 8px;font-size:12px;white-space:nowrap}
 :is(#roster,#list) button:not(:hover,.on,[aria-pressed=true]){border-color:transparent}
@@ -276,6 +276,8 @@ form input[type=range]{padding:0!important;border:0!important;background:none!im
 .workspace{--usual:290px}.editing .workspace{grid-template-columns:minmax(0,1fr) min(var(--form,var(--usual)),60%)}
 #size-form{position:absolute;top:0;bottom:0;right:min(var(--form,var(--usual)),60%);width:1px}body:not(.editing) #size-form{display:none}
 .editing .bottom{display:none}
+/* a message must not catch clicks into the plan that is being drawn */
+.editing #toast{pointer-events:none}
 .editing #plan svg{touch-action:none;background:radial-gradient(circle,var(--edge) 1px,transparent 1.2px) 0 0/14px 14px}
 .editing .drawing svg{cursor:crosshair}
 /* a track to which the user has not given a sensor yet */

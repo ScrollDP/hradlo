@@ -35,7 +35,8 @@ einem solchen Strang kann Hradlo nicht verwenden. Zwei Weichen können auch dire
 liegen. Berühren sich ihre Stränge, verbindet Hradlo sie.
 
 Eine neue Weiche teilt das Gleis darunter in zwei Teile. Beide Teile behalten die Meldernummer. Hat
-jeder Teil einen eigenen Melder, geben Sie die zweite Nummer ein.
+jeder Teil einen eigenen Melder, geben Sie die zweite Nummer ein. Die Länge in cm teilt Hradlo nach
+der Zeichnung auf. Korrigieren Sie sie, wenn Sie die echten Längen kennen.
 
 Gleise dürfen sich kreuzen. Diese Dinge lehnt Hradlo beim Bearbeiten ab und nennt den Grund:
 

@@ -20,6 +20,7 @@ These safeguards also apply:
   then tells you which sensor to examine.
 - After the start, no train moves automatically. First, confirm the saved positions. Then continue
   automatic operation.
+- After the connection, Hradlo sets the signals to stop, one after the other.
 - If a LocoNet command station is silent for 4 s, Hradlo sends a question. If there is no answer,
   the connection counts as lost after approximately 12 s. Hradlo then connects again.
 

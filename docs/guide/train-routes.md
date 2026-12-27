@@ -39,12 +39,13 @@ short section with switches.
 
 "Send…", timetables and routes that you set by hand work without signals.
 
-If you add signals to such a plan, trains continue to go from section to section. In the example and
-in plans with signals from version 0.2.24 and older, trains go from signal to signal. To change this:
+When you add the first signal to such a plan, Hradlo asks you how trains go. "From signal to signal"
+means that routes start and end only at signals. In the example and in plans with signals from version
+0.2.24 and older, trains go from signal to signal. To change this later:
 
 1. Open the editor of the plan.
 2. Select nothing.
-3. Tick "Trains go from section to section, signals are only an addition".
+3. Tick or clear "Trains go from section to section, signals are only an addition".
 
 ## Signals
 

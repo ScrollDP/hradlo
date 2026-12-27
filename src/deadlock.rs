@@ -28,6 +28,8 @@ pub struct Unit {
     /// A train sent somewhere by the user leaves this node only if it can get
     /// all the way. Until then the others must not count on it.
     pub waits_at: Option<usize>,
+    /// Sections behind it where its end still is.
+    pub tail: BTreeSet<usize>,
 }
 
 /// Train, its node, index of the move.
@@ -48,8 +50,9 @@ enum Search {
     Unknown,
 }
 
-/// Address, node, may leave, has to get home.
-type Situation = (Vec<(u16, usize, bool, bool)>, Vec<usize>);
+/// Address, node, sections with its end, may leave, has to get home.
+type Standing = (u16, usize, Vec<usize>, bool, bool);
+type Situation = (Vec<Standing>, Vec<usize>);
 
 #[derive(Default)]
 pub struct Guard {
@@ -69,6 +72,19 @@ impl Witness {
 impl Unit {
     fn stays(&self, node: usize, goals: &[u16]) -> bool {
         self.waits_at == Some(node) && !goals.contains(&self.id)
+    }
+
+    /// Where the end of the train may be after the move. In a station it always fits on its
+    /// track, but one that waits on its way may reach into two sections.
+    fn tail_after(&self, m: &Move) -> Option<usize> {
+        (!self.trip.nodes[m.to].standing).then_some(m.behind)
+    }
+
+    fn go(&mut self, index: usize) {
+        let trip = self.trip.clone();
+        let m = &trip.nodes[self.node].moves[index];
+        self.tail = self.tail_after(m).into_iter().collect();
+        self.node = m.to;
     }
 
     fn moves(&self, node: usize) -> &[Move] {
@@ -96,12 +112,13 @@ impl Guard {
     ) -> Option<Witness> {
         let mover = units.iter().find(|u| u.id == who)?;
         let step = (who, mover.node, index);
-        let to = mover.moves(mover.node).get(index)?.to;
+        // one that must not leave has no such move
+        mover.moves(mover.node).get(index)?;
         let mut after = units.to_vec();
         after
             .iter_mut()
             .filter(|u| u.id == who)
-            .for_each(|u| u.node = to);
+            .for_each(|u| u.go(index));
 
         let (home, steps) = self.known(mode, units, obstacles);
         let all = units.iter().map(|u| u.id).collect();
@@ -193,7 +210,7 @@ impl Guard {
             return Some(first);
         };
         rest.remove(i);
-        mover.node = mover.moves(mover.node)[index].to;
+        mover.go(index);
         (!passes(&after, obstacles, home, &rest)).then_some(first)
     }
 
@@ -229,6 +246,7 @@ impl Guard {
         let mut units = units.to_vec();
         for u in units.iter_mut().filter(|u| u.id == who) {
             (u.node, u.waits_at) = (node, Some(node));
+            u.tail.clear();
         }
         let home = self.witness[0].home.iter().copied();
         let goals: Vec<u16> = home
@@ -291,7 +309,10 @@ impl Guard {
     fn search(&mut self, units: &[Unit], obstacles: &BTreeSet<usize>, goals: &[u16]) -> Search {
         let state = units
             .iter()
-            .map(|u| (u.id, u.node, u.may_leave, goals.contains(&u.id)))
+            .map(|u| {
+                let tail = u.tail.iter().copied().collect();
+                (u.id, u.node, tail, u.may_leave, goals.contains(&u.id))
+            })
             .collect();
         let key = (state, obstacles.iter().copied().collect());
         if let Some(s) = self.cache.get(&key) {
@@ -323,6 +344,7 @@ impl Guard {
 /// Can the steps really be made, and are all goal trains home after them?
 fn passes(units: &[Unit], obstacles: &BTreeSet<usize>, goals: &[u16], steps: &[Step]) -> bool {
     let mut at: Vec<usize> = units.iter().map(|u| u.node).collect();
+    let mut tails: Vec<BTreeSet<usize>> = units.iter().map(|u| u.tail.clone()).collect();
     for &(id, node, index) in steps {
         let Some(i) = units.iter().position(|u| u.id == id) else {
             return false;
@@ -330,7 +352,10 @@ fn passes(units: &[Unit], obstacles: &BTreeSet<usize>, goals: &[u16], steps: &[S
         let Some(m) = units[i].moves(node).get(index) else {
             return false;
         };
-        let blocked = |j: usize| m.sections.contains(&units[j].trip.nodes[at[j]].section);
+        let blocked = |j: usize| {
+            m.sections.contains(&units[j].trip.nodes[at[j]].section)
+                || !m.sections.is_disjoint(&tails[j])
+        };
         if at[i] != node
             || units[i].stays(node, goals)
             || !m.sections.is_disjoint(obstacles)
@@ -339,6 +364,7 @@ fn passes(units: &[Unit], obstacles: &BTreeSet<usize>, goals: &[u16], steps: &[S
             return false;
         }
         at[i] = m.to;
+        tails[i] = units[i].tail_after(m).into_iter().collect();
     }
     let home = |id: &u16| units.iter().zip(&at).any(|(u, n)| u.id == *id && *n == 0);
     goals.iter().all(home)
@@ -346,7 +372,8 @@ fn passes(units: &[Unit], obstacles: &BTreeSet<usize>, goals: &[u16], steps: &[S
 
 struct State {
     nodes: Box<[usize]>,
-    occupied: u128,
+    /// Places that each train takes.
+    held: Box<[u128]>,
     /// Previous state, train, move.
     from: Option<(usize, usize, usize)>,
 }
@@ -357,7 +384,12 @@ fn search(units: &[Unit], obstacles: &BTreeSet<usize>, goals: &[u16], limit: usi
     // only places where trains wait matter; every one gets a bit
     let places: BTreeSet<usize> = units
         .iter()
-        .flat_map(|u| u.trip.nodes.iter().map(|n| n.section))
+        .flat_map(|u| {
+            let moves = u.trip.nodes.iter().flat_map(|n| &n.moves);
+            let tails = moves.filter_map(|m| u.tail_after(m));
+            let nodes = u.trip.nodes.iter().map(|n| n.section);
+            nodes.chain(tails).chain(u.tail.iter().copied())
+        })
         .collect();
     let places: Vec<usize> = places.into_iter().collect();
     if places.len() > 128 {
@@ -385,19 +417,23 @@ fn search(units: &[Unit], obstacles: &BTreeSet<usize>, goals: &[u16], limit: usi
         (distance * if goal { 2e6 } else { 1e6 }) as i64
     };
     let start: Box<[usize]> = units.iter().map(|u| u.node).collect();
-    let occupied = units
+    let held: Box<[u128]> = units
         .iter()
-        .fold(0, |x, u| x | bit(u.trip.nodes[u.node].section));
-    let mut seen: HashSet<Box<[usize]>> = HashSet::from([start.clone()]);
+        .map(|u| {
+            let place = bit(u.trip.nodes[u.node].section);
+            u.tail.iter().fold(place, |x, &s| x | bit(s))
+        })
+        .collect();
+    let mut seen = HashSet::from([(start.clone(), held.clone())]);
     let mut states = vec![State {
         nodes: start,
-        occupied,
+        held,
         from: None,
     }];
     // newer states first among equal ones
     let mut open = BinaryHeap::from([(Reverse(0i64), 0usize)]);
     while let Some((Reverse(cost), s)) = open.pop() {
-        let nodes = states[s].nodes.clone();
+        let (nodes, held) = (states[s].nodes.clone(), states[s].held.clone());
         if (0..units.len()).all(|i| nodes[i] == 0 || !goals.contains(&units[i].id)) {
             let mut steps = vec![];
             let mut at = s;
@@ -413,20 +449,24 @@ fn search(units: &[Unit], obstacles: &BTreeSet<usize>, goals: &[u16], limit: usi
         }
         for (i, &n) in nodes.iter().enumerate() {
             let trip = &units[i].trip;
-            let others = states[s].occupied & !bit(trip.nodes[n].section);
+            let all = held.iter().enumerate().filter(|(j, _)| *j != i);
+            let others = all.fold(0, |x, (_, h)| x | h);
             for &(mask, index) in &moves[i][n] {
                 if mask & others != 0 {
                     continue;
                 }
-                let to = trip.nodes[n].moves[index].to;
-                let mut next = nodes.clone();
+                let m = &trip.nodes[n].moves[index];
+                let to = m.to;
+                let (mut next, mut holds) = (nodes.clone(), held.clone());
                 next[i] = to;
-                if !seen.insert(next.clone()) {
+                let tail = units[i].tail_after(m).map_or(0, bit);
+                holds[i] = bit(trip.nodes[to].section) | tail;
+                if !seen.insert((next.clone(), holds.clone())) {
                     continue;
                 }
                 states.push(State {
                     nodes: next,
-                    occupied: others | bit(trip.nodes[to].section),
+                    held: holds,
                     from: Some((s, i, index)),
                 });
                 let cost = cost + weight(i, to) - weight(i, n);
@@ -457,6 +497,7 @@ mod tests {
                 to: (i + 1) % n,
                 sections: ways[i].iter().copied().collect(),
                 beyond: BTreeSet::new(),
+                behind: places[i],
             }],
             distance: (n - i) % n,
         };
@@ -472,6 +513,7 @@ mod tests {
             node,
             may_leave: true,
             waits_at: None,
+            tail: BTreeSet::new(),
         }
     }
 
@@ -577,6 +619,31 @@ mod tests {
         let units = [first, unit(3, &c, 0)];
         assert!(g.check(0, &units, &none, 3, 0).is_some());
         assert!(g.check(0, &units, &taken, 3, 0).is_none());
+    }
+
+    /// One that waits on the line does not fit into its section, on a track of a station it does.
+    #[test]
+    fn the_end_of_a_waiting_train_is_in_the_way() {
+        // both go round over the line 3, 4 and the tracks 1 and 2 in the same direction,
+        // each to the track of the other one and back
+        let round = |home: usize, other: usize, line: bool| {
+            let places = [home, 3, 4, other, 5, 6];
+            let ways: Vec<[usize; 1]> = (1..=6).map(|i| [places[i % 6]]).collect();
+            let ways: Vec<&[usize]> = ways.iter().map(|w| &w[..]).collect();
+            let mut t = (*trip(&places, &ways)).clone();
+            for (i, n) in t.nodes.iter_mut().enumerate() {
+                n.standing = !line || i % 3 == 0;
+            }
+            Arc::new(t)
+        };
+        // 1 waits in section 4 for track 2, and 2 would like to go behind it
+        for line in [false, true] {
+            let mut first = unit(1, &round(1, 2, line), 2);
+            first.tail = line.then_some(3).into_iter().collect();
+            let second = unit(2, &round(2, 1, line), 0);
+            let answer = Guard::default().check(0, &[first, second], &BTreeSet::new(), 2, 0);
+            assert_eq!(answer.is_some(), !line);
+        }
     }
 
     #[test]

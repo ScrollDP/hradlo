@@ -34,7 +34,8 @@ yellow ring marks a leg without a track. Hradlo cannot use a switch that has suc
 also put two switches directly next to each other. If their legs meet, Hradlo connects them.
 
 A new switch divides the track under it into two parts. Both parts keep the number of the sensor. If
-each part has its own sensor, enter the second number.
+each part has its own sensor, enter the second number. Hradlo divides the length in cm as the parts
+are drawn. Correct it if you know the real lengths.
 
 Tracks can cross. The editor refuses these things and tells you the reason:
 

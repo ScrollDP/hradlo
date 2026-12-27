@@ -1,6 +1,7 @@
 //! The layout plan the user edits in the application: tracks with sensors,
 //! switches, signals, labels, lights and locomotives. Stored as JSON.
 
+use crate::lang::pick;
 use crate::tr;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -17,6 +18,8 @@ use crate::turntables::Turntable;
 /// Minutes of a day.
 const DAY: u16 = 24 * 60;
 pub const MAX_NAME: usize = 60;
+/// Characters in the number of a train, it has to fit into a track.
+const MAX_TRAIN_NUMBER: usize = 20;
 const MAX_COORDINATE: f64 = 10_000.0;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -94,6 +97,7 @@ pub struct Section {
 }
 
 const MAX_FREE_DELAY: f64 = 60.0;
+const MAX_STOPS_AFTER: f64 = 60.0;
 
 fn is_zero(x: &f64) -> bool {
     *x == 0.0
@@ -114,6 +118,25 @@ pub struct Switch {
     /// Trains may go 60 km/h over its diverging leg, otherwise 40. Only for the signals.
     #[serde(default, skip_serializing_if = "is_false")]
     pub fast: bool,
+}
+
+impl Switch {
+    /// Its name for a message, which has to say that it is a switch. The user may call it
+    /// just "A1", or write the word into the name.
+    pub fn title(&self) -> String {
+        let word = pick("switch", "výhybka", "Weiche");
+        let lower = self.name.to_lowercase();
+        if self.name.is_empty() {
+            word.into()
+        } else if ["switch", "výhyb", "weiche"]
+            .iter()
+            .any(|w| lower.contains(w))
+        {
+            self.name.clone()
+        } else {
+            format!("{word} {}", self.name)
+        }
+    }
 }
 
 fn is_false(x: &bool) -> bool {
@@ -149,6 +172,11 @@ pub struct Signal {
     /// signal before it does not say what to expect here.
     #[serde(default)]
     pub distant: bool,
+    /// Seconds from entering the section in front of the signal after which an automatic
+    /// train stops there at stop. For a long section with the signal at its end; zero is
+    /// almost at once.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub stops_after: f64,
     /// Not drawn by the user: the end of a track where a train can wait, see
     /// `Plan::with_track_ends`. Never stored; always behind the drawn ones.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -208,6 +236,10 @@ pub fn within(from: u16, to: u16, minute: u16) -> bool {
 pub struct Locomotive {
     pub address: u16,
     pub name: String,
+    /// Number of the train that it pulls, such as "Os 3712". The plan and the departure
+    /// board show it instead of the name.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub train_number: String,
     /// Labels of F0-F8 and of the higher ones up to the last named, at most F28. Version
     /// 0.2.6 and older open only plans with nine of them.
     pub functions: Vec<String>,
@@ -359,7 +391,53 @@ impl Plan {
         serde_json::from_str(include_str!("../tests/data/layout.json")).unwrap()
     }
 
-    /// The same with lengths of all sections.
+    /// The test plan with the entry signals from line A right at the first switch, inside the
+    /// long section with it.
+    pub fn signal_at_the_switch(seconds: f64) -> Self {
+        let mut plan = Plan::measured();
+        for s in &mut plan.sections {
+            match s.sensor {
+                Some(1 | 2) => s.lines[0][1][0] = 650.0,
+                Some(31 | 32) => s.lines[0][0][0] = 650.0,
+                _ => {}
+            }
+            if matches!(s.sensor, Some(1 | 2 | 29..=32)) {
+                s.length = Some(350);
+            }
+        }
+        let entry = |s: &&mut Signal| s.left && (590.0..650.0).contains(&s.x);
+        let mut moved = 0;
+        for s in plan.signals.iter_mut().filter(entry) {
+            (s.x, s.stops_after) = (586.0, seconds);
+            moved += 1;
+        }
+        assert_eq!(moved, 2);
+        plan
+    }
+
+    /// The same with a signal at the end of every section of lines A and B, in the usual
+    /// direction of the trains.
+    pub fn signals_on_the_line() -> Self {
+        let mut plan = Plan::signal_at_the_switch(8.0);
+        for (x, y, left, sensor) in [
+            (755.0, 454.0, true, 29),
+            (655.0, 454.0, true, 31),
+            (735.0, 494.0, false, 32),
+            (215.0, 454.0, true, 24),
+            (1455.0, 494.0, false, 28),
+        ] {
+            plan.signals.push(Signal {
+                name: format!("Line {sensor}"),
+                x,
+                y,
+                left,
+                ..Signal::default()
+            });
+        }
+        plan
+    }
+
+    /// The test plan with lengths of all sections.
     pub fn measured() -> Plan {
         let lengths = include_str!("../tests/data/lengths.json");
         let lengths: BTreeMap<u16, u32> = serde_json::from_str(lengths).unwrap();
@@ -675,6 +753,15 @@ impl Plan {
                     n.name
                 ));
             }
+            if !(0.0..=MAX_STOPS_AFTER).contains(&n.stops_after) {
+                return Err(tr!(
+                    "signal {}: the time to stop is 0 to {} s",
+                    "návěstidlo {}: čas zastavení je 0 až {} s",
+                    "Signal {}: Die Zeit bis zum Halt ist 0 bis {} s",
+                    n.name,
+                    MAX_STOPS_AFTER
+                ));
+            }
             if n.stop.is_none() && !n.proceed.is_empty() {
                 return Err(tr!(
                     "signal {}: fill in the address for stop",
@@ -797,6 +884,15 @@ impl Plan {
                     "lokomotiva {}: vyplňte jméno",
                     "Lok {}: Geben Sie den Namen ein",
                     l.address
+                ));
+            }
+            if l.train_number.chars().count() > MAX_TRAIN_NUMBER {
+                return Err(tr!(
+                    "locomotive {}: the train number can have at most {} characters",
+                    "lokomotiva {}: číslo vlaku může mít nejvýš {} znaků",
+                    "Lok {}: Die Zugnummer darf höchstens {} Zeichen haben",
+                    l.name,
+                    MAX_TRAIN_NUMBER
                 ));
             }
             let names = 9..=usize::from(LAST_FUNCTION) + 1;
@@ -974,6 +1070,15 @@ impl Plan {
         before.zip(now).filter(|(a, n)| *n != Some(*a)).collect()
     }
 
+    /// What passengers call the train: its number, or the name of the locomotive.
+    pub fn train_label(&self, address: u16) -> String {
+        let l = self.locomotives.iter().find(|l| l.address == address);
+        match l.map(|l| l.train_number.trim()) {
+            Some(number) if !number.is_empty() => number.into(),
+            _ => self.loco_name(address),
+        }
+    }
+
     /// Name of a locomotive or a wagon for messages.
     pub fn loco_name(&self, address: u16) -> String {
         let all = self.vehicles();
@@ -1091,6 +1196,42 @@ pub fn write(file: &Path, text: &str) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_message_says_that_it_is_a_switch() {
+        for (name, title) in [
+            ("", "switch"),
+            ("A1", "switch A1"),
+            ("Switch 1", "Switch 1"),
+            ("VÝHYBKA 1", "VÝHYBKA 1"),
+            ("Nordweiche", "Nordweiche"),
+        ] {
+            let switch = Switch {
+                name: name.into(),
+                ..Switch::default()
+            };
+            assert_eq!(switch.title(), title);
+        }
+    }
+
+    #[test]
+    fn number_of_a_train() {
+        let mut plan = Plan::test();
+        let (a, name) = (
+            plan.locomotives[0].address,
+            plan.locomotives[0].name.clone(),
+        );
+        assert!(!plan.json().contains("train_number"));
+        assert_eq!(plan.train_label(a), name);
+        plan.locomotives[0].train_number = "Os 3712".into();
+        assert_eq!(plan.validate(), Ok(()));
+        assert_eq!(plan.train_label(a), "Os 3712");
+        assert_eq!(plan.loco_name(a), name);
+        let stored: Plan = serde_json::from_str(&plan.json()).unwrap();
+        assert_eq!(stored.locomotives[0].train_number, "Os 3712");
+        plan.locomotives[0].train_number = "1".repeat(MAX_TRAIN_NUMBER + 1);
+        assert!(plan.validate().unwrap_err().contains("train number"));
+    }
 
     #[test]
     fn locomotives_with_other_addresses() {

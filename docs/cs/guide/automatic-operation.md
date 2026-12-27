@@ -27,6 +27,14 @@ V úsecích s výhybkami drží vlak staniční rychlost. Při odjezdu ze stanic
 příjezdu do posledního z těchto úseků. V úseku před další stanicí zpomalí. V úseku, který jste
 označili jako pomalý, nezrychlí.
 
+Když je úsek s prvními výhybkami stanice dlouhý, může v něm vlak čekat na vjezdové návěstidlo:
+
+1. V úpravě plánu posuňte vjezdové návěstidlo do tohoto úseku, těsně před výhybku.
+2. U návěstidla vyplňte „Na Stůj zastavit po (s)“, například 8.
+
+Vlak pak zpomalí až v tomto úseku. Když návěstidlo ukazuje Stůj, vlak po této době zastaví. Čas se
+počítá od vjezdu do úseku. Vlak musí zastavit před výhybkou, proto první jízdy sledujte.
+
 ## Funkce
 
 „Funkce“ v řádku jedoucího vlaku ukážou jeho světla, zvuky a další funkce. Používat je můžete
@@ -124,7 +132,7 @@ například každých 60 minut. Odjezd v 6:20 je pak také odjezd v 7:20 a 8:20.
 odjezdu vlak čeká zadaný počet sekund.
 
 Odjezdová tabule ukazuje pět nejbližších odjezdů z jedné stanice. U každého je čas, vlak, cíl, kolej
-a zpoždění. Otevřete ji přes „Více“ a „Odjezdová tabule“. Můžete ji otevřít i z okna hodin.
+a zpoždění. Otevřete ji nahoře tlačítkem „Odjezdová tabule“. Můžete ji otevřít i z okna hodin.
 
 Tabule ukazuje vlaky, které mají aspoň jeden odjezd podle hodin. Ukazuje i jejich ostatní zastávky.
 U zastávky bez času odjezdu Hradlo čas odhadne podle poslední jízdy. Odhadnutý čas má značku `~`.

@@ -1,5 +1,16 @@
 # Locomotives and wagons
 
+## Train number
+
+A locomotive can have the number of its train, for example "Os 3712":
+
+1. Click "…" in the row of the locomotive and then "Edit the locomotive".
+2. Fill in "Train number".
+3. Click "Save".
+
+The plan and the departure board then show this number instead of the name. The list of locomotives
+and the throttle show the name and the number. Messages use the name of the locomotive.
+
 ## Several locomotives in one train
 
 You can couple other locomotives to a locomotive. To do this, click "…" in its row and then "Edit

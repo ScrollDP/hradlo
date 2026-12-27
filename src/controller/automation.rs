@@ -36,7 +36,9 @@ pub(super) const NO_ROUTE: f64 = 2.0;
 /// The same if it has the route, but the switches are not ready yet.
 const NOT_READY: f64 = 4.0;
 /// From a clear signal to the departure from a station.
-const DEPARTURE_DELAY: f64 = 3.0;
+const DEPARTURE_DELAY: f64 = 6.0;
+/// The same for a train that waits at a signal on its way.
+const SIGNAL_DELAY: f64 = 4.0;
 /// How long it usually takes to set a route.
 const SETTING_TIME: f64 = 2.0;
 /// Standstill before the train starts again, maybe in the other direction.
@@ -54,6 +56,8 @@ const SECTION_TIMEOUT: f64 = 90.0;
 const USUAL_SPEED: f64 = 40.0;
 /// A train waiting longer than this has precedence.
 const PRECEDENCE: f64 = 60.0;
+/// A train waiting this long while nothing else moves may go on by a weaker check.
+const NOTHING_MOVES: f64 = 10.0;
 /// When a train has waited this long, the others do only what lets it go on.
 const PATIENCE: f64 = 180.0;
 /// How many times a route may fail before the train gives up.
@@ -699,6 +703,7 @@ impl Controller {
             on: r.on,
             parked: r.stage == Stage::Parked,
             place: self.place(node),
+            started: progress.is_some() && !matches!(r.stage, Stage::Setting { .. }),
             ride: progress.map(|(route, released, at)| self.ride_on(route, released, at)),
             arriving,
             leaving,
@@ -1094,6 +1099,8 @@ impl Controller {
                         visited: r.visited,
                     };
                 }
+                // it is still in the section with the signal
+                Some(r) if r.phase == Phase::Ready => self.depart(now, run),
                 _ => self.fault(
                     now,
                     run,
@@ -1298,18 +1305,18 @@ impl Controller {
         else {
             return;
         };
-        if run.node == 0 && !run.on && !run.needed && clock >= next_try {
+        if run.node == 0 && !run.on && clock >= next_try {
             // nobody can send a train on from the end of its journey
-            if run.journey.is_some() || self.may_rest(now, run.address) {
+            run.needed = run.journey.is_none() && !self.may_rest(now, run.address);
+            if !run.needed {
                 return self.park(now, run);
             }
-            run.needed = true;
         }
         self.check_overrun(now, run);
         if !run.active() {
             return;
         }
-        if run.speed > 0 && clock - since >= self.rolling_time(run).max(NO_ROUTE) {
+        if run.speed > 0 && clock - since >= self.roll_in(run) {
             run.stop(clock);
         }
         if clock < next_try {
@@ -1337,6 +1344,10 @@ impl Controller {
             Err(why) => {
                 run.waiting.get_or_insert(clock);
                 run.reason = why;
+                if self.signal_time(run.place()) > 0.0 {
+                    // it goes on to the signal, but no longer at line speed
+                    run.speed = run.speed.min(coded(run.train.station_speed.into()));
+                }
             }
         }
         let retry = if run.speed > 0 {
@@ -1349,6 +1360,18 @@ impl Controller {
             next_try: clock + retry,
             free_since: free,
         };
+    }
+
+    /// How long the train goes on in the section where it waits for a signal on its way.
+    pub(super) fn roll_in(&self, run: &Run) -> f64 {
+        let usual = self.rolling_time(run).max(NO_ROUTE);
+        usual.max(self.signal_time(run.place()))
+    }
+
+    /// The time that the user has set at the signal in front of a place on the way.
+    fn signal_time(&self, place: &Node) -> f64 {
+        let signal = place.signal.filter(|_| !place.standing);
+        signal.map_or(0.0, |s| self.plan.signals[s].stops_after)
     }
 
     /// The best route that can be set right now, or why there is none.
@@ -1429,6 +1452,25 @@ impl Controller {
         Err(refused.unwrap_or_default())
     }
 
+    /// Sections where the end of the train stays while it waits on its way for another route.
+    /// Another train may want to wait there, behind this one.
+    fn end_of(&self, run: &Run) -> BTreeSet<usize> {
+        if run.place().standing {
+            return BTreeSet::new();
+        }
+        let known = run.origin().moves.get(run.last_move.1);
+        let Some(m) = known.filter(|m| m.to == run.node) else {
+            // after a restart only its place is known
+            return run.leaving.iter().chain(&run.unseen).copied().collect();
+        };
+        // the sections further behind will be free in a moment, as the guard has counted on
+        let coming = matches!(run.stage, Stage::Setting { .. } | Stage::Riding { .. });
+        let mine = Some(run.address);
+        let held =
+            self.auto.owners.get(&m.behind).copied() == mine || self.route_train(m.behind) == mine;
+        (coming || held).then_some(m.behind).into_iter().collect()
+    }
+
     /// Trains in traffic, parked trains, and sections closed for everybody.
     pub(super) fn situation(&self, now: Instant) -> (Vec<Unit>, Vec<Unit>, BTreeSet<usize>) {
         let mut units = vec![];
@@ -1441,6 +1483,7 @@ impl Controller {
                 // even a train switched off makes way before it is parked
                 may_leave: true,
                 waits_at: run.journey.is_some().then_some(START),
+                tail: self.end_of(run),
             };
             match run.stage {
                 Stage::Faulty(_) => {}
@@ -1486,8 +1529,24 @@ impl Controller {
             obstacles.remove(&u.trip.nodes[0].section);
         }
         units.append(&mut parked);
-        let all = guard.check(1, &units, &obstacles, address, index)?;
+        let all = match guard.check(1, &units, &obstacles, address, index) {
+            Some(all) => all,
+            // From section to section there are so many possibilities that the search may give
+            // up. When nothing moves any more, the trains in traffic are what matters.
+            None if self.plan.by_sections && self.everything_waits(address) => {
+                self.auto.guard.witness()[1].clone()
+            }
+            None => return None,
+        };
         Some([current, all])
+    }
+
+    /// The train has been waiting for a while and no other one is moving either.
+    fn everything_waits(&self, address: u16) -> bool {
+        let runs = &self.auto.runs;
+        let since = runs.get(&address).and_then(|r| r.waiting);
+        since.is_some_and(|w| self.auto.clock - w >= NOTHING_MOVES)
+            && runs.values().all(|r| !r.active() || r.stands())
     }
 
     /// Trains that have waited long and only need others to pass, with the
@@ -1592,7 +1651,8 @@ impl Controller {
         let rolling = run.speed > 0 || clock - run.stopped < ROLLING && !run.origin().standing;
         match self.route_state(run.lock).map(|r| (r.phase, r.why)) {
             Some((Phase::Setting, _)) => {
-                if run.speed > 0 && clock - since >= NOT_READY {
+                let limit = self.signal_time(run.origin()).max(NOT_READY);
+                if run.speed > 0 && clock - since >= limit {
                     run.stop(clock);
                 }
             }
@@ -1600,10 +1660,10 @@ impl Controller {
             Some((Phase::Ready, _)) => {
                 let ready = ready.unwrap_or(clock);
                 let stop = &run.train.stops[run.origin().stop];
-                let delay = if run.origin().standing && !stop.shunting() {
-                    DEPARTURE_DELAY
-                } else {
-                    0.0
+                let delay = match run.origin().standing {
+                    _ if stop.shunting() => 0.0,
+                    true => DEPARTURE_DELAY,
+                    false => SIGNAL_DELAY,
                 };
                 run.stage = Stage::Setting {
                     since,
@@ -2214,7 +2274,11 @@ mod tests {
     impl Bench {
         /// Only the given trains on the layout, each on its home track.
         pub fn with(trains: &[u16]) -> Self {
-            let mut z = Bench::new();
+            Self::with_on(trains, Plan::test())
+        }
+
+        fn with_on(trains: &[u16], plan: Plan) -> Self {
+            let mut z = Bench::on(plan, None);
             z.dt = 0.05;
             trains.iter().for_each(|&a| z.s.place(a, None));
             z.s.trains.retain(|v| trains.contains(&v.address));
@@ -2438,21 +2502,34 @@ mod tests {
     }
 
     /// Sensors alone are enough, with no signal at all or with only some of them drawn.
+    fn traffic_by_sections(seed: u64) {
+        let mut plan = Plan::test();
+        plan.by_sections = true;
+        let mut n = 0;
+        plan.signals.retain(|_| {
+            n += 1;
+            seed % 4 >= 2 && n % 3 == 0
+        });
+        traffic_on(&plan, seed, seed.is_multiple_of(2), false, None);
+    }
+
+    /// In these the trains used to block each other: one that waits on the line has its end
+    /// in the section before, and the guard took that one for free. In the last ones it gave
+    /// up looking for the way of all trains.
     #[test]
     fn traffic_without_signals() {
-        let run = |seed, few: bool| {
-            let mut plan = Plan::test();
-            plan.by_sections = true;
-            let mut n = 0;
-            plan.signals.retain(|_| {
-                n += 1;
-                few && n % 3 == 0
-            });
-            traffic_on(&plan, seed, seed % 2 == 0, false, None);
-        };
-        let runs = [(51, false), (52, false), (53, true), (54, true)]
-            .map(|(seed, few)| std::thread::spawn(move || run(seed, few)));
+        let runs = [226, 239, 249, 251, 1019, 1111]
+            .map(|seed| std::thread::spawn(move || traffic_by_sections(seed)));
         runs.into_iter().for_each(|r| r.join().unwrap());
+    }
+
+    #[test]
+    #[ignore = "long"]
+    fn traffic_without_signals_many() {
+        for seed in 200..232 {
+            println!("seed {seed}");
+            traffic_by_sections(seed);
+        }
     }
 
     fn traffic(seed: u64, restarts: bool, by_clock: bool, over: Option<(System, bool)>) {
@@ -2974,7 +3051,7 @@ mod tests {
         z.run(20.0);
         assert!(matches!(z.stage(11), Stage::Asking { .. }));
         z.report(29, false);
-        z.run(15.0);
+        z.run(15.0 + DEPARTURE_DELAY);
         assert!(matches!(z.stage(11), Stage::Riding { .. }));
     }
 
@@ -3036,6 +3113,181 @@ mod tests {
         }
         assert!(seconds > SPEED_UP + 1.0, "{seconds}");
         z.no_accident();
+    }
+
+    /// A driver needs a while after the signal clears, in a station and on the line too.
+    #[test]
+    fn trains_do_not_start_with_the_signal() {
+        let mut z = Bench::with(&[11, 14]);
+        z.command("train 11 1").unwrap();
+        let mut waits = vec![];
+        let mut ready = None;
+        // an occupied section in front of the station holds it on the line for a while
+        for i in 0..6000 {
+            if i == 100 {
+                z.report(1, true);
+            }
+            if i == 1500 {
+                z.report(1, false);
+            }
+            z.run(0.1);
+            let standing = speed(&z, 11) == 0;
+            match z.stage(11) {
+                Stage::Setting { ready: Some(_), .. } if standing => {
+                    ready.get_or_insert(z.t);
+                }
+                Stage::Riding { .. } => {
+                    if let Some(since) = ready.take() {
+                        let at_home = z.r.auto.runs[&11].origin().standing;
+                        waits.push((at_home, (z.t - since).as_secs_f64()));
+                    }
+                }
+                _ => ready = None,
+            }
+        }
+        let near = |a: f64, b: f64| (a - b).abs() < 0.5;
+        assert!(
+            waits.iter().any(|w| w.0) && waits.iter().any(|w| !w.0),
+            "{waits:?}"
+        );
+        for (station, seconds) in waits {
+            let expected = if station {
+                DEPARTURE_DELAY
+            } else {
+                SIGNAL_DELAY
+            };
+            assert!(near(seconds, expected), "{station} {seconds}");
+        }
+        z.no_accident();
+    }
+
+    /// Runs until the train enters the section.
+    fn enters(z: &mut Bench, a: u16, section: u16) {
+        for _ in 0..4000 {
+            if z.at(a).contains(&section) {
+                return;
+            }
+            z.run(0.1);
+        }
+        panic!("it has not got to {section}: {:?}", z.at(a));
+    }
+
+    /// Speeds of the train at the moments when it enters the given sections.
+    fn speeds_in(z: &mut Bench, a: u16, sections: &[u16]) -> Vec<u8> {
+        z.command(&format!("train {a} 1")).unwrap();
+        let seen = sections.iter().map(|&s| {
+            enters(z, a, s);
+            z.run(0.2);
+            speed(z, a)
+        });
+        seen.collect()
+    }
+
+    /// At stop the train goes on into the section with the switch, slows down there, waits in
+    /// front of the switch and the switch then moves in front of it.
+    #[test]
+    fn stops_later_in_a_long_section() {
+        let (station, line) = (coded(60.0), coded(100.0));
+        for seconds in [0.0, 8.0] {
+            let mut z = Bench::with_on(&[17], Plan::signal_at_the_switch(seconds));
+            assert_eq!(speeds_in(&mut z, 17, &[29, 31, 1]), [line, line, station]);
+            z.no_accident();
+            // a route from the other side leads to its track
+            let mut z = Bench::with_on(&[17], Plan::signal_at_the_switch(seconds));
+            speeds_in(&mut z, 17, &[29]);
+            z.route("Sig-3-D", 11, "").unwrap();
+            let rides = |z: &Bench| z.r.auto.runs[&17].speed > 0;
+            enters(&mut z, 17, 1);
+            let mut rolled = 0.0;
+            while rides(&z) {
+                assert!(rolled < 20.0, "it does not stop");
+                z.run(0.1);
+                rolled += 0.1;
+            }
+            let expected = f64::max(seconds, NO_ROUTE);
+            assert!((rolled - expected).abs() < 0.5, "{seconds}: {rolled}");
+            z.run(20.0);
+            assert!(!rides(&z));
+            assert!(z.at(17).contains(&1) && !z.at(17).contains(&11));
+            // the switch moves in front of the train, not under it
+            assert!(z.command("switch 205 0 1").is_ok());
+            z.run(1.0);
+            assert!(!z.r.state.switches[&205]);
+            z.cancel_from("Sig-3-D");
+            for _ in 0..1000 {
+                if z.at(17) == [11] {
+                    break;
+                }
+                z.run(0.1);
+            }
+            assert_eq!(z.at(17), [11]);
+            assert!(z.r.state.switches[&205]);
+            z.run(20.0);
+            z.no_accident();
+        }
+    }
+
+    /// It stops in time even if it has got the route, but the switch has not moved yet.
+    #[test]
+    fn stops_in_front_of_a_slow_switch() {
+        let mut z = Bench::with_on(&[17], Plan::signal_at_the_switch(8.0));
+        speeds_in(&mut z, 17, &[29]);
+        z.route("Sig-3-D", 11, "").unwrap();
+        enters(&mut z, 17, 1);
+        z.command("switch 205 0 1").unwrap();
+        z.run(7.4);
+        let hand = z.r.locks_from(z.signal("Sig-3-D"))[0];
+        z.command(&format!("cancel {hand} 1")).unwrap();
+        let mut rolled = 7.4;
+        while z.r.auto.runs[&17].speed > 0 {
+            assert!(rolled < 20.0, "it does not stop");
+            z.run(z.dt);
+            rolled += z.dt;
+        }
+        assert!(matches!(z.stage(17), Stage::Setting { .. }));
+        assert!((7.0..8.5).contains(&rolled), "{rolled}");
+    }
+
+    /// Hradlo is closed when the train is already on the switch behind the signal: it keeps
+    /// its route and no other one is set for it.
+    #[test]
+    fn restart_on_the_switch_behind_the_signal() {
+        for wait in [0.5, 2.0, 5.0, 8.0, 11.0] {
+            let mut z = Bench::with_on(&[17], Plan::signal_at_the_switch(8.0));
+            speeds_in(&mut z, 17, &[1]);
+            z.run(wait);
+            let riding = matches!(z.stage(17), Stage::Riding { visited: 0, .. });
+            let run = &z.r.auto.runs[&17];
+            let route = run.origin().moves[run.last_move.1].route;
+            assert_eq!(z.restart(), [17], "{wait}");
+            z.restore(&[17]);
+            z.run(1.0);
+            let run = &z.r.auto.runs[&17];
+            if riding {
+                assert!(matches!(run.stage, Stage::Riding { .. }), "{:?}", run.stage);
+                assert_eq!(run.origin().moves[run.last_move.1].route, route, "{wait}");
+            }
+            z.run(60.0);
+            z.no_accident();
+            assert!(!matches!(z.stage(17), Stage::Faulty(_)), "{wait}");
+            assert!(!z.at(17).contains(&1), "{wait}: {:?}", z.at(17));
+        }
+    }
+
+    /// Trains wait in front of the switch in dense traffic too, also when they may follow
+    /// each other on the line.
+    #[test]
+    fn traffic_with_a_signal_at_the_switch() {
+        let run = |plan: Plan, seed: u64| {
+            traffic_on(&plan, seed, seed.is_multiple_of(2), false, None);
+        };
+        let plan = |seed| match seed {
+            51..=54 => Plan::signal_at_the_switch(8.0),
+            _ => Plan::signals_on_the_line(),
+        };
+        let runs = [51, 52, 53, 54, 61, 62, 63, 64]
+            .map(|seed| std::thread::spawn(move || run(plan(seed), seed)));
+        runs.into_iter().for_each(|r| r.join().unwrap());
     }
 
     #[test]

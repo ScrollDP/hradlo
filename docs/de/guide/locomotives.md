@@ -1,5 +1,16 @@
 # Loks und Wagen
 
+## Zugnummer
+
+Eine Lok kann die Nummer ihres Zuges haben, zum Beispiel „Os 3712“:
+
+1. Klicken Sie in der Zeile der Lok auf „…“ und dann auf „Lok bearbeiten“.
+2. Geben Sie die „Zugnummer“ ein.
+3. Klicken Sie auf „Speichern“.
+
+Gleisplan und Abfahrtstafel zeigen dann diese Nummer statt des Namens. Die Liste der Loks und der
+Fahrregler zeigen den Namen und die Nummer. Meldungen verwenden den Namen der Lok.
+
 ## Mehrere Loks in einem Zug
 
 Sie können weitere Loks an eine Lok kuppeln. Klicken Sie in ihrer Zeile auf „…“ und dann auf „Lok

@@ -23,6 +23,9 @@ pub struct Move {
     /// Those of them that lie beyond the end of the route. The train turns there above
     /// a switch, so it stops later than elsewhere, see `Route::clearance`.
     pub beyond: BTreeSet<usize>,
+    /// The section in front of the target. The end of a train that has to wait in the
+    /// target may still be there.
+    pub behind: usize,
 }
 
 impl Move {
@@ -33,6 +36,10 @@ impl Move {
             to,
             sections: Self::sections_of(route),
             beyond: BTreeSet::new(),
+            behind: match &route.parts[..] {
+                [.., before, _] => before.section,
+                _ => route.start,
+            },
         }
     }
 
@@ -248,16 +255,25 @@ impl Builder<'_> {
             }
             i += 1;
         }
+        // signals on the line can make a loop look shorter, but the train has to come home
+        // facing the same way as it left
+        let faces = |w: &Way| {
+            let mut out = self.nodes[0].moves.iter();
+            out.all(|m| {
+                let back = w.signal == Some(self.tracks.routes[m.route].signal);
+                (w.forward == back) == self.train.forward
+            })
+        };
+        let home = |w: &Way| w.depth > 0 && goals.contains(&w.section) && faces(w);
+        let choose = goal == 0 && ways.iter().any(home);
         let mut used = vec![];
         for g in &goals {
-            let found = |w: &&Way| w.depth > 0 && w.section == *g;
+            let found = |w: &&Way| w.depth > 0 && w.section == *g && (!choose || faces(w));
             let Some(depth) = ways.iter().filter(found).map(|w| w.depth).min() else {
                 continue;
             };
             self.reached[goal].insert(*g);
-            used.extend(
-                (1..ways.len()).filter(|&w| ways[w].section == *g && ways[w].depth == depth),
-            );
+            used.extend((1..ways.len()).filter(|&w| found(&&ways[w]) && ways[w].depth == depth));
         }
         if used.is_empty() {
             let side = match side {
@@ -466,6 +482,21 @@ mod tests {
                 return out;
             }
         }
+    }
+
+    /// Signals on the line do not send any train another way, such as over a loop.
+    #[test]
+    fn signals_on_the_line_keep_the_ways() {
+        let ways = |plan: Plan| -> Vec<BTreeSet<usize>> {
+            let tracks = Tracks::new(&plan);
+            let trip = |t| Trip::new(t, &plan, &tracks).unwrap();
+            let all = plan.trains.iter().map(trip);
+            all.map(|t| t.sections().into_iter().collect()).collect()
+        };
+        assert_eq!(
+            ways(Plan::signal_at_the_switch(8.0)),
+            ways(Plan::signals_on_the_line())
+        );
     }
 
     #[test]

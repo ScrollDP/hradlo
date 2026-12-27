@@ -64,6 +64,10 @@ pub struct Route {
     /// end are among the crossings of the last part: they have to be free, in case the
     /// train stops too late.
     pub shunting: bool,
+    /// The way back from shunting to the section in front of the one with the signal: the
+    /// signal stands inside a section with switches and the train has turned behind all of it.
+    #[serde(skip)]
+    pub from_afar: bool,
     pub parts: Vec<Part>,
 }
 
@@ -87,6 +91,28 @@ impl Part {
             passed += long;
         }
         best.map(|b| b.1)
+    }
+
+    /// The track from its end back, only so much of it.
+    fn backwards(&self, long: f64) -> Vec<Vec<Point>> {
+        let mut left = long;
+        let mut out = vec![];
+        for l in self.lines.iter().rev() {
+            let mut line: Vec<Point> = l.last().copied().into_iter().collect();
+            for w in l.windows(2).rev() {
+                let step = distance(w[0], w[1]);
+                if left <= 0.0 || step == 0.0 {
+                    break;
+                }
+                line.push(along(w[1], w[0], (left / step).min(1.0)));
+                left -= step;
+            }
+            out.push(line);
+            if left <= 0.0 {
+                break;
+            }
+        }
+        out
     }
 
     /// From the beginning of the track to its end.
@@ -930,10 +956,7 @@ impl Tracks {
                     })
                     .filter(|x| x.0 <= REACH)
                     .min_by(|a, b| a.0.total_cmp(&b.0));
-                let name = match v.name.as_str() {
-                    "" => pick("a switch", "výhybka", "eine Weiche"),
-                    name => name,
-                };
+                let name = v.title();
                 let name = tr!(
                     "{name} (address {})",
                     "{name} (adresa {})",
@@ -1220,7 +1243,8 @@ impl Tracks {
 
     /// First sections behind a signal.
     pub fn behind_signal(&self, signal: usize) -> BTreeSet<usize> {
-        let from = self.routes.iter().filter(|r| r.signal == signal);
+        let from = self.routes.iter();
+        let from = from.filter(|r| r.signal == signal && !r.from_afar);
         from.map(|r| r.parts[usize::from(r.approach)].section)
             .collect()
     }
@@ -1357,10 +1381,26 @@ impl Tracks {
             let useful = r.parts.iter().any(|p| !p.switches.is_empty());
             let watched = r.parts.iter().all(|p| sees(p.section)) && r.beyond().all(&sees);
             let room = !self.has_switch(r.target);
-            if useful && watched && room && !found.iter().any(|x| same(x, &r)) {
+            // an ordinary route to a signal does not say that the train wants to come back
+            let known = |x: &Route| same(x, &r) && (x.shunting || x.end_signal.is_none());
+            if useful && watched && room && !found.iter().any(known) {
                 found.push(r);
             }
         }
+        let back = self.ways_back(&found, plan);
+        found.extend(back);
+        // from where the train could not come back it must not go; on is not back
+        let onward: BTreeSet<(usize, usize)> = found
+            .iter()
+            .filter(|r| !r.shunting)
+            .map(|r| (r.start, r.parts[usize::from(r.approach)].section))
+            .collect();
+        found.retain(|r| {
+            let beyond = &r.parts[r.parts.len() - 1].crossings;
+            let back =
+                |(from, first): &(usize, usize)| *from == r.target && !beyond.contains(first);
+            !r.shunting || onward.iter().any(back)
+        });
         found.sort_by_key(|r| (r.signal, r.target));
         debug_assert!(found.iter().all(|r| r.signal < plan.signals.len()));
         self.routes = found;
@@ -1405,23 +1445,32 @@ impl Tracks {
             if let Some(l) = part.lines.last_mut() {
                 l.push(along(e.from, e.to, stop));
             }
-            if let Some((_, end)) = ahead {
-                return self.finish(w.parts, signal, Some(end), found);
-            }
-            if current > 0 && w.turn.is_none() && e.signals.iter().any(|s| s.2 != forward) {
+            let passed = |t: f64| ahead.is_none() || if forward { t < stop } else { t > stop };
+            let mut signals = e.signals.iter();
+            if current > 0 && w.turn.is_none() && signals.any(|s| s.2 != forward && passed(s.0)) {
                 w.turn = Some(current);
             }
             let node = &self.nodes[e.nodes[usize::from(forward)]];
             let next = self.next(w.step);
-            if node.switch.is_none() && node.edges.len() > 2 {
+            if ahead.is_none() && node.switch.is_none() && node.edges.len() > 2 {
                 w.parts[current]
                     .crossings
                     .extend(node.edges.iter().map(|&o| self.edges[o].section));
             }
             let onward = next.iter().map(|n| self.edges[n.0 .0].section);
             let onward: BTreeSet<usize> = onward.filter(|&s| s != e.section).collect();
-            if w.turn == Some(current) && !onward.is_empty() {
+            // in a section with switches nobody knows where the train ends, so it turns only
+            // when it has left all of it
+            let turned = w.turn.is_some_and(|k| {
+                k == current || k + 1 == current && self.has_switch(w.parts[k].section)
+            });
+            // a signal in front of switches ends a track of a station, one on the line does not
+            let line = ahead.is_none() || !onward.iter().any(|&s| self.has_switch(s));
+            if turned && line && !onward.is_empty() {
                 self.finish_behind(w.parts.clone(), signal, onward, found);
+            }
+            if let Some((_, end)) = ahead {
+                return self.finish(w.parts, signal, Some(end), found);
             }
             if next.is_empty() {
                 if node.edges.len() > 1 {
@@ -1586,6 +1635,7 @@ impl Tracks {
             end_signal: end,
             approach,
             shunting: false,
+            from_afar: false,
             parts,
         });
     }
@@ -1607,6 +1657,61 @@ impl Tracks {
             last.crossings
                 .extend(beyond.iter().filter(|s| !own.contains(s)));
         }
+    }
+
+    /// Routes for trains that have turned in the section behind the one with the signal, see
+    /// `Route::from_afar`. They lead over all of it, past the signal and on.
+    fn ways_back(&self, routes: &[Route], plan: &Plan) -> Vec<Route> {
+        let mut out: Vec<Route> = vec![];
+        for there in routes.iter().filter(|r| r.shunting) {
+            let [.., passed, _] = &there.parts[..] else {
+                continue;
+            };
+            // the train must not pass a signal that stands in front of it already there
+            let stopped =
+                |r: &Route| r.start == there.target && r.parts[0].section == passed.section;
+            if routes.iter().any(stopped) {
+                continue;
+            }
+            let first = |r: &&Route| r.approach && r.start == passed.section;
+            for on in routes.iter().filter(first) {
+                let signal = &plan.signals[on.signal];
+                let Some(place) = passed.position([signal.x, signal.y]) else {
+                    continue;
+                };
+                // against the first ride, and no switch may lie in front of the signal
+                let against = dot(passed.way(), on.parts[0].way()) < 0.0;
+                let mut symbols = plan
+                    .switches
+                    .iter()
+                    .filter(|v| passed.switches.iter().any(|s| s.0 == v.address))
+                    .flat_map(|v| &v.symbols)
+                    .filter_map(|m| passed.position([m.x, m.y]));
+                let known = out.iter().any(|r| {
+                    (r.signal, r.start, r.target) == (on.signal, there.target, on.target)
+                        && r.parts[0].switches == on.parts[0].switches
+                });
+                if !against || known || symbols.any(|s| s > place) {
+                    continue;
+                }
+                let mut route = on.clone();
+                (route.start, route.approach, route.from_afar) = (there.target, false, true);
+                let mut own: BTreeSet<usize> = route.parts.iter().map(|p| p.section).collect();
+                own.insert(there.target);
+                let part = &mut route.parts[0];
+                part.crossings.extend(&passed.crossings);
+                part.crossings.retain(|c| !own.contains(c));
+                // from the end of the section to the signal and on without a break
+                let to_signal = passed.backwards(passed.drawn_length() - place);
+                let mut onward = std::mem::replace(&mut part.lines, to_signal).into_iter();
+                if let (Some(line), Some(next)) = (part.lines.last_mut(), onward.next()) {
+                    line.extend(next);
+                }
+                part.lines.extend(onward);
+                out.push(route);
+            }
+        }
+        out
     }
 
     /// No signal and no end of track: stop at the last section without switches.
@@ -1716,6 +1821,73 @@ mod tests {
             .collect();
         v.sort();
         v
+    }
+
+    /// Signals between the sections of a line let trains follow each other, and shunting to
+    /// the line and back stays as it was.
+    #[test]
+    fn signals_on_the_line() {
+        let before = Plan::signal_at_the_switch(8.0);
+        let after = Plan::signals_on_the_line();
+        let ways = |plan: &Plan, shunting: bool| -> BTreeSet<(String, u16, u16)> {
+            let t = Tracks::new(plan);
+            let sensor = |s: usize| plan.sections[s].sensor.unwrap();
+            let all = t.routes.iter().filter(|r| r.shunting == shunting);
+            let name = |r: &Route| plan.signals[r.signal].name.clone();
+            all.map(|r| (name(r), sensor(r.start), sensor(r.target)))
+                .collect()
+        };
+        assert_eq!(ways(&before, true), ways(&after, true));
+        let (before, after) = (ways(&before, false), ways(&after, false));
+        // from every section only to the next one, no longer over the whole line at once
+        for (line, to) in [(29, 31), (31, 1), (32, 30), (24, 27), (28, 23)] {
+            assert!(after.contains(&(format!("Line {line}"), line, to)));
+            let ends = |ways: &BTreeSet<(String, u16, u16)>| {
+                let there = ways.iter().filter(|w| w.2 == to && w.1 < 20);
+                there.count()
+            };
+            assert_eq!(ends(&after), 0, "{to}");
+            assert!(to == 31 || ends(&before) > 0, "{to}");
+        }
+        // back from shunting the train does not pass a signal that stands in front of it
+        let plan = Plan::signals_on_the_line();
+        let t = Tracks::new(&plan);
+        let mut afar = t.routes.iter().filter(|r| r.from_afar);
+        assert!(afar.all(|r| plan.sections[r.start].sensor == Some(32)));
+    }
+
+    /// With the entry signal inside the section with the switch there are the same ways to
+    /// shunt as with the signal in front of it, and new ones only for trains waiting there.
+    #[test]
+    fn shunting_past_a_signal_at_the_switch() {
+        // signal, sensors of the start and the target, shunting
+        type Way = (String, Option<u16>, Option<u16>, bool, Positions);
+        let ways = |plan: &Plan| -> BTreeSet<Way> {
+            let t = Tracks::new(plan);
+            let sensor = |s: usize| plan.sections[s].sensor;
+            let way = |r: &Route| {
+                let switches = r.parts.iter().flat_map(|p| p.switches.clone()).collect();
+                let name = plan.signals[r.signal].name.clone();
+                (
+                    name,
+                    sensor(r.start),
+                    sensor(r.target),
+                    r.shunting,
+                    switches,
+                )
+            };
+            t.routes.iter().map(way).collect()
+        };
+        let (before, after) = (Plan::measured(), Plan::signal_at_the_switch(8.0));
+        let (before, after) = (ways(&before), ways(&after));
+        let entry = |s: Option<u16>| matches!(s, Some(31 | 32));
+        let same = |w: &&Way| w.3 || entry(w.1);
+        let kept: Vec<_> = before.iter().filter(same).collect();
+        assert!(kept.iter().filter(|w| entry(w.2)).count() == 4 && kept.len() > 8);
+        assert!(kept.iter().all(|w| after.contains(w)), "{kept:#?}");
+        let waiting = |s: Option<u16>| matches!(s, Some(1 | 2));
+        let new: Vec<_> = after.difference(&before).collect();
+        assert!(new.iter().all(|w| waiting(w.1) || waiting(w.2)), "{new:#?}");
     }
 
     /// From every track of a station behind the signal in front of it, where the train

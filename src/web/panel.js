@@ -21,6 +21,11 @@ async function command(p, quiet) {
   } catch { if (!quiet) ask(null, say("The program does not respond, the command did not get through.", "Program neodpovídá, povel neprošel.", "Das Programm antwortet nicht, der Befehl kam nicht an.")); }
   return false;
 }
+/// The user may call a switch just "A1", or write the word into the name (`Switch::title` in the program)
+const switchName = v => {
+  const word = say("Switch", "Výhybka", "Weiche"), said = /switch|výhyb|weiche/i;
+  return !v.name ? word : said.test(v.name) ? v.name : `${word} ${v.name}`;
+};
 let toastTimer, askTimer, loading = false;
 // kept here, because a dialog that is drawn again takes them out of the page
 const toastBox = $("#toast"), askBox = $("#ask");
@@ -455,7 +460,7 @@ function makeCard(l) {
   named.forEach((b, i) => { b.classList.add("named"); b.classList.toggle("alone", i === named.length - 1 && i % 2 === 0); });
   functions.prepend(...named);
   k.el = html("div", {className:"card"},
-    html("div", {className:"head"}, html("b", {textContent:`${a}  ${[v.name, ...coupledNames(a)].join(" + ")}`}),
+    html("div", {className:"head"}, html("b", {textContent:`${a}  ${[v.name, ...coupledNames(a)].join(" + ")}${v.train_number ? `, ${v.train_number}` : ""}`}),
       html("button", {textContent:say("Edit", "Upravit", "Bearbeiten"), onclick:() => editLoco(a)}),
       html("button", {textContent:say("Release", "Pustit", "Abgeben"), title:say("Stop it and give up control", "Zastavit a přestat řídit", "Anhalten und die Steuerung abgeben"), onclick:() => command(`release ${a}`)})),
     html("div", {className:"body"}, k.picture, html("div", {className:"readout"}, say("Speed", "Rychlost", "Geschwindigkeit"), k.real, k.r), k.s,
@@ -546,7 +551,7 @@ function refresh() {
     setClass(v.g, "switch" + (k ? " flicker" : o ? " occupied" : "") + (locked[a] || "") + (editor && editor.isSelected(v.g) ? " selected" : ""));
     const [active, idle] = v.shapes[p === undefined ? "unknown" : p ? "straight" : "branch"];
     if (v.active.getAttribute("d") !== active) { if (v.active.hasAttribute("d")) showMove(v.active); v.active.setAttribute("d", active); v.idle.setAttribute("d", idle); }
-    const name = `${v.v.name || say("Switch", "Výhybka", "Weiche")} (${say("address", "adresa", "Adresse")} ${a}): ${p === undefined ? say("unknown position", "neznámá poloha", "unbekannte Stellung") : p ? say("straight", "přímo", "gerade") : say("diverging", "odbočkou", "abzweigend")}${p !== undefined && known === undefined ? say(", the last known before closing", ", naposledy před vypnutím", ", zuletzt vor dem Beenden") : ""}`;
+    const name = `${switchName(v.v)} (${say("address", "adresa", "Adresse")} ${a}): ${p === undefined ? say("unknown position", "neznámá poloha", "unbekannte Stellung") : p ? say("straight", "přímo", "gerade") : say("diverging", "odbočkou", "abzweigend")}${p !== undefined && known === undefined ? say(", the last known before closing", ", naposledy před vypnutím", ", zuletzt vor dem Beenden") : ""}`;
     text(v.t, name); v.g.setAttribute("aria-label", name);
   }
   for (const v of signalViews) {

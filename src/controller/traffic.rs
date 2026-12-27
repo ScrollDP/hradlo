@@ -67,8 +67,8 @@ impl Controller {
         let echo = self.traffic.echoes.iter().position(|e| e == data);
         match echo {
             Some(i) => drop(self.traffic.echoes.remove(i)),
-            // the answer to repeated functions
-            None if self.repeating && data.starts_with(&[0xB4, 0x6D]) => {}
+            // the answer to repeated functions; a refusal is worth knowing about
+            None if self.repeating && data.starts_with(&[0xB4, 0x6D]) && data[2] != 0 => {}
             None if self.state.bridged => {
                 let text = self.describe(data);
                 if let Some((_, texts)) = &mut self.traffic.incoming {
@@ -318,12 +318,8 @@ impl Controller {
         let text = signal.or(light).unwrap_or_else(|| {
             let switch = self.plan.switches.iter().find(|v| v.address == address);
             let straight = straight != switch.is_some_and(|v| v.inverted);
-            let name = switch.map_or(pick("switch", "výhybka", "Weiche"), |v| {
-                match v.name.as_str() {
-                    "" => pick("switch", "výhybka", "Weiche"),
-                    name => name,
-                }
-            });
+            let unknown = || pick("switch", "výhybka", "Weiche").into();
+            let name = switch.map_or_else(unknown, |v| v.title());
             format!(
                 "{name}: {}",
                 if straight {

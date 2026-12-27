@@ -155,10 +155,13 @@ impl Search<'_> {
         });
         let measured = r.part_before_last().is_some() || runs_through;
         let must_turn = here.is_some_and(|p| p.section == r.target && p.turn);
+        // to come back from the line there is a route that also wants a free section beyond
+        let twin = |x: &Route| x.shunting && (x.signal, x.target) == (r.signal, r.target);
+        let only_ahead = self.shunting && !r.shunting && self.tracks.routes.iter().any(twin);
         let all = self.tracks.routes.iter().enumerate();
         all.filter_map(|(i, n)| {
             let ahead = r.end_signal == Some(n.signal);
-            if !ahead && n.start != r.target || ahead && must_turn {
+            if !ahead && (n.start != r.target || only_ahead) || ahead && must_turn {
                 return None;
             }
             // nobody knows if the end of the train is clear of a switch in the section

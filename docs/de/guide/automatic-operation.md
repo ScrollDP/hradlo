@@ -28,6 +28,16 @@ In Abschnitten mit Weichen hält ein Zug seine Bahnhofsgeschwindigkeit. Bei der 
 er 5 Sekunden nach dem Erreichen des letzten dieser Abschnitte. Im Abschnitt vor dem nächsten
 Bahnhof bremst er ab. In einem Abschnitt, den Sie als langsam markiert haben, beschleunigt er nicht.
 
+Ist der Abschnitt mit den ersten Weichen eines Bahnhofs lang, kann ein Zug darin auf das
+Einfahrsignal warten:
+
+1. Verschieben Sie im Editor das Einfahrsignal in diesen Abschnitt, direkt vor die Weiche.
+2. Geben Sie beim Signal „Bei Halt anhalten nach (s)“ ein, zum Beispiel 8.
+
+Der Zug bremst dann erst in diesem Abschnitt ab. Zeigt das Signal Halt, hält der Zug nach dieser
+Zeit an. Die Zeit zählt ab der Einfahrt in den Abschnitt. Der Zug muss vor der Weiche anhalten,
+beobachten Sie deshalb die ersten Fahrten.
+
 ## Funktionen
 
 „Funktionen“ in der Zeile eines fahrenden Zuges zeigt sein Licht, seine Geräusche und andere
@@ -135,8 +145,8 @@ auch eine Abfahrt um 7:20 und 8:20. An einem Halt ohne Abfahrtszeit wartet der Z
 Zahl von Sekunden.
 
 Die Abfahrtstafel zeigt die nächsten fünf Abfahrten eines Bahnhofs. Sie zeigt Zeit, Zug, Ziel, Gleis
-und Verspätung. Klicken Sie auf „Mehr“ und dann auf „Abfahrtstafel“. Sie können die Tafel auch aus
-dem Fenster der Uhr öffnen.
+und Verspätung. Klicken Sie oben auf „Abfahrtstafel“. Sie können die Tafel auch aus dem Fenster der
+Uhr öffnen.
 
 Die Tafel zeigt die Züge mit mindestens einer Abfahrt nach der Uhr. Sie zeigt auch deren andere
 Halte. Bei einem Halt ohne Abfahrtszeit schätzt Hradlo die Zeit nach der letzten Fahrt. Eine

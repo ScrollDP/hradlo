@@ -39,13 +39,14 @@ hat. In einem kurzen Abschnitt mit Weichen hält er nicht.
 
 „Senden…“, Fahrpläne und von Hand eingestellte Fahrstraßen funktionieren ohne Signale.
 
-Fügen Sie einem solchen Gleisplan Signale hinzu, fahren die Züge weiter von Abschnitt zu Abschnitt.
-Im Beispiel und in Gleisplänen mit Signalen aus Version 0.2.24 und älter fahren die Züge von Signal
-zu Signal. So ändern Sie das:
+Fügen Sie einem solchen Gleisplan das erste Signal hinzu, fragt Hradlo, wie die Züge fahren sollen.
+„Von Signal zu Signal“ bedeutet, dass Fahrstraßen nur an Signalen beginnen und enden. Im Beispiel und
+in Gleisplänen mit Signalen aus Version 0.2.24 und älter fahren die Züge von Signal zu Signal. So
+ändern Sie das später:
 
 1. Öffnen Sie den Gleisplan zum Bearbeiten.
 2. Wählen Sie nichts aus.
-3. Haken Sie „Züge fahren von Abschnitt zu Abschnitt, Signale sind nur eine Ergänzung“ an.
+3. Haken Sie „Züge fahren von Abschnitt zu Abschnitt, Signale sind nur eine Ergänzung“ an oder entfernen Sie das Häkchen.
 
 ## Signalbegriffe
 

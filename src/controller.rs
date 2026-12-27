@@ -42,6 +42,11 @@ const REFRESH: Duration = Duration::from_secs(60);
 /// The command station repeats the speed of a locomotive all the time, but not always its
 /// functions. A decoder that has lost the power for a moment then drives on without lights.
 const FUNCTIONS_REPEAT: Duration = Duration::from_secs(5);
+/// Between two such packets. The command station has room only for a few at a time.
+const REPEAT_GAP: Duration = Duration::from_millis(300);
+/// How long after a refused one the next is tried, twice as long after every other refusal.
+const REFUSED_PAUSE: Duration = Duration::from_secs(1);
+const LONGEST_PAUSE: Duration = Duration::from_secs(60);
 const ACK_TIMEOUT: Duration = Duration::from_millis(500);
 const SLOT_TIMEOUT: Duration = Duration::from_millis(1500);
 /// A LocoNet command station that has said nothing for this long gets a question.
@@ -64,8 +69,9 @@ struct Throttle {
     requested: Instant,
     attempts: u8,
     refreshed: Instant,
-    /// When its functions were last sent again.
+    /// When its functions were last sent again, and the groups that are still to be sent.
     repeated: Instant,
+    to_repeat: u32,
 }
 
 struct Queued {
@@ -101,8 +107,10 @@ pub struct Controller {
     awaiting_ack: Option<(Instant, Vec<u8>)>,
     /// The next answer to a packet for a decoder belongs to repeated functions.
     repeating: bool,
-    /// The command station does not take such packets.
-    no_repeats: bool,
+    /// The last repeated group, how many in a row were refused and when the next may go.
+    last_repeat: (u16, u32),
+    refusals: u32,
+    repeat_from: Instant,
     unanswered: u32,
     /// When the command station last said anything, or was last asked to, and how many
     /// such questions it has not answered.
@@ -198,7 +206,9 @@ impl Controller {
             queue: VecDeque::new(),
             awaiting_ack: None,
             repeating: false,
-            no_repeats: false,
+            last_repeat: (0, 0),
+            refusals: 0,
+            repeat_from: now,
             unanswered: 0,
             quiet: (now, 0),
             silent: false,
@@ -604,7 +614,8 @@ impl Controller {
             Message::Answer {
                 opcode: 0x6D,
                 status: 0,
-            } if self.repeating => self.no_repeats = true,
+            } if self.repeating => self.repeat_refused(now),
+            Message::Answer { opcode: 0x6D, .. } if self.repeating => self.refusals = 0,
             Message::Answer {
                 opcode: 0x6D,
                 status: 0,
@@ -792,6 +803,7 @@ impl Controller {
             }
         }
         self.repeat_functions(now);
+        self.signals_to_stop(now);
         for a in give_up {
             self.throttles.remove(&a);
             self.notify(tr!(
@@ -805,26 +817,48 @@ impl Controller {
 
     /// Sends the functions that are on again. It goes straight to the decoder: nothing has
     /// changed in the slot, so the command station might ignore a message for it. Only
-    /// when nothing else waits, so an older state never overtakes a newer one.
+    /// when nothing else waits, so an older state never overtakes a newer one, and one
+    /// group at a time.
     fn repeat_functions(&mut self, now: Instant) {
         let may = self.state.power == Some(true) && !self.state.halted && !self.state.bridged;
-        if !may || self.no_repeats || !self.queue.is_empty() || self.programmer_busy(now) {
+        if !may || now < self.repeat_from || !self.queue.is_empty() || self.programmer_busy(now) {
             return;
         }
-        let due = |t: &Throttle| t.owned && now.duration_since(t.repeated) >= FUNCTIONS_REPEAT;
-        let Some((&address, t)) = self.throttles.iter_mut().find(|(_, t)| due(t)) else {
+        let owned = self.throttles.iter_mut().filter(|(_, t)| t.owned);
+        let waiting = owned.filter_map(|(&address, t)| {
+            // what has been turned off meanwhile is not sent
+            t.to_repeat &= t.functions;
+            if t.to_repeat == 0 && now.duration_since(t.repeated) >= FUNCTIONS_REPEAT {
+                (t.repeated, t.to_repeat) = (now, t.functions);
+            }
+            let mask = GROUPS.into_iter().find(|mask| t.to_repeat & mask != 0)?;
+            Some((address, t, mask))
+        });
+        // with many locomotives a round takes longer, but everyone gets its turn
+        let Some((address, t, mask)) = waiting.min_by_key(|(_, t, _)| t.repeated) else {
             return;
         };
-        t.repeated = now;
-        let on = t.functions;
-        for mask in GROUPS.into_iter().filter(|mask| on & mask != 0) {
-            self.queue.push_back(Queued {
-                not_before: now,
-                data: encode::function_packet(address, mask, on),
-                urgent: false,
-                repeat: true,
-            });
+        t.to_repeat &= !mask;
+        self.last_repeat = (address, mask);
+        self.repeat_from = now + REPEAT_GAP;
+        self.queue.push_back(Queued {
+            not_before: now,
+            data: encode::function_packet(address, mask, t.functions),
+            urgent: false,
+            repeat: true,
+        });
+    }
+
+    /// The command station refuses a packet when it has no room for it at the moment, so
+    /// the same one is tried again later. One that never takes them is asked only rarely.
+    fn repeat_refused(&mut self, now: Instant) {
+        let (address, mask) = self.last_repeat;
+        if let Some(t) = self.throttles.get_mut(&address) {
+            t.to_repeat |= mask;
         }
+        let pause = REFUSED_PAUSE * 2u32.pow(self.refusals.min(6));
+        self.repeat_from = now + pause.min(LONGEST_PAUSE);
+        self.refusals += 1;
     }
 
     // ------------------------------------------------------------ commands
@@ -1076,11 +1110,7 @@ impl Controller {
                 "Weiche {lt} ist nicht im Gleisplan"
             ));
         };
-        let name = if v.name.is_empty() {
-            pick("switch", "výhybka", "Weiche")
-        } else {
-            &v.name
-        };
+        let name = v.title();
         if let Some(route) = self.locked_by(lt) {
             return Err(tr!(
                 "{name} is locked, {route} leads over it",
@@ -1172,6 +1202,7 @@ impl Controller {
                 attempts: 0,
                 refreshed: now,
                 repeated: now,
+                to_repeat: 0,
             },
         );
         self.enqueue(now, encode::request_locomotive(address));
@@ -1345,6 +1376,24 @@ mod tests {
     impl Bench {
         pub fn new() -> Self {
             Self::over(None)
+        }
+
+        /// All signals already show stop and nothing more comes by itself.
+        pub fn settled() -> Self {
+            let mut z = Self::new();
+            z.settle();
+            z
+        }
+
+        pub fn settle(&mut self) {
+            for _ in 0..200 {
+                if self.r.aspects.len() == self.r.plan.signals.len() {
+                    self.run(1.0);
+                    return self.sent.clear();
+                }
+                self.run(0.2);
+            }
+            panic!("some signals are still unknown");
         }
 
         /// The layout is controlled by a command station of another system.
@@ -1693,7 +1742,7 @@ mod tests {
 
     #[test]
     fn stop_jumps_the_queue() {
-        let mut z = Bench::new();
+        let mut z = Bench::settled();
         z.command("acquire 11").unwrap();
         z.command("speed 11 50").unwrap();
         for lt in 200..=220 {
@@ -1759,8 +1808,7 @@ mod tests {
 
     #[test]
     fn lights() {
-        let mut z = Bench::new();
-        z.sent.clear();
+        let mut z = Bench::settled();
         z.command("light 221 1").unwrap();
         z.run(2.0);
         // the same bytes as from JMRI, and nothing after them
@@ -1803,7 +1851,7 @@ mod tests {
     /// Messages of an inverted switch are the other way round, in both directions.
     #[test]
     fn inverted_switches() {
-        let mut z = Bench::new();
+        let mut z = Bench::settled();
         for (lt, inverted) in [(200, true), (203, false)] {
             z.sent.clear();
             z.command(&format!("switch {lt} 0")).unwrap();
@@ -1843,7 +1891,7 @@ mod tests {
 
     #[test]
     fn signal_on_command() {
-        let mut z = Bench::new();
+        let mut z = Bench::settled();
         let n = &z.r.plan.signals;
         let i = n
             .iter()
@@ -1872,6 +1920,82 @@ mod tests {
         assert_eq!(z.r.aspects[&without], Aspect::Stop);
         assert_eq!(commands(&z), sent);
         assert!(z.command("signal 999 1").is_err());
+    }
+
+    /// Nobody knows what signals show after the start, so they get the command for stop.
+    #[test]
+    fn signals_start_at_stop() {
+        let mut z = Bench::new();
+        let signals = z.r.plan.signals.clone();
+        let wired = |i: &usize| signals[*i].stop.is_some();
+        assert!((0..signals.len()).any(|i| !wired(&i)));
+        for i in (0..signals.len()).filter(|i| !wired(i)) {
+            assert_eq!(
+                z.r.aspects.get(&i),
+                Some(&Aspect::Stop),
+                "only on the screen"
+            );
+        }
+        // one that the user has cleared meanwhile stays so
+        let cleared = (0..signals.len()).rfind(|i| wired(i) && !signals[*i].shunting);
+        let cleared = cleared.unwrap();
+        assert!(!z.r.aspects.contains_key(&cleared));
+        z.command(&format!("signal {cleared} 1 1")).unwrap();
+        // and commands do not wait for the others
+        z.command("acquire 11").unwrap();
+        assert!(z.r.throttles[&11].owned);
+        assert!(z.r.aspects.len() < signals.len());
+
+        for _ in 0..100 {
+            z.run(0.2);
+            assert!(z.r.queue.len() <= 2, "one after another");
+        }
+        for (i, n) in signals.iter().enumerate() {
+            let shown = z.r.aspects[&i];
+            assert_eq!(shown == Aspect::Stop, i != cleared, "{}", n.name);
+            let stop = n.stop.map(|(a, s)| z.r.switch_command(a, s, true));
+            let stops = |b: &&Vec<u8>| Some(*b) == stop.as_ref();
+            let sent = z.sent.iter().filter(stops).count();
+            assert_eq!(sent, usize::from(wired(&i) && i != cleared), "{}", n.name);
+        }
+        // that is all, a signal is never commanded again by itself
+        z.sent.clear();
+        z.run(20.0);
+        assert!(!z.sent.iter().any(|b| b[0] == 0xB0), "{:X?}", z.sent);
+
+        // the layout may have changed while the connection was lost
+        let lost = Event::Disconnected("x".into());
+        z.r.handle_event(z.wall(), z.t, &lost);
+        assert!(z.r.aspects.is_empty());
+        z.r.handle_event(z.wall(), z.t, &Event::Connected);
+        z.settle();
+        assert!(z.r.aspects.values().all(|a| *a == Aspect::Stop));
+    }
+
+    /// Modules of signals may hear nothing while the track power is off.
+    #[test]
+    fn signals_wait_for_the_power() {
+        let mut z = Bench::new();
+        z.command("power 0").unwrap();
+        z.run(1.0);
+        z.sent.clear();
+        z.run(5.0);
+        assert!(!z.sent.iter().any(|b| b[0] == 0xB0), "{:X?}", z.sent);
+        z.command("power 1").unwrap();
+        z.settle();
+    }
+
+    #[test]
+    fn signal_without_a_command_for_stop_stays_unknown() {
+        let mut plan = Plan::test();
+        let i = plan.signals.iter().position(|n| n.stop.is_some()).unwrap();
+        plan.signals[i].stop = None;
+        assert!(!plan.signals[i].proceed.is_empty());
+        let mut z = Bench::on(plan, None);
+        z.run(20.0);
+        let unknown = |k: &usize| !z.r.aspects.contains_key(k);
+        let left: Vec<_> = (0..z.r.plan.signals.len()).filter(unknown).collect();
+        assert_eq!(left, [i]);
     }
 
     #[test]
@@ -1906,7 +2030,7 @@ mod tests {
     /// A decoder that has lost the power for a moment gets its functions back.
     #[test]
     fn functions_are_repeated() {
-        let mut z = Bench::new();
+        let mut z = Bench::settled();
         z.command("acquire 11").unwrap();
         z.command("acquire 14").unwrap();
         for p in ["function 11 0 1", "function 11 6 1", "function 11 10 1"] {
@@ -1949,17 +2073,87 @@ mod tests {
         assert!(!z.sent.iter().any(|b| b[0] == 0xED));
     }
 
+    /// A command station that is full for a moment refuses a packet. That must not end the
+    /// repeating: the user has seen locomotives go on without lights because of it.
     #[test]
-    fn refused_repeats_end() {
+    fn refused_repeats_come_again() {
         let mut z = Bench::new();
         z.command("acquire 11").unwrap();
         z.command("function 11 0 1").unwrap();
-        z.run(6.0);
-        z.receive(&encode::with_checksum(&[0xB4, 0x6D, 0]));
+        z.settle();
+        let packets = |z: &Bench| z.sent.iter().filter(|b| b[0] == 0xED).count();
+        let refused = encode::with_checksum(&[0xB4, 0x6D, 0]);
+        while packets(&z) == 0 {
+            z.run(0.02);
+        }
+        z.receive(&refused);
         z.sent.clear();
-        z.run(12.0);
-        assert!(!z.sent.iter().any(|b| b[0] == 0xED));
+        z.run(0.8);
+        assert_eq!(packets(&z), 0, "it waits for a while");
+        z.run(0.6);
+        assert_eq!(packets(&z), 1, "the same group again");
+        z.run(20.0);
+        assert_eq!(packets(&z), 5, "and then as usual");
         assert!(!z.r.notices.iter().any(|n| n.2.contains("refused")));
+
+        // one that never takes them is not flooded
+        z.sent.clear();
+        let mut answered = 0;
+        for _ in 0..3000 {
+            z.run(0.1);
+            if packets(&z) > answered {
+                // the simulated one has just accepted it, which this one never does
+                z.r.refusals = answered as u32;
+                answered = packets(&z);
+                z.receive(&refused);
+            }
+        }
+        assert!((7..15).contains(&answered), "{answered} in five minutes");
+    }
+
+    /// The command station has room only for a few packets.
+    #[test]
+    fn repeats_do_not_come_at_once() {
+        let mut z = Bench::new();
+        for a in [11, 14, 17] {
+            z.command(&format!("acquire {a}")).unwrap();
+            for f in [0, 5, 10] {
+                z.command(&format!("function {a} {f} 1")).unwrap();
+            }
+        }
+        z.settle();
+        let mut times = vec![];
+        for i in 0..600 {
+            z.sent.clear();
+            z.run(0.02);
+            let packets = z.sent.iter().filter(|b| b[0] == 0xED);
+            times.extend(packets.map(|_| i));
+        }
+        assert!((18..=27).contains(&times.len()), "{times:?}");
+        assert!(times.windows(2).all(|w| w[1] - w[0] >= 14), "{times:?}");
+    }
+
+    /// There is not enough time to repeat the functions of all of them every 5 s.
+    #[test]
+    fn repeats_reach_every_locomotive() {
+        let mut z = Bench::new();
+        let all: Vec<u16> = z.r.plan.locomotives.iter().map(|l| l.address).collect();
+        for a in &all {
+            z.command(&format!("acquire {a}")).unwrap();
+            for f in [0, 5, 10] {
+                z.command(&format!("function {a} {f} 1")).unwrap();
+            }
+        }
+        z.settle();
+        z.run(60.0);
+        for &a in &all {
+            for mask in &GROUPS[..3] {
+                let on = z.r.throttles[&a].functions;
+                let packet = encode::function_packet(a, *mask, on);
+                let times = z.sent.iter().filter(|b| **b == packet).count();
+                assert!(times >= 3, "{a}: {times}");
+            }
+        }
     }
 
     #[test]
@@ -2032,7 +2226,7 @@ mod tests {
     // ------------------------------------------------------------ routes
 
     impl Bench {
-        fn signal(&self, name: &str) -> usize {
+        pub fn signal(&self, name: &str) -> usize {
             let mut n = self.r.plan.signals.iter();
             n.position(|n| n.name == name).unwrap()
         }
@@ -2223,7 +2417,7 @@ mod tests {
             self.run(3.0);
         }
 
-        fn cancel_from(&mut self, name: &str) {
+        pub fn cancel_from(&mut self, name: &str) {
             let signal = self.signal(name);
             let l = self.r.locks_from(signal)[0];
             self.command(&format!("cancel {l} 1")).unwrap();

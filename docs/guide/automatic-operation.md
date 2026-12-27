@@ -30,6 +30,16 @@ In sections with switches, a train keeps its station speed. When it leaves a sta
 5 seconds after it reaches the last of these sections. In the section before the next station, it
 slows down. In a section that you marked as slow, it does not accelerate.
 
+If the section with the first switches of a station is long, a train can wait in it for the entry
+signal:
+
+1. In the editor of the plan, move the entry signal into this section, directly before the switch.
+2. Fill in "At stop, trains halt after (s)" for the signal, for example 8.
+
+The train then slows down only in this section. If the signal shows stop, the train halts after this
+time. The time starts when the train enters the section. The train must stop before the switch, so
+watch the first rides.
+
 ## Functions
 
 "Functions" in the row of a running train shows its lights, sounds and other functions. You can use
@@ -135,8 +145,8 @@ repeats regularly, for example every 60 minutes. A departure at 6:20 is then als
 7:20 and 8:20. At a stop without a departure time, the train waits for its number of seconds.
 
 The departure board shows the next five departures from one station. It shows the time, the train,
-the destination, the track and the delay. To open it, click "More" and then "Departure board". You
-can also open it from the window of the clock.
+the destination, the track and the delay. To open it, click "Departure board" at the top. You can
+also open it from the window of the clock.
 
 The board shows the trains that have a minimum of one departure by the clock. It also shows their
 other stops. For a stop without a departure time, Hradlo estimates the time from the last ride. An

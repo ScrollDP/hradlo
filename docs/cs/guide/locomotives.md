@@ -1,5 +1,16 @@
 # Lokomotivy a vagony
 
+## Číslo vlaku
+
+Lokomotiva může mít číslo svého vlaku, například „Os 3712“:
+
+1. Klikněte v řádku lokomotivy na „…“ a potom na „Upravit lokomotivu“.
+2. Vyplňte „Číslo vlaku“.
+3. Klikněte na „Uložit“.
+
+Plánek a odjezdová tabule pak ukazují toto číslo místo jména. Seznam lokomotiv a ovladač ukazují
+jméno i číslo. Hlášky používají jméno lokomotivy.
+
 ## Více lokomotiv v jednom vlaku
 
 K lokomotivě můžete přivěsit další. Klikněte v jejím řádku na „…“ a potom na „Upravit lokomotivu“.

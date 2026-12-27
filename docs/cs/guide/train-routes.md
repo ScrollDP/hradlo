@@ -36,12 +36,13 @@ nezastaví.
 
 „Poslat…“, jízdní řády i ručně stavěné cesty fungují bez návěstidel.
 
-Když do takového plánu návěstidla přidáte, vlaky dál jezdí od úseku k úseku. V ukázce a v plánech s
-návěstidly z verze 0.2.24 a starších jezdí vlaky od návěstidla k návěstidlu. Takhle to změníte:
+Když do takového plánu přidáte první návěstidlo, Hradlo se zeptá, jak mají vlaky jezdit. „Od
+návěstidla k návěstidlu“ znamená, že cesty začínají a končí jen u návěstidel. V ukázce a v plánech s
+návěstidly z verze 0.2.24 a starších jezdí vlaky od návěstidla k návěstidlu. Takhle to později změníte:
 
 1. Otevřete úpravu plánu.
 2. Nic nevybírejte.
-3. Zaškrtněte „Vlaky jezdí od úseku k úseku, návěstidla jsou jen doplněk“.
+3. Zaškrtněte nebo odškrtněte „Vlaky jezdí od úseku k úseku, návěstidla jsou jen doplněk“.
 
 ## Návěsti
 

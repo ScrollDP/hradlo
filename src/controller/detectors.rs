@@ -228,6 +228,12 @@ impl Controller {
         self.asking = Some(a);
     }
 
+    /// Nothing else should be sent now that can wait: the detectors are answering.
+    pub(super) fn detectors_busy(&self) -> bool {
+        let asking = self.asking.as_ref().is_some_and(|a| a.rounds < ROUNDS);
+        asking || matches!(self.power_cycle, PowerCycle::Off(_))
+    }
+
     /// How far it is, for the panel: `asking` is false when there is nothing to wait
     /// for any more, or when nobody may ask. While it is `starting`, the state of the
     /// layout is not known yet.

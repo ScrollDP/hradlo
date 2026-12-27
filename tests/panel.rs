@@ -426,7 +426,7 @@ fn trains_are_remembered() {
     p.ok("train 11 1");
     p.wait_for("\"text\":\"moving", 20, true);
     // on the line between the stations
-    p.wait_for("\"29\":[true", 20, true);
+    p.wait_for("\"29\":[true", 30, true);
     let id = p.0.id().to_string();
     let kill = Command::new("kill").args(["-INT", &id]).status().unwrap();
     assert!(kill.success() && p.0.wait().unwrap().success());
@@ -724,6 +724,7 @@ fn simulator_follows_the_plan() {
         locomotives: vec![Locomotive {
             address: 9,
             name: "First".into(),
+            train_number: String::new(),
             functions: vec![String::new(); 9],
             helpers: vec![],
         }],

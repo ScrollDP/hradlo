@@ -214,9 +214,9 @@ impl Controller {
 
     fn switch_name(&self, address: u16) -> String {
         let v = self.plan.switches.iter().find(|v| v.address == address);
-        match v.map(|v| v.name.as_str()) {
-            None | Some("") => tr!("switch {address}", "výhybka {address}", "Weiche {address}"),
-            Some(n) => n.into(),
+        match v {
+            Some(v) if !v.name.is_empty() => v.title(),
+            _ => tr!("switch {address}", "výhybka {address}", "Weiche {address}"),
         }
     }
 
@@ -259,7 +259,10 @@ impl Controller {
         ))?;
         let mut refused: Option<String> = None;
         let mut doubtful: Option<(usize, Check)> = None;
-        for r in self.tracks.find(signal, section, shunting)? {
+        // a train may stand right in front of the signal or have turned a section farther
+        let mut found = self.tracks.find(signal, section, shunting)?;
+        found.sort_by_key(|&r| !self.occupied(self.tracks.routes[r].start));
+        for r in found {
             match self.check(now, &self.tracks.routes[r], None) {
                 Ok(c) if c.doubts.is_empty() => {
                     self.lock(now, r, c, None);
@@ -624,6 +627,33 @@ impl Controller {
         match command {
             Some((address, position)) => self.set_switch(now, address, position),
             None => drop(self.aspects.insert(signal, aspect)),
+        }
+    }
+
+    /// Nobody can ask a signal what it shows, so after connecting the unknown ones are put
+    /// to stop. One at a time and only when nothing else waits, so that they never delay
+    /// a command of the user. Without the track power they may not hear it, so it waits.
+    pub(super) fn signals_to_stop(&mut self, now: Instant) {
+        if !self.in_control() {
+            return;
+        }
+        let unknown =
+            |i: &usize| !self.aspects.contains_key(i) && !self.asked_aspects.contains_key(i);
+        let signals = &self.plan.signals;
+        let (wired, drawn): (Vec<usize>, Vec<usize>) = (0..signals.len())
+            .filter(unknown)
+            // one that has only other commands would lie about showing stop
+            .filter(|&i| signals[i].stop.is_some() || signals[i].proceed.is_empty())
+            .partition(|&i| signals[i].stop.is_some());
+        for i in drawn {
+            self.show_signal(now, i, Aspect::Stop);
+        }
+        let waits = self.state.power != Some(true)
+            || !self.queue.is_empty()
+            || self.detectors_busy()
+            || self.programmer_busy(now);
+        if let (false, Some(&i)) = (waits, wired.first()) {
+            self.show_signal(now, i, Aspect::Stop);
         }
     }
 
