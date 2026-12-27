@@ -346,13 +346,15 @@ fn saving_the_plan() {
     let mut new_plan = layout();
     assert!(p.command("switch 300 1").contains("is not in the plan"));
     new_plan.switches[0].address = 300;
-    new_plan.switches[0].sensors = vec![];
+    let sensors = std::mem::take(&mut new_plan.switches[0].sensors);
     assert!(save(1, &new_plan.json()).starts_with("HTTP/1.1 200"));
     p.wait_for("\"version\":2", 3, true);
     p.ok("switch 300 1");
     // neither an outdated version nor nonsense overwrites the plan
     assert!(save(1, &new_plan.json()).starts_with("HTTP/1.1 409"));
     assert!(save(2, "{}").starts_with("HTTP/1.1 409"));
+    // a switch without sensors has got the one of its track
+    new_plan.switches[0].sensors = sensors;
     assert_eq!(hradlo::plan::load(&p.2).unwrap(), new_plan);
     let o = p.request(&format!("GET /plan HTTP/1.1\r\nHost: {h}\r\n"), "");
     assert!(o.contains("\"version\":2") && o.contains("\"address\": 300"));

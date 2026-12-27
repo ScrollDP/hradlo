@@ -30,6 +30,21 @@ shunting is possible.
 "Send…" does all these steps automatically. Refer to
 [Automatic operation](automatic-operation.md#sending-a-train-to-a-track).
 
+## Trains without signals
+
+Signals are only an addition. If the plan has no signals, trains go from section to section. Hradlo
+then uses only the sensors. A train can stop on each track that has a sensor. It does not stop in a
+short section with switches.
+
+"Send…" and timetables work without signals. To set a route by hand, you need a signal at its start.
+
+If you add signals to such a plan, trains continue to go from section to section. In the example and
+in plans with signals from version 0.2.24 and older, trains go from signal to signal. To change this:
+
+1. Open the editor of the plan.
+2. Select nothing.
+3. Tick "Trains go from section to section, signals are only an addition".
+
 ## Signals
 
 The signal at the start of a route automatically shows the correct aspect of the Czech signalling

@@ -27,6 +27,22 @@ zastavit pozdě. Tlačítko „Posun“ se ukáže jen u návěstidel, od který
 „Poslat…“ udělá všechny tyto kroky samo. Popisuje to
 [Automatický provoz](automatic-operation.md#poslání-vlaku-na-kolej).
 
+## Vlaky bez návěstidel
+
+Návěstidla jsou jen doplněk. Když v plánu žádná nejsou, vlaky jezdí od úseku k úseku. Hradlo pak
+používá jen snímače. Vlak může zastavit na každé koleji, která má snímač. V krátkém úseku s výhybkami
+nezastaví.
+
+„Poslat…“ a jízdní řády fungují bez návěstidel. Když chcete postavit cestu ručně, musí být na jejím
+začátku návěstidlo.
+
+Když do takového plánu návěstidla přidáte, vlaky dál jezdí od úseku k úseku. V ukázce a v plánech s
+návěstidly z verze 0.2.24 a starších jezdí vlaky od návěstidla k návěstidlu. Takhle to změníte:
+
+1. Otevřete úpravu plánu.
+2. Nic nevybírejte.
+3. Zaškrtněte „Vlaky jezdí od úseku k úseku, návěstidla jsou jen doplněk“.
+
 ## Návěsti
 
 Návěstidlo na začátku cesty samo ukáže správnou návěst české návěstní soustavy:

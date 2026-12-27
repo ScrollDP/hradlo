@@ -16,10 +16,24 @@ Takhle nakreslíte kolej:
 1. Klikněte na „+ Kolej“.
 2. Klikejte do plánku bod po bodu.
 3. Kolej dokončíte dvojklikem na její poslední bod.
+4. Klikněte na první bod další koleje, nebo kreslení ukončete klávesou `Esc`.
 
-Výhybku přidáte tak, že kliknete na „+ Výhybka“ a potom do plánku. Koleje dokreslete aspoň ke koncům
-značky výhybky. Dvě výhybky můžete dát i přímo k sobě. Když se jejich ramena dotýkají, Hradlo je
-spojí.
+Konec koleje se chytí nejbližší větve výhybky nebo konce jiné koleje. Místo ukáže kroužek. S klávesou
+`Alt` se kolej nepřichytává. Skoro vodorovnou nebo svislou kolej Hradlo samo narovná.
+
+Výhybku přidáte tak, že kliknete na „+ Výhybka“ a potom do plánku. Ke každé větvi výhybky dotáhněte
+kolej. Větev bez koleje označí žlutý kroužek. Výhybku s takovou větví Hradlo nemůže použít. Dvě
+výhybky můžete dát i přímo k sobě. Když se jejich větve dotýkají, Hradlo je spojí.
+
+Koleje se můžou křížit. Tyto věci úprava plánu odmítne a napíše důvod:
+
+- kolej napříč přes výhybku
+- kolej po jiné koleji
+- křivou kolej mezi dvěma pevnými konci
+- dvě výhybky na stejném místě
+- návěstidlo na výhybce
+
+Když něco na takové místo přesunete, Hradlo to vrátí zpátky.
 
 Vybranou výhybku, návěstidlo nebo kolej otočíte klávesou `R`. Návěstidlo pak platí pro opačný směr.
 Kolej se otočí o 90 stupňů.
@@ -27,6 +41,9 @@ Kolej se otočí o 90 stupňů.
 Plán můžete nejdřív nakreslit a čísla snímačů zadat později. V úpravě plánu Hradlo zvýrazní každou
 kolej, která nemá číslo snímače. Když není nic vybrané, formulář ukazuje, kolik takových kolejí
 zbývá.
+
+Výhybka převezme snímač koleje, na které leží, i když jeho číslo zadáte později. Když je tento snímač
+obsazený, Hradlo se před přestavením výhybky zeptá. Snímače můžete změnit ve formuláři výhybky.
 
 ## Výhybky, snímače, návěstidla a osvětlení
 

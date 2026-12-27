@@ -43,7 +43,9 @@
 | Windows 10 and 11 | [Hradlo-Setup.exe](https://github.com/hradlo-app/hradlo/releases/latest/download/Hradlo-Setup.exe) |
 | macOS 11 and newer | [Hradlo.dmg](https://github.com/hradlo-app/hradlo/releases/latest/download/Hradlo.dmg) |
 | Ubuntu 22.04, Debian 12 and newer | [hradlo-linux-amd64.deb](https://github.com/hradlo-app/hradlo/releases/latest/download/hradlo-linux-amd64.deb) |
-| Other Linux | [hradlo-linux-x86_64.tar.gz](https://github.com/hradlo-app/hradlo/releases/latest/download/hradlo-linux-x86_64.tar.gz) |
+| Raspberry Pi (64-bit system, Debian 12 and newer) | [hradlo-linux-arm64.deb](https://github.com/hradlo-app/hradlo/releases/latest/download/hradlo-linux-arm64.deb) |
+| Other Linux (x86-64) | [hradlo-linux-x86_64.tar.gz](https://github.com/hradlo-app/hradlo/releases/latest/download/hradlo-linux-x86_64.tar.gz) |
+| Other Linux (ARM, 64-bit) | [hradlo-linux-aarch64.tar.gz](https://github.com/hradlo-app/hradlo/releases/latest/download/hradlo-linux-aarch64.tar.gz) |
 
 Windows and macOS show a warning at the first start, because the packages do not have a paid
 certificate. See [Installation and

@@ -30,6 +30,23 @@ Rangieren möglich ist.
 „Senden…“ macht alle diese Schritte von selbst. Lesen Sie dazu
 [Automatikbetrieb](automatic-operation.md#einen-zug-auf-ein-gleis-senden).
 
+## Züge ohne Signale
+
+Signale sind nur eine Ergänzung. Hat der Gleisplan keine Signale, fahren Züge von Abschnitt zu
+Abschnitt. Hradlo verwendet dann nur die Melder. Ein Zug kann auf jedem Gleis halten, das einen Melder
+hat. In einem kurzen Abschnitt mit Weichen hält er nicht.
+
+„Senden…“ und Fahrpläne funktionieren ohne Signale. Um eine Fahrstraße von Hand einzustellen,
+brauchen Sie ein Signal an ihrem Anfang.
+
+Fügen Sie einem solchen Gleisplan Signale hinzu, fahren die Züge weiter von Abschnitt zu Abschnitt.
+Im Beispiel und in Gleisplänen mit Signalen aus Version 0.2.24 und älter fahren die Züge von Signal
+zu Signal. So ändern Sie das:
+
+1. Öffnen Sie den Gleisplan zum Bearbeiten.
+2. Wählen Sie nichts aus.
+3. Haken Sie „Züge fahren von Abschnitt zu Abschnitt, Signale sind nur eine Ergänzung“ an.
+
 ## Signalbegriffe
 
 Das Signal am Anfang einer Fahrstraße zeigt von selbst den richtigen Begriff des tschechischen

@@ -383,8 +383,22 @@ impl Plan {
         let mut p: Plan = serde_json::from_str(text).map_err(unreadable)?;
         p.signals.retain(|s| !s.implied);
         p.by_sections |= p.signals.is_empty();
+        p.guard_switches();
         p.validate()?;
         Ok(p)
+    }
+
+    /// A switch without sensors could be moved under a train. Older versions left it so when the
+    /// tracks got their numbers only after it had been drawn.
+    fn guard_switches(&mut self) {
+        for i in 0..self.switches.len() {
+            if self.switches[i].sensors.is_empty() {
+                let symbols = self.switches[i].symbols.iter();
+                let under = symbols.flat_map(|m| crate::routes::sensors_under(self, m));
+                let under: BTreeSet<u16> = under.collect();
+                self.switches[i].sensors = under.into_iter().collect();
+            }
+        }
     }
 
     /// The plan as the program works with it: where trains go from section to section, both

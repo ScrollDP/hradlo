@@ -995,9 +995,9 @@ impl Controller {
         })
     }
 
-    /// The section where the train on the route was seen last, if it has left it and the
-    /// next one does not report it. True = it has surely left, it was no bad contact.
-    pub(super) fn out_of_sight(&self, now: Instant, id: u16) -> Option<(usize, bool)> {
+    /// Section where the train on the route was seen last, and its sensor. None = the next
+    /// one can not report the train, so nobody knows where it is.
+    fn last_seen(&self, id: u16) -> Option<(&Lock, usize, u16)> {
         let l = self.locks.iter().find(|l| l.id == id)?;
         let mut parts = (l.first()..l.parts.len()).rev();
         let current = parts.find(|&i| l.parts[i].visited);
@@ -1006,7 +1006,27 @@ impl Controller {
             return None;
         }
         let seen = current.map_or(l.route.start, |i| l.route.parts[i].section);
-        let sensor = self.sensor(seen)?;
+        Some((l, seen, self.sensor(seen)?))
+    }
+
+    /// For how many seconds no sensor has reported the train on the route, although it has
+    /// not come to the next section yet. None = it is where it was, only the ride is long.
+    pub(super) fn unreported(&self, now: Instant, id: u16) -> Option<f64> {
+        let (l, seen, sensor) = self.last_seen(id)?;
+        if self.occupied(seen) {
+            return None;
+        }
+        let left = self.cleared.get(&sensor).copied().unwrap_or(l.since);
+        Some(
+            now.saturating_duration_since(left.max(l.since))
+                .as_secs_f64(),
+        )
+    }
+
+    /// The section where the train on the route was seen last, if it has left it and the
+    /// next one does not report it. True = it has surely left, it was no bad contact.
+    pub(super) fn out_of_sight(&self, now: Instant, id: u16) -> Option<(usize, bool)> {
+        let (l, seen, sensor) = self.last_seen(id)?;
         // it was there on this route, not only before
         let left = self.cleared.get(&sensor).filter(|t| **t >= l.since)?;
         let gone = now.saturating_duration_since(*left) >= OUT_OF_SIGHT && !self.occupied(seen);

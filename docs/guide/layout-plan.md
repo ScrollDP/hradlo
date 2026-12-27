@@ -16,10 +16,25 @@ To draw a track:
 1. Click "+ Track".
 2. Click the plan point by point.
 3. To complete the track, double-click its last point.
+4. Click the first point of the next track, or press `Esc` to stop drawing.
 
-To add a switch, click "+ Switch" and then click the plan. Draw the tracks at least to the ends of
-the switch symbol. You can also put two switches directly next to each other. If their legs meet,
-Hradlo connects them.
+The end of a track catches on the nearest leg of a switch or on the end of a different track. A ring
+shows the place. To draw without this, hold the key `Alt`. If a track is nearly horizontal or
+vertical, Hradlo makes it straight.
+
+To add a switch, click "+ Switch" and then click the plan. Draw a track to each leg of the switch. A
+yellow ring marks a leg without a track. Hradlo cannot use a switch that has such a leg. You can
+also put two switches directly next to each other. If their legs meet, Hradlo connects them.
+
+Tracks can cross. The editor refuses these things and tells you the reason:
+
+- a track across a switch
+- a track on a different track
+- a crooked track between two fixed ends
+- two switches at the same place
+- a signal on a switch
+
+If you move something to such a place, Hradlo puts it back.
 
 To turn the selected switch, signal or track, press `R`. A signal then applies to the opposite
 direction. A track turns by 90 degrees.
@@ -27,6 +42,10 @@ direction. A track turns by 90 degrees.
 You can draw the plan first and enter the numbers of the sensors later. In the editor, Hradlo
 highlights each track that has no sensor number. When you select nothing, the form shows how many
 such tracks there are.
+
+A switch takes the sensor of the track under it, also when you enter the number later. If this sensor
+is occupied, Hradlo asks you before it moves the switch. You can change the sensors in the form of the
+switch.
 
 ## Switches, sensors, signals and lights
 

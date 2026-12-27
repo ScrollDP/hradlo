@@ -323,6 +323,55 @@ fn leg_ends(m: &SwitchSymbol) -> [Point; 3] {
     })
 }
 
+/// Sensors of the section in which a switch lies: the one whose track leads over it, or else the
+/// one at its points. The neighbors do not count, a train standing there must not block the
+/// switch. The editor does the same (`sensorsUnder`).
+pub fn sensors_under(plan: &Plan, m: &SwitchSymbol) -> Vec<u16> {
+    let (center, legs, ends) = ([m.x, m.y], directions(m), leg_ends(m));
+    // sensor and which legs its track covers
+    let mut found: Vec<(u16, [bool; 3])> = Vec::new();
+    for section in &plan.sections {
+        let Some(sensor) = section.sensor else {
+            continue;
+        };
+        let mut covers = [false; 3];
+        for line in &section.lines {
+            for w in line.windows(2) {
+                let (gap, t) = project(center, w[0], w[1]);
+                let q = along(w[0], w[1], t);
+                for e in w
+                    .iter()
+                    .filter(|e| gap <= REACH && distance(**e, q) > REACH / 2.0)
+                {
+                    let fits = legs.map(|l| dot(l, unit(sub(*e, q))));
+                    let best = (0..3)
+                        .max_by(|a, b| fits[*a].total_cmp(&fits[*b]))
+                        .unwrap_or(0);
+                    covers[best] |= fits[best] > 0.3;
+                }
+            }
+            for e in line.first().into_iter().chain(line.last()) {
+                for (covered, end) in covers.iter_mut().zip(&ends) {
+                    *covered |= distance(*e, *end) <= REACH / 2.0;
+                }
+            }
+        }
+        if covers.contains(&true) {
+            found.push((sensor, covers));
+        }
+    }
+    let all = |f: fn(&[bool; 3]) -> bool| -> Vec<u16> {
+        found.iter().filter(|x| f(&x.1)).map(|x| x.0).collect()
+    };
+    let over = all(|c| c[0] && (c[1] || c[2]));
+    let points = all(|c| c[0]);
+    match (over.is_empty(), points.is_empty()) {
+        (false, _) => over,
+        (true, false) => points,
+        _ => found.iter().take(1).map(|x| x.0).collect(),
+    }
+}
+
 /// Tracks under those legs of switches where the user has drawn none: up to the end of a track
 /// that comes only to the edge of the symbol, and between two switches whose legs meet. On the
 /// plan both look connected, so they have to be.
@@ -1725,6 +1774,7 @@ mod tests {
             vec![switch(7, 130.0, 100.0)],
             vec![],
         );
+        p.switches[0].sensors = vec![2];
         let check = |p: &Plan, first: &str| {
             let t = Tracks::new(p);
             assert_eq!(t.problems, Vec::<String>::new());
@@ -1827,6 +1877,22 @@ mod tests {
         );
         let t = Tracks::new(&p);
         assert_eq!(describe(&p, &t, "80"), [(vec![2, 3], vec![])]);
+    }
+
+    /// The sensors of the test layout and of the example were entered by hand.
+    #[test]
+    fn section_of_a_switch() {
+        for plan in [Plan::test(), crate::profiles::example()] {
+            // a plan of an older version without them gets them when it is read
+            let mut without = plan.clone();
+            without.switches.iter_mut().for_each(|v| v.sensors.clear());
+            let read = Plan::from_json(&serde_json::to_string(&without).unwrap()).unwrap();
+            for (v, known) in read.switches.iter().zip(&plan.switches) {
+                let mut known = known.sensors.clone();
+                known.sort_unstable();
+                assert_eq!(v.sensors, known, "{}", v.name);
+            }
+        }
     }
 
     /// Tracks drawn only to the edges of two switches, and nothing between the switches.

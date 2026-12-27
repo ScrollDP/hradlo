@@ -1091,7 +1091,8 @@ mod tests {
             let mut j = journey(11, 11, &[5]);
             j.departure = Side::Right;
             z.send_journey(&j).unwrap();
-            for _ in 0..1800 {
+            // it stops at once, the fault comes when nobody has reported it for long enough
+            for _ in 0..3000 {
                 z.run(0.1);
                 let at = z.at(11);
                 assert!(

@@ -120,7 +120,7 @@ svg .backdrop{fill:var(--plan);pointer-events:none}
 .turntable .pit{fill:var(--plan);stroke:var(--unknown);stroke-width:1.5}
 .turntable .bridge{pointer-events:none}.turntable .bridge path{fill:none;stroke:var(--state);stroke-width:3.5}.turntable .bridge .end{fill:var(--state);stroke-width:1}
 .turntable.moving .bridge path:first-child{stroke-dasharray:6 5}
-.turntable .touch{fill:transparent;stroke:none}.turntable .port:hover .touch,.turntable .port:focus .touch{stroke:var(--pointed);stroke-width:1.5}.turntable .port:focus{outline:none}
+.turntable .touch{fill:transparent;stroke:none}.turntable .port:is(:hover,:focus-visible) .touch{stroke:var(--pointed);stroke-width:1.5}.turntable .port:focus{outline:none}
 .turntable.selected .pit{stroke:var(--select)}
 .routes{pointer-events:none}
 .routes path{fill:none;stroke:var(--route);stroke-width:3.5;stroke-linejoin:round}
@@ -134,13 +134,13 @@ svg .backdrop{fill:var(--plan);pointer-events:none}
 .switch.locked.broken .active{stroke:var(--broken)}
 .switch.occupied .active{stroke:var(--occupied)}
 .switch.flicker .active{stroke:var(--broken)}
-.switch:hover .active,.switch:focus .active{stroke:var(--pointed)}
+.switch:is(:hover,:focus-visible) .active{stroke:var(--pointed)}
 .signal .mark{fill:var(--signal);stroke:var(--signal)}
 .signal.unknown .mark{fill:var(--unknown);stroke:var(--unknown)}
 .signal.shunting .mark{fill:none;stroke-width:4;stroke-linejoin:miter}
 .signal.proceed .mark{fill:var(--free);stroke:var(--free)}
 .signal.shunting.proceed .mark{fill:none}
-.signal:hover .mark,.signal:focus .mark{stroke:var(--pointed)}
+.signal:is(:hover,:focus-visible) .mark{stroke:var(--pointed)}
 .switch:focus,.signal:focus{outline:none}
 /* sizes are chosen by dragging the gaps, see sizes.js; the plan gives way first, then these;
    the throttles are next to each other and take the width they need, the list has the rest */

@@ -16,10 +16,26 @@ So zeichnen Sie ein Gleis:
 1. Klicken Sie auf „+ Gleis“.
 2. Klicken Sie Punkt für Punkt in den Gleisplan.
 3. Doppelklicken Sie auf den letzten Punkt, um das Gleis zu beenden.
+4. Klicken Sie auf den ersten Punkt des nächsten Gleises, oder beenden Sie das Zeichnen mit `Esc`.
 
-Um eine Weiche einzusetzen, klicken Sie auf „+ Weiche“ und dann in den Gleisplan. Zeichnen Sie die
-Gleise mindestens bis an die Enden des Weichensymbols. Zwei Weichen können auch direkt nebeneinander
+Das Ende eines Gleises rastet am nächsten Strang einer Weiche oder am Ende eines anderen Gleises ein.
+Ein Ring zeigt die Stelle. Mit der Taste `Alt` rastet das Gleis nicht ein. Ein fast
+waagerechtes oder senkrechtes Gleis richtet Hradlo gerade aus.
+
+Um eine Weiche einzusetzen, klicken Sie auf „+ Weiche“ und dann in den Gleisplan. Zeichnen Sie ein
+Gleis an jeden Strang der Weiche. Ein gelber Ring markiert einen Strang ohne Gleis. Eine Weiche mit
+einem solchen Strang kann Hradlo nicht verwenden. Zwei Weichen können auch direkt nebeneinander
 liegen. Berühren sich ihre Stränge, verbindet Hradlo sie.
+
+Gleise dürfen sich kreuzen. Diese Dinge lehnt Hradlo beim Bearbeiten ab und nennt den Grund:
+
+- ein Gleis quer über eine Weiche
+- ein Gleis auf einem anderen Gleis
+- ein schiefes Gleis zwischen zwei festen Enden
+- zwei Weichen an derselben Stelle
+- ein Signal auf einer Weiche
+
+Verschieben Sie etwas an eine solche Stelle, setzt Hradlo es zurück.
 
 Die Taste `R` dreht die ausgewählte Weiche, das Signal oder das Gleis. Ein Signal gilt dann für die
 Gegenrichtung. Ein Gleis dreht sich um 90 Grad.
@@ -27,6 +43,10 @@ Gegenrichtung. Ein Gleis dreht sich um 90 Grad.
 Sie können zuerst den Gleisplan zeichnen und die Meldernummern später eintragen. Beim Bearbeiten hebt
 Hradlo jedes Gleis ohne Meldernummer hervor. Ist nichts ausgewählt, zeigt das Formular die Zahl
 dieser Gleise.
+
+Eine Weiche übernimmt den Melder des Gleises, auf dem sie liegt, auch wenn Sie seine Nummer später
+eintragen. Ist dieser Melder besetzt, fragt Hradlo vor dem Stellen der Weiche nach. Sie können die
+Melder im Formular der Weiche ändern.
 
 ## Weichen, Melder, Signale und Lichter
 

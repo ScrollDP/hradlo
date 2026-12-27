@@ -6,7 +6,7 @@ const GRID = 10, SNAP = 14;
 const MEET = 6;
 const HINTS = {
   select: say("Click a track, switch, signal or label. Drag to move it. The key R turns a track, a switch or a signal. Drag an empty place to move the zoomed plan.", "Klikněte na kolej, výhybku, návěstidlo nebo nápis. Tažením je posunete. Klávesa R otočí kolej, výhybku nebo návěstidlo. Tažením za prázdné místo posunete přiblížený plán.", "Klicken Sie auf ein Gleis, eine Weiche, ein Signal oder eine Beschriftung. Zum Verschieben ziehen. Die Taste R dreht ein Gleis, eine Weiche oder ein Signal. Ziehen Sie eine leere Stelle, um den vergrößerten Plan zu verschieben."),
-  track: say("Click to draw a track point by point. Its end catches on switches and other tracks, with the key Alt it does not. Finish it by a double click or Enter, cancel it by Esc.", "Klikáním kreslete kolej bod po bodu. Konec se přichytí k výhybce i k jiné koleji, s klávesou Alt ne. Kolej dokončíte dvojklikem nebo klávesou Enter, zrušíte Esc.", "Zeichnen Sie das Gleis mit Klicks Punkt für Punkt. Das Ende rastet an Weichen und anderen Gleisen ein, mit der Taste Alt nicht. Doppelklick oder Enter beendet es, Esc bricht ab."),
+  track: say("Click to draw a track point by point. Its end catches on switches and other tracks, with the key Alt it does not. Finish it by a double click or Enter, cancel it by Esc. Then you can draw another one.", "Klikáním kreslete kolej bod po bodu. Konec se přichytí k výhybce i k jiné koleji, s klávesou Alt ne. Kolej dokončíte dvojklikem nebo klávesou Enter, zrušíte Esc. Potom můžete kreslit další.", "Zeichnen Sie das Gleis mit Klicks Punkt für Punkt. Das Ende rastet an Weichen und anderen Gleisen ein, mit der Taste Alt nicht. Doppelklick oder Enter beendet es, Esc bricht ab. Danach können Sie das nächste zeichnen."),
   switch: say("Click the place on the plan for the switch.", "Klikněte do plánku, kam výhybku umístit.", "Klicken Sie auf die Stelle im Gleisplan für die Weiche."),
   label: say("Click the place on the plan for the text.", "Klikněte do plánku, kam napsat text.", "Klicken Sie auf die Stelle im Gleisplan für den Text."),
   turntable: say("Click the middle of the turntable or traverser. Then draw the tracks up to its edge.", "Klikněte do středu točny nebo přesuvny. Potom k jejímu okraji dokreslete koleje.", "Klicken Sie auf die Mitte der Drehscheibe oder Schiebebühne. Zeichnen Sie danach die Gleise bis zu ihrem Rand."),
@@ -32,6 +32,14 @@ function nearestOn([x, y], a, b) {
 }
 /// How well each leg fits the direction from `q` to `e`: 1 = the same direction, 0 = square to it
 const fitOf = (center, legs, q, e) => legs.map(l => ((l[0] - center[0]) * (e[0] - q[0]) + (l[1] - center[1]) * (e[1] - q[1])) / gapOf(l, center) / gapOf(e, q));
+/// Is the piece of a track nearly horizontal or vertical, but not quite? That is never wanted, only
+/// tracks to a turntable lead in any direction.
+function crooked(p, a, b) {
+  const [short, long] = [Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])].sort((x, y) => x - y);
+  return short > .5 && short < .36 * long && !(p.turntables || []).some(t => [a, b].some(e => Math.abs(gapOf(e, [t.x, t.y]) - t.radius) < SNAP));
+}
+/// The point `b` moved so that the piece from `a` to it is straight
+const straight = (a, b) => Math.abs(a[0] - b[0]) > Math.abs(a[1] - b[1]) ? [b[0], a[1]] : [a[0], b[1]];
 /// Ends of those legs of switches where neither a track nor another switch follows. Routes do not
 /// go over such a switch. `except` = a line that does not count, because it is being dragged.
 function freeLegs(p, except) {
@@ -79,6 +87,7 @@ function collisions(p) {
   });
   signals.forEach((n, i) => { for (const o of signals.slice(0, i)) if (o.left === n.left && gapOf(o.at, n.at) < 8) same(o, n); });
   pieces.forEach((t, i) => {
+    if (crooked(p, t.a, t.b)) found.set(`crooked ${t.key}`, say("The track would be crooked. It can be horizontal, vertical or more slanted.", "Kolej by vedla nakřivo. Může být vodorovná, svislá nebo víc šikmá.", "Das Gleis wäre schief. Es kann waagerecht, senkrecht oder stärker geneigt sein."));
     const long = gapOf(t.a, t.b), d = [(t.b[0] - t.a[0]) / long, (t.b[1] - t.a[1]) / long];
     for (const o of pieces.slice(0, i)) {
       // both ends seen along the first piece and beside it
@@ -94,6 +103,38 @@ function collisions(p) {
 function newCollision(before, after) {
   for (const [key, text] of collisions(after)) if (!before.has(key)) return text;
   return null;
+}
+
+/// Numbers of the sensors of the section in which a switch lies: the one whose track leads over it, or
+/// else the one at its points. `sensors_under` in routes.rs does the same.
+const sensorsUnder = (p, v) => [...new Set(v.symbols.flatMap(m => {
+  const center = [m.x, m.y], legs = legEnds(m), found = [];
+  for (const u of p.sections.filter(u => u.sensor)) {
+    const covers = legs.map(() => false);
+    for (const c of u.lines) {
+      c.slice(1).forEach((b, k) => {
+        const q = nearestOn(center, c[k], b);
+        if (gapOf(center, q) <= 2 * MEET) for (const e of [c[k], b]) if (gapOf(e, q) > MEET) {
+          const fits = fitOf(center, legs, q, e), best = Math.max(...fits);
+          if (best > .3) covers[fits.lastIndexOf(best)] = true;
+        }
+      });
+      for (const e of [c[0], c[c.length - 1]]) legs.forEach((l, i) => { if (gapOf(e, l) <= MEET) covers[i] = true; });
+    }
+    if (covers.includes(true)) found.push({sensor:u.sensor, points:covers[0], over:covers[0] && (covers[1] || covers[2])});
+  }
+  const best = [found.filter(f => f.over), found.filter(f => f.points), found.slice(0, 1)].find(l => l.length) || [];
+  return best.map(f => f.sensor);
+}))];
+/// The sensors that keep a switch from moving under a train follow the tracks under it: a track may get
+/// its number later, and both can be moved. A list written by the user stays, only an empty one does not.
+function fitSensors(before, p) {
+  const same = (a, b) => a.length === b.length && a.every(s => b.includes(s));
+  for (const v of p.switches) {
+    const old = before.switches.find(o => o.address === v.address), under = sensorsUnder(p, v);
+    const own = old && same(old.sensors, v.sensors) && same(old.sensors, sensorsUnder(before, old));
+    if ((own || !v.sensors.length) && !same(v.sensors, under)) v.sensors = under;
+  }
 }
 
 /// The first address after the others of the same kind that nothing in the plan has
@@ -128,10 +169,12 @@ class Editor {
 
   // --- state and history
   change(f) {
-    this.undoStack.push(JSON.stringify(this.p));
+    const before = JSON.stringify(this.p);
+    this.undoStack.push(before);
     if (this.undoStack.length > 100) this.undoStack.shift();
     this.redoStack = [];
     f(this.p);
+    fitSensors(JSON.parse(before), this.p);
     if (!this.p.signals.length) this.p.by_sections = true;
     this.render();
   }
@@ -146,7 +189,33 @@ class Editor {
   /// Would the track being drawn lie over something else with this point?
   drawnOver(b) {
     if (!this.drawing) return null;
-    return newCollision(collisions(this.p), {...this.p, sections:[...this.p.sections, {lines:[[...this.drawing, b]]}]});
+    return newCollision(collisions(this.p), {...this.p, sections:[...this.p.sections, {lines:[this.extended(b)]}]});
+  }
+  /// Is there a switch or another track than `except` at the point?
+  touches(q, except) {
+    return this.p.switches.some(v => v.symbols.some(m => [[m.x, m.y], ...legEnds(m)].some(l => gapOf(l, q) <= MEET)))
+      || this.p.sections.some(u => u.lines.some(c => c !== except && c.slice(1).some((b, k) => gapOf(nearestOn(q, c[k], b), q) <= MEET)));
+  }
+  /// The track being drawn with one more point. A nearly straight piece becomes straight: the new point
+  /// gives way, or the last one if the new one has caught on something.
+  extended(b) {
+    const c = [...this.drawing], i = c.length - 1, q = c[i];
+    if (!q || !crooked(this.p, q, b)) return [...c, b];
+    if (!this.caught) return [...c, straight(q, b)];
+    const s = straight(b, q);
+    if (!this.touches(q) && !(i && crooked(this.p, c[i - 1], s))) c[i] = s;
+    return [...c, b];
+  }
+  /// The same for a point `i` of a finished track, moved to `b`; `now` = the track as it is in the plan
+  bent(line, i, b, now) {
+    const c = copy(line), beside = [i - 1, i + 1].filter(k => c[k]);
+    if (!this.caught) for (const k of beside) if (crooked(this.p, c[k], b)) b = straight(c[k], b);
+    c[i] = b;
+    if (this.caught) for (const k of beside.filter(k => crooked(this.p, c[k], b))) {
+      const s = straight(b, c[k]), next = c[2 * k - i];
+      if (!this.touches(line[k], now) && !(next && crooked(this.p, next, s))) c[k] = s;
+    }
+    return c;
   }
   step(z, to) {
     if (!z.length) return;
@@ -196,7 +265,7 @@ class Editor {
     this.buttons.undo.disabled = !this.undoStack.length; this.buttons.redo.disabled = !this.redoStack.length;
     $("#plan").classList.toggle("drawing", this.tool !== "select");
     s.querySelectorAll("text[data-list]").forEach(t => t.classList.toggle("selected", this.isSelected(t)));
-    if (this.sel && this.sel.list === "sections") this.selected.lines.forEach((c, ci) => c.forEach(([x, y], bi) =>
+    if (this.tool === "select" && this.sel && this.sel.list === "sections") this.selected.lines.forEach((c, ci) => c.forEach(([x, y], bi) =>
       svg("circle", {cx:x, cy:y, r:7, class:"handle", "data-c":ci, "data-b":bi}, s)));
     for (const [x, y] of freeLegs(this.p)) svg("circle", {cx:x, cy:y, r:5, class:"loose"}, s);
     this.preview = svg("path", {class:"sketch"}, s);
@@ -204,7 +273,7 @@ class Editor {
     s.onpointerdown = e => this.down(e);
     s.onpointermove = e => this.move(e);
     s.onpointerup = s.onpointercancel = () => this.up();
-    s.ondblclick = () => { if (this.drawing) this.finish(); };
+    s.ondblclick = () => { if (this.drawing && !this.pressed.wrong) this.finish(); };
   }
   /// `line` and `i` = the point of a track that is being dragged, it must not catch on itself
   point(e, snap, line, i) {
@@ -234,12 +303,19 @@ class Editor {
   // --- mouse and touch
   down(e) {
     if (e.button) return;
+    // what is written in the form counts, although the form is about to disappear
+    if ($("#properties").contains(document.activeElement)) document.activeElement.blur();
     const b = this.point(e, this.tool === "track" && !e.altKey);
     if (this.tool === "track") {
+      // the second press of a double click is not another point
+      const at = [e.clientX, e.clientY], last = this.pressed;
+      if (this.drawing && gapOf(last.at, at) < 6 && e.timeStamp - last.time < 600) return;
+      if (!this.drawing && this.sel) { this.sel = null; this.render(); }
       this.drawing = this.drawing || [];
       const p = this.drawing[this.drawing.length - 1], wrong = this.drawnOver(b);
+      this.pressed = {at, time:e.timeStamp, wrong};
       if (wrong) return toast(wrong);
-      if (!p || p[0] !== b[0] || p[1] !== b[1]) this.drawing.push(b);
+      if (!p || p[0] !== b[0] || p[1] !== b[1]) this.drawing = this.extended(b);
       this.preview.setAttribute("d", linesPath([this.drawing]));
       this.showCaught();
     } else if (this.tool === "switch") {
@@ -250,8 +326,8 @@ class Editor {
         return;
       }
       const a = freeAddress(this.p, this.p.switches);
-      const sensors = this.nearbySensors(b), symbol = this.newSymbol(b);
-      if (this.place(p => p.switches.push({address:a, name:say(`Switch ${p.switches.length + 1}`, `Výhybka ${p.switches.length + 1}`, `Weiche ${p.switches.length + 1}`), symbols:[symbol], sensors, inverted:false}))) this.select("switches", this.p.switches.length - 1);
+      const symbol = this.newSymbol(b);
+      if (this.place(p => p.switches.push({address:a, name:say(`Switch ${p.switches.length + 1}`, `Výhybka ${p.switches.length + 1}`, `Weiche ${p.switches.length + 1}`), symbols:[symbol], sensors:[], inverted:false}))) this.select("switches", this.p.switches.length - 1);
     } else if (this.tool === "signal") {
       const y = this.trackY(b);
       if (this.place(p => p.signals.push({name:say(`Signal ${p.signals.length + 1}`, `Návěstidlo ${p.signals.length + 1}`, `Signal ${p.signals.length + 1}`), x:b[0], y, left:false, shunting:false, stop:null, proceed:{}, distant:false}))) this.select("signals", this.p.signals.length - 1);
@@ -282,7 +358,7 @@ class Editor {
   move(e) {
     if (this.tool === "track") {
       const b = this.point(e, !e.altKey);
-      if (this.drawing) this.preview.setAttribute("d", linesPath([[...this.drawing, b]]));
+      if (this.drawing) this.preview.setAttribute("d", linesPath([this.extended(b)]));
       canvas.classList.toggle("wrong", !!this.drawnOver(b));
       return this.showCaught();
     }
@@ -290,7 +366,7 @@ class Editor {
     const t = this.drag, v = this.selected, b = t.c === undefined ? this.point(e) : this.point(e, !e.altKey, v.lines[t.c], t.b);
     const o = JSON.parse(t.original)[this.sel.list][this.sel.i];
     const dx = b[0] - t.from[0], dy = b[1] - t.from[1];
-    if (t.c !== undefined) v.lines[t.c][t.b] = b;
+    if (t.c !== undefined) v.lines[t.c] = this.bent(o.lines[t.c], t.b, b, v.lines[t.c]);
     else if (this.sel.list === "sections") v.lines = o.lines.map(c => c.map(p => [p[0] + dx, p[1] + dy]));
     else if (this.sel.list === "switches") Object.assign(v.symbols[t.z], {x:o.symbols[t.z].x + dx, y:o.symbols[t.z].y + dy});
     else { v.x = o.x + dx; v.y = o.y + dy; }
@@ -312,6 +388,7 @@ class Editor {
     }
     if (t && t.moved) delete this.sel.middle;
     if (t && t.moved && this.sel.list === "turntables") fitTracks(this.p, this.selected);
+    if (t && t.moved) fitSensors(JSON.parse(t.original), this.p);
     if (t && t.moved) { this.undoStack.push(t.original); this.redoStack = []; this.render(); }
   }
   finish() {
@@ -325,13 +402,11 @@ class Editor {
       return this.select("sections", i);
     }
     this.change(p => p.sections.push({sensor:null, name:"", lines:[c], dead_end:false, slow:false, length:null}));
-    this.select("sections", this.p.sections.length - 1);
+    // the tool stays for the next track, and the form shows this one
+    this.sel = {list:"sections", i:this.p.sections.length - 1, z:0};
+    this.render();
   }
   select(list, i, z = 0) { this.tool = "select"; this.addTo = null; this.sel = {list, i, z}; this.render(); }
-  nearbySensors(b) {
-    return this.p.sections.filter(u => u.sensor).map(u => [u.sensor, distance(b, u)])
-      .filter(v => v[1] < 20).sort((a, b) => a[1] - b[1]).slice(0, 2).map(v => v[0]);
-  }
   /// Height of the nearest horizontal track, so that a symbol sits exactly on it
   trackY([x, y], except) {
     let n = [20, y];

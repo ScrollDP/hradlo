@@ -47,8 +47,9 @@ const BRAKING: f64 = 1.0;
 /// A train leaving a station speeds up this long after it reached the last section with
 /// switches. Such a section often goes on far along the line.
 const SPEED_UP: f64 = 5.0;
-/// A train must reach the next section within this time. Below `USUAL_SPEED` percent it has
-/// more time, because slow measuring rides go over the whole length of a line, too.
+/// A train that no sensor reports must reach the next section within this time, below
+/// `USUAL_SPEED` percent it has more. As long as its section reports it, the ride may take
+/// any time: a line can be long.
 const SECTION_TIMEOUT: f64 = 90.0;
 const USUAL_SPEED: f64 = 40.0;
 /// A train waiting longer than this has precedence.
@@ -1714,11 +1715,12 @@ impl Controller {
                 true => coded(run.train.station_speed.into()),
                 false => run.speed,
             });
-            if r.visited == visited && clock - since > timeout {
+            let lost = self.unreported(now, run.lock).is_some_and(|t| t > timeout);
+            if r.visited == visited && clock - since > timeout && lost {
                 let why = tr!(
-                    "it did not get within {} s to section {}",
-                    "nedojel do {} s do úseku {}",
-                    "der Zug kam nicht innerhalb von {} s bis Abschnitt {}",
+                    "no sensor has reported it for {} s on the way to section {}",
+                    "{} s ho na cestě do úseku {} nehlásí žádný snímač",
+                    "seit {} s meldet ihn auf dem Weg zu Abschnitt {} kein Melder",
                     timeout.round(),
                     self.section_name(r.next)
                 );
@@ -2845,17 +2847,26 @@ mod tests {
         z.command("train-clear 11 1").unwrap();
         assert!(z.r.locks.is_empty() && z.r.auto.owners.is_empty());
 
-        // it does not move, for example because it has derailed
+        // no sensor reports it any more, for example because it has derailed
         let mut z = on_the_way(2.0);
-        z.s.trains
-            .iter_mut()
-            .find(|v| v.address == 11)
-            .unwrap()
-            .crashed = true;
+        z.s.trains.retain(|v| v.address != 11);
         z.run(80.0);
         assert!(matches!(z.stage(11), Stage::Riding { .. }));
         z.run(15.0);
-        faulty(&z, 11, "did not get within");
+        assert!(
+            matches!(z.stage(11), Stage::Faulty(w) if w.contains("no sensor has reported it")),
+            "{:?}",
+            z.stage(11)
+        );
+        assert!(z.said("Fault") && z.r.throttles.get(&11).is_none_or(|t| t.speed == 0));
+
+        // its sensor reports it: the ride may take any time, the line can be long
+        let mut z = on_the_way(2.0);
+        let train = z.s.trains.iter_mut().find(|v| v.address == 11);
+        train.unwrap().crashed = true;
+        z.run(400.0);
+        assert!(matches!(z.stage(11), Stage::Riding { .. }));
+        assert!(!z.said("Fault"));
 
         // the connection was lost
         let mut z = on_the_way(2.0);
