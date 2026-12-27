@@ -120,7 +120,7 @@ async function make(lang) {
   }
   if (wanted('route', 'signal')) {
     await open({sizes:'150-0-0-0'});
-    await run(`signalViews.find(v => v.n.name === 'S-1E').g.dispatchEvent(new MouseEvent('click', {bubbles:true}))`); await wait(600);
+    await run(`clickTrack(plan.sections.findIndex(s => s.sensor === 1))`); await wait(600);
     await shot('route', ['.workspace']); await close();
   }
   if (wanted('question')) {
@@ -154,6 +154,8 @@ async function make(lang) {
       await run(`editor.setTool('track')`); for (const p of line) await click(...p);
       await page.keyboard.press('Enter'); await wait(300);
     }
+    // a finished plan, without anything in its check
+    await run(`editor.change(p => p.sections.filter(u => u.sensor === null).forEach((u, i) => Object.assign(u, {sensor:21 + i, dead_end:true})))`);
     await run(`editor.setTool('select')`); await click(300, 280);
     await run(`[...document.querySelectorAll('#properties button')].find(b => /^(Find the tracks|Najít koleje|Gleise)/.test(b.textContent)).click()`); await away(); await wait(400); await shot('turntable', ['.workspace']); await close();
   }

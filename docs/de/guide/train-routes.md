@@ -10,7 +10,7 @@ Hradlo stellt die Weichen, verschließt die Fahrstraße und stellt das Signal au
 Zug löst es die Fahrstraße Abschnitt für Abschnitt auf. Ein Abschnitt ist erst nach 4 s ohne Zug
 frei, weil Züge für kurze Momente den Kontakt verlieren.
 
-![Ein gewähltes Signal und das hervorgehobene Gleis, zu dem eine Fahrstraße gestellt werden kann](../../images/de/route.webp)
+![Das gewählte Gleis eines Zuges und die hervorgehobenen Gleise, zu denen eine Fahrstraße gestellt werden kann](../../images/de/route.webp)
 
 ## Rangieren
 

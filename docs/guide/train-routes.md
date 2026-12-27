@@ -10,7 +10,7 @@ Hradlo moves the switches, locks the route and clears the signal. Behind the tra
 route section by section. A section is free only after 4 s without a train, because trains lose
 contact for short moments.
 
-![A selected signal and the highlighted track to which you can set a route](../images/en/route.webp)
+![The selected track of a train and the highlighted tracks to which you can set a route](../images/en/route.webp)
 
 ## Shunting
 

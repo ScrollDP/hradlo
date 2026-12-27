@@ -218,23 +218,30 @@ fn commands_only_from_panel() {
     assert!(page.contains("Stop all trains"));
 }
 
+/// A program that acts as the command station, and its address. It chooses the port by itself:
+/// a port found here in advance could be taken by somebody else in the meantime.
+fn simulated_station() -> (Program, String) {
+    let sim = Program::new(&["--simulator"]);
+    sim.wait_for("\"connected\":true", 5, true);
+    let state = sim.state();
+    let address = state.split("\"address\":\"").nth(1).unwrap();
+    let address = address.split('"').next().unwrap().to_string();
+    (sim, address)
+}
+
 /// Ctrl+C while driving: the train is stopped first and the locomotive released.
 #[cfg(unix)]
 #[test]
 fn quitting_stops_trains() {
-    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let port = l.local_addr().unwrap().port().to_string();
-    drop(l);
     // one program acts as the command station, the other one controls it
-    let sim = Program::new(&["--simulator", "--sim-port", &port]);
-    sim.wait_for("\"connected\":true", 5, true);
-    let mut p = Program::new(&[&format!("127.0.0.1:{port}"), "--control"]);
+    let (_sim, address) = simulated_station();
+    let mut p = Program::new(&[&address, "--control"]);
     p.wait_for("\"power\":true", 5, true);
     p.wait_for("\"control\":\"own\"", 5, true);
     p.ok("acquire 11");
     p.wait_for("\"owned\":true", 5, true);
     p.ok("speed 11 60");
-    let mut listener = TcpStream::connect(format!("127.0.0.1:{port}")).unwrap();
+    let mut listener = TcpStream::connect(&address).unwrap();
     listener
         .set_read_timeout(Some(Duration::from_secs(3)))
         .unwrap();
@@ -259,12 +266,7 @@ fn quitting_stops_trains() {
 /// Two programs at one command station: the second one only shows the layout.
 #[test]
 fn second_program_only_watches() {
-    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = l.local_addr().unwrap().to_string();
-    let port = address.rsplit_once(':').unwrap().1.to_string();
-    drop(l);
-    let sim = Program::new(&["--simulator", "--sim-port", &port]);
-    sim.wait_for("\"connected\":true", 5, true);
+    let (_sim, address) = simulated_station();
     let first = Program::new(&[&address, "--control"]);
     first.wait_for("\"control\":\"own\"", 5, true);
     let second = Program::new(&[&address, "--control"]);
@@ -282,12 +284,7 @@ fn second_program_only_watches() {
 /// locomotive 11.
 #[cfg(unix)]
 fn station_and_control() -> (Program, Program, String) {
-    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = l.local_addr().unwrap().to_string();
-    drop(l);
-    let port = address.rsplit_once(':').unwrap().1;
-    let sim = Program::new(&["--simulator", "--sim-port", port]);
-    sim.wait_for("\"connected\":true", 5, true);
+    let (sim, address) = simulated_station();
     let p = Program::new(&[&address, "--control"]);
     p.wait_for("\"power\":true", 5, true);
     p.wait_for("\"control\":\"own\"", 5, true);

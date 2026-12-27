@@ -9,7 +9,7 @@ Takhle postavíte jízdní cestu:
 Hradlo přestaví výhybky, zamkne cestu a povolí jízdu na návěstidle. Za vlakem uvolňuje cestu úsek po
 úseku. Úsek je volný až po 4 s bez vlaku, protože vlaky na krátké chvíle ztrácejí kontakt.
 
-![Vybrané návěstidlo a zvýrazněná kolej, na kterou jde postavit cestu](../../images/cs/route.webp)
+![Vybraná kolej, na které stojí vlak, a zvýrazněné koleje, na které jde postavit cestu](../../images/cs/route.webp)
 
 ## Posun
 
