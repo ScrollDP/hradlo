@@ -104,6 +104,8 @@ pub struct Controller {
     /// F9-F28 as somebody last set them. Slots do not have them, so they can not be asked for.
     higher: BTreeMap<u16, u32>,
     queue: VecDeque<Queued>,
+    /// Ends of pulses that did not go out before the connection was lost.
+    unfinished: Vec<Vec<u8>>,
     awaiting_ack: Option<(Instant, Vec<u8>)>,
     /// The next answer to a packet for a decoder belongs to repeated functions.
     repeating: bool,
@@ -204,6 +206,7 @@ impl Controller {
             foreign: BTreeSet::new(),
             higher: BTreeMap::new(),
             queue: VecDeque::new(),
+            unfinished: vec![],
             awaiting_ack: None,
             repeating: false,
             last_repeat: (0, 0),
@@ -468,6 +471,8 @@ impl Controller {
                     l.attempts = 0;
                     l.requested = now;
                 }
+                // a drive of a switch must not stay under current
+                resume.append(&mut self.unfinished);
                 resume.push(encode::read_slot(0));
                 for z in resume {
                     self.enqueue(now, z);
@@ -478,6 +483,8 @@ impl Controller {
                 self.connection_restored(now);
             }
             Event::Disconnected(_) => {
+                let ends: Vec<Vec<u8>> = self.pulse_ends().collect();
+                self.unfinished.extend(ends);
                 self.queue.clear();
                 self.cancel_programming(
                     now,
@@ -723,12 +730,18 @@ impl Controller {
         let own = self.throttles.values().filter_map(|l| l.slot);
         let slots: BTreeSet<u8> = self.state.slots.keys().copied().chain(own).collect();
         let stops = slots.into_iter().map(|s| encode::speed(s, 1));
-        let queued = self.queue.iter().map(|p| &p.data);
-        let ends = queued.filter(|b| b[0] == 0xB0 && b[2] & 0x10 == 0).cloned();
         std::iter::once(encode::emergency_stop())
             .chain(stops)
-            .chain(ends)
+            .chain(self.pulse_ends())
             .collect()
+    }
+
+    /// The waiting messages that end pulses of switches; the question about sensors is similar.
+    fn pulse_ends(&self) -> impl Iterator<Item = Vec<u8>> + '_ {
+        let queued = self.queue.iter().map(|p| &p.data);
+        let asks = |b: &[u8]| b[1] >= 0x78 && b[2] & 0x0F == 7;
+        let ends = queued.filter(move |b| b[0] == 0xB0 && b[2] & 0x10 == 0 && !asks(b));
+        ends.cloned()
     }
 
     /// The time by the clock of the computer.
@@ -1738,6 +1751,20 @@ mod tests {
         assert!(all.contains(&encode::speed(slot, 1)));
         assert!(all.contains(&z.r.switch_command(200, false, false)));
         assert!(!all.contains(&z.r.switch_command(200, false, true)));
+    }
+
+    #[test]
+    fn a_pulse_ends_after_a_lost_connection() {
+        let mut z = Bench::settled();
+        z.r.command(z.t, "switch 200 0 1").unwrap();
+        let [on, off] = [true, false].map(|on| z.r.switch_command(200, false, on));
+        assert_eq!(z.r.next_to_send(z.t), Some(on));
+        let lost = Event::Disconnected("x".into());
+        z.r.handle_event(z.wall(), z.t, &lost);
+        z.sent.clear();
+        z.r.handle_event(z.wall(), z.t, &Event::Connected);
+        z.run(1.0);
+        assert_eq!(z.sent.iter().filter(|b| **b == off).count(), 1);
     }
 
     #[test]

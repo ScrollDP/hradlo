@@ -215,7 +215,8 @@ impl Z21 {
             [0x53, h, l, v] => {
                 let (a, straight) = (be(*h, *l) + 1, v & 1 == 0);
                 if v & 8 == 0 {
-                    assert_eq!(self.active.take(), Some(a));
+                    // UDP may lose the start of a pulse, then there is nothing to end
+                    assert!(self.active.take().is_none_or(|on| on == a));
                     return vec![];
                 }
                 assert_eq!(self.active.replace(a), None, "one output at a time");

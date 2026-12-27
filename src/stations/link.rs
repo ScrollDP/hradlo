@@ -518,18 +518,27 @@ mod tests {
                     System::Marklin => with_free_port_below(),
                     _ => UdpSocket::bind("127.0.0.1:0").unwrap(),
                 };
-                s.set_read_timeout(pause).unwrap();
+                // Windows may lose a packet that comes just when a waiting read gives up
+                s.set_nonblocking(true).unwrap();
                 let address = s.local_addr().unwrap().to_string();
                 thread::spawn(move || {
                     let peer = Mutex::new(None);
-                    let read = |b: &mut [u8]| {
-                        let (n, from) = s.recv_from(b)?;
-                        *peer.lock().unwrap() = Some(from);
-                        Ok(n)
+                    let read = |b: &mut [u8]| match s.recv_from(b) {
+                        Ok((n, from)) => {
+                            *peer.lock().unwrap() = Some(from);
+                            Ok(n)
+                        }
+                        // nothing has come, or Windows says that the last program has gone
+                        Err(_) => {
+                            thread::sleep(Duration::from_millis(2));
+                            Err(ErrorKind::WouldBlock.into())
+                        }
                     };
-                    let write = |a: &[u8]| match *peer.lock().unwrap() {
-                        Some(to) => s.send_to(a, to).map(|_| ()),
-                        None => Ok(()),
+                    let write = |a: &[u8]| {
+                        if let Some(to) = *peer.lock().unwrap() {
+                            let _ = s.send_to(a, to);
+                        }
+                        Ok(())
                     };
                     let _ = serve(system, read, write, &w, &b);
                 });

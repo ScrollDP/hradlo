@@ -520,7 +520,8 @@ impl Outbox {
 /// A driver: the language of one system.
 ///
 /// `start` and `poll` only ask; they run also when the program just listens. Nothing
-/// that changes anything on the layout may be sent outside of `request`.
+/// that changes anything on the layout may be sent outside of `request`. Only an output
+/// that the driver itself has turned on is turned off again after a lost connection.
 pub trait Station: Send {
     fn outbox(&mut self) -> &mut Outbox;
     /// The connection has been opened.
@@ -1275,6 +1276,33 @@ mod tests {
             (0..1000).for_each(|i| p.tick(at(now, i * 20), &mut o));
             assert!(o.wire.is_empty());
         }
+    }
+
+    /// The Z21 leaves an output under current until it is told to turn it off.
+    #[test]
+    fn a_lost_connection_ends_the_pulse_of_z21() {
+        let start = Instant::now();
+        let mut w = World::new(&crate::plan::Plan::test());
+        let mut e = emulator(System::Z21, false);
+        let mut p = protocol(System::Z21, None);
+        let mut o = Out::default();
+        p.start(start, &mut o);
+        p.command(start, &encode::switch(21, false, true), &mut o);
+        let mut hear = |o: &mut Out| -> Vec<String> {
+            let sent = std::mem::take(&mut o.wire);
+            for b in &sent {
+                e.hear(&mut w, b);
+            }
+            sent.iter().map(|b| hex(b)).collect()
+        };
+        assert!(hear(&mut o).contains(&"09 00 40 00 53 00 14 89 CE".into()));
+        p.closed();
+        p.start(at(start, 1000), &mut o);
+        assert!(hear(&mut o).contains(&"09 00 40 00 53 00 14 81 C6".into()));
+        // and the next one can follow
+        p.command(at(start, 1100), &encode::switch(22, true, true), &mut o);
+        p.tick(at(start, 1200), &mut o);
+        assert!(hear(&mut o).contains(&"09 00 40 00 53 00 15 88 CE".into()));
     }
 
     /// Bytes on the wire as in the documentation of each system.

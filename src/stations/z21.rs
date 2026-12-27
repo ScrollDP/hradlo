@@ -220,7 +220,6 @@ impl Station for Z21 {
         self.r_bus.clear();
         self.loconet.clear();
         self.pulses.clear();
-        self.pulse = None;
         self.pulse_ends = None;
         self.task = None;
         self.service = None;
@@ -231,6 +230,10 @@ impl Station for Z21 {
         self.outbox.send(packet(0x50, &SUBSCRIBE.to_le_bytes()));
         self.send(vec![0x21, 0x24]);
         self.ask_sensors();
+        // the connection was lost before the end of a pulse
+        if let Some(pulse) = self.pulse.take() {
+            self.output(pulse, false);
+        }
     }
 
     fn poll(&mut self, now: Instant) {
