@@ -192,10 +192,12 @@ impl Controller {
     }
 
     fn route_name(&self, r: &Route) -> String {
-        let (from, to) = (
-            &self.plan.signals[r.signal].name,
-            self.section_name(r.target),
-        );
+        let signal = &self.plan.signals[r.signal];
+        let from = match signal.implied {
+            true => self.section_name(r.start),
+            false => signal.name.clone(),
+        };
+        let to = self.section_name(r.target);
         match r.shunting {
             true => tr!(
                 "shunting route {from} → {to}",

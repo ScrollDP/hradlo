@@ -263,6 +263,7 @@ impl Controller {
     /// Names that come from the program are translated, so call it again with the same
     /// plan after the language changes.
     pub fn set_plan(&mut self, plan: Plan) {
+        let plan = plan.with_track_ends();
         let redraw = self.version == 0 || !self.plan.same_tracks(&plan);
         // the same plan in another language must not spoil an unfinished edit of it
         let changed = self.version == 0 || self.plan != plan;

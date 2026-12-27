@@ -40,7 +40,7 @@ const LISTS = {
       }}))},
   signals:{
     empty:say("There are no signals on the plan.", "Na plánku nejsou žádná návěstidla.", "Im Gleisplan sind keine Signale."),
-    rows:() => plan.signals.map((n, i) => ({
+    rows:() => drawnSignals(plan).map((n, i) => ({
       number:n.stop ? n.stop[0] : "", name:n.name, edit:() => editOnPlan("signals", i),
       buttons:[[say("Stop", "Stůj", "Halt"), () => command(`signal ${i} 0`)], [say("Allow a ride", "Povolit jízdu", "Fahrt erlauben"), () => command(`signal ${i} 1`)]], choice:aspectChoice(n, i),
       look:() => {

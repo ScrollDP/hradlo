@@ -286,6 +286,8 @@ form input[type=range]{padding:0!important;border:0!important;background:none!im
 svg text.selected{fill:var(--select)}
 .handle{fill:var(--select);stroke:#000;stroke-width:1.5;cursor:move}
 .sketch{fill:none;stroke:var(--select);stroke-width:4;stroke-dasharray:6 4;pointer-events:none}
+.loose,.caught{fill:none;stroke-width:2.5;pointer-events:none}.loose{stroke:var(--missing)}.caught{stroke:var(--select)}
+.wrong .sketch,.wrong .selected path:not(.hit):not(.mask):not(.touch){stroke:var(--broken)!important}.wrong .handle{fill:var(--broken)}
 form{display:grid;gap:10px;align-content:start}
 #properties{padding:12px;border-left:1px solid var(--edge);background:var(--panel);overflow:auto}
 form h3{margin:0;font-size:14px;font-weight:600;color:var(--heading)} form p{margin:0;color:var(--muted)}

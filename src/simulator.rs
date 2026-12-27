@@ -267,7 +267,7 @@ fn with_bridges(plan: &Plan) -> Plan {
     });
     let mut plan = plan.clone();
     plan.sections.extend(bridges);
-    plan
+    plan.with_track_ends()
 }
 
 impl World {

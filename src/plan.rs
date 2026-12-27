@@ -32,6 +32,11 @@ pub struct Plan {
     /// See `stations::Settings::swapped`; LocoNet does not need it.
     #[serde(default)]
     pub swapped_outputs: bool,
+    /// Trains go from section to section and signals are only an addition. Otherwise a route
+    /// leads only from a signal to a signal, and other sections are passed. A plan without
+    /// signals always has it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub by_sections: bool,
     pub sections: Vec<Section>,
     pub switches: Vec<Switch>,
     pub labels: Vec<Label>,
@@ -144,6 +149,10 @@ pub struct Signal {
     /// signal before it does not say what to expect here.
     #[serde(default)]
     pub distant: bool,
+    /// Not drawn by the user: the end of a track where a train can wait, see
+    /// `Plan::with_track_ends`. Never stored; always behind the drawn ones.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub implied: bool,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
@@ -319,6 +328,7 @@ impl Default for Plan {
             command_station_system: loconet(),
             command_station_name: String::new(),
             swapped_outputs: false,
+            by_sections: true,
             sections: vec![],
             switches: vec![],
             labels: vec![],
@@ -370,9 +380,28 @@ impl Plan {
                 "der Gleisplan kann nicht gelesen werden: {e}"
             )
         };
-        let p: Plan = serde_json::from_str(text).map_err(unreadable)?;
+        let mut p: Plan = serde_json::from_str(text).map_err(unreadable)?;
+        p.signals.retain(|s| !s.implied);
+        p.by_sections |= p.signals.is_empty();
         p.validate()?;
         Ok(p)
+    }
+
+    /// The plan as the program works with it: where trains go from section to section, both
+    /// ends of a track without a signal get one that nobody sees.
+    pub fn with_track_ends(mut self) -> Plan {
+        self.signals.retain(|s| !s.implied);
+        self.by_sections |= self.signals.is_empty();
+        if self.by_sections {
+            let ends = crate::routes::track_ends(&self);
+            self.signals.extend(ends);
+        }
+        self
+    }
+
+    /// Signals drawn by the user.
+    fn drawn_signals(&self) -> impl Iterator<Item = &Signal> {
+        self.signals.iter().filter(|s| !s.implied)
     }
 
     pub fn json(&self) -> String {
@@ -383,7 +412,8 @@ impl Plan {
     pub fn same_tracks(&self, other: &Plan) -> bool {
         self.sections == other.sections
             && self.switches == other.switches
-            && self.signals == other.signals
+            && self.by_sections == other.by_sections
+            && self.drawn_signals().eq(other.drawn_signals())
             && self.turntables == other.turntables
     }
 
@@ -1026,6 +1056,8 @@ pub fn load(file: &Path) -> Result<Plan, String> {
 }
 
 pub fn save(file: &Path, plan: &Plan) -> io::Result<()> {
+    let mut plan = plan.clone();
+    plan.signals.retain(|s| !s.implied);
     write(file, &plan.json())
 }
 

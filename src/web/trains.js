@@ -212,7 +212,7 @@ function refreshTrains(alive) {
 function namePlaces(u, i) {
   const number = labelViews.find(l => l.section === i);
   const at = number && [+number.e.getAttribute("x"), +number.e.getAttribute("y")];
-  const symbols = [...plan.signals, ...plan.switches.flatMap(v => v.symbols)];
+  const symbols = [...drawnSignals(plan), ...plan.switches.flatMap(v => v.symbols)];
   const pieces = [];
   let first = at && [...at, 60, number.e.textContent + " "];
   for (const c of u.lines) c.slice(1).forEach((b, k) => {

@@ -356,10 +356,12 @@ impl Journey {
         };
         let name = |s: usize| plan.section_name(s);
         if !tracks.routes.iter().any(|r| r.start == from) {
+            let why = tracks.why_no_route(plan, from);
+            let why = why.map_or(String::new(), |w| format!(", {w}"));
             return Err(tr!(
-                "no route leads from track {}",
-                "z koleje {} nevede žádná cesta",
-                "von Gleis {} führt keine Fahrstraße",
+                "no route leads from track {}{why}",
+                "z koleje {} nevede žádná cesta{why}",
+                "von Gleis {} führt keine Fahrstraße{why}",
                 name(from)
             ));
         }
@@ -807,6 +809,7 @@ mod tests {
         // switches in front of a station
         assert!(error(&|j| j.points[0].sensor = 34).contains("can not stop"));
         assert!(error(&|j| j.from = 34).contains("no route leads"));
+        assert!(error(&|j| j.from = 34).contains("there is no signal on it"));
         // trains leave this track only to the left
         assert!(error(&|j| {
             j.from = 21;

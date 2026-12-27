@@ -3,14 +3,17 @@
 //! The drawing is turned into a graph: lines are edges, places where they meet
 //! are nodes, and a switch symbol says how its three tracks connect. A route
 //! starts at a signal and runs to the next signal for the same direction or to
-//! the end of the track. Nothing here depends on one particular layout.
+//! the end of the track. Where trains go from section to section (`Plan::by_sections`),
+//! ends of tracks without a signal get one that nobody sees, see [`track_ends`].
+//! Nothing here depends on one particular layout.
 
+use crate::lang::pick;
 use crate::tr;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::Serialize;
 
-use crate::plan::{Plan, SwitchSymbol};
+use crate::plan::{Plan, Signal, SwitchSymbol};
 
 pub type Point = [f64; 2];
 /// Edge and whether it is travelled from `from` to `to`.
@@ -22,6 +25,8 @@ const SAME: f64 = 1.5;
 const SNAP: f64 = 6.0;
 /// How far a switch or signal symbol may lie from its track.
 const REACH: f64 = 12.0;
+/// A section with switches has room for a train only on a track at least this long.
+const ROOM: f64 = 100.0;
 /// Limits that keep a nonsensical plan from blocking the program.
 const MAX_EDGES: usize = 3000;
 const MAX_STEPS: usize = 200_000;
@@ -189,6 +194,65 @@ pub struct Tracks {
     sections: Vec<usize>,
     edges: Vec<Edge>,
     nodes: Vec<Node>,
+    /// Sections with a track where a train can wait, when trains go from section to section.
+    places: BTreeSet<usize>,
+}
+
+/// Ends of tracks where a train can wait and the user has drawn no signal for its direction.
+/// The sensor of the section says that the train is there, so nothing else is needed.
+pub fn track_ends(plan: &Plan) -> Vec<Signal> {
+    let Some(t) = Tracks::joined(plan) else {
+        return vec![];
+    };
+    let mut ends: Vec<Signal> = vec![];
+    for run in t.waiting_tracks(plan) {
+        let back: Vec<Step> = run.iter().rev().map(|&(e, f)| (e, !f)).collect();
+        let end = |way: &[Step]| t.ends(way[way.len() - 1])[1];
+        let (a, b) = (end(&back), end(&run));
+        // A bent track may leave to the same side on both ends. One of them still has to be
+        // the left one, otherwise nobody could tell the directions of a train there.
+        let run_left = (b[0], b[1]) < (a[0], a[1]);
+        let drawn = |way: &[Step]| {
+            let mut all = way.iter().flat_map(|s| {
+                let own = t.edges[s.0].signals.iter();
+                own.filter(|x| x.2 == s.1).map(|x| x.1)
+            });
+            all.next().map(|i| plan.signals[i].left)
+        };
+        let (ahead, behind) = (drawn(&run), drawn(&back));
+        let ways = [
+            (run, ahead, behind, run_left),
+            (back, behind, ahead, !run_left),
+        ];
+        for (way, own, other, left) in ways {
+            let last = way[way.len() - 1];
+            if t.next(last).is_empty() || own.is_some() {
+                continue;
+            }
+            let [a, b] = t.ends(last);
+            let place = along(b, a, 0.4_f64.min(10.0 / distance(a, b)));
+            let left = other.map_or(left, |l| !l);
+            let arrow = if left { '←' } else { '→' };
+            // positions are remembered by names, so every one has its own
+            let sensor = plan.sections[t.section_at(last.0)].sensor;
+            let base = format!("{} {arrow}", sensor.unwrap_or_default());
+            let mut names = (1..).map(|n| match n {
+                1 => base.clone(),
+                _ => format!("{base} {n}"),
+            });
+            let taken = |n: &String| plan.signals.iter().chain(&ends).any(|s| s.name == *n);
+            let name = names.find(|n| !taken(n)).expect("there is always another");
+            ends.push(Signal {
+                name,
+                x: place[0],
+                y: place[1],
+                left,
+                implied: true,
+                ..Signal::default()
+            });
+        }
+    }
+    ends
 }
 
 fn sub(a: Point, b: Point) -> Point {
@@ -345,6 +409,35 @@ struct Walk {
 
 impl Tracks {
     pub fn new(plan: &Plan) -> Self {
+        let Some(mut t) = Self::joined(plan) else {
+            return Tracks {
+                sections: (0..plan.sections.len()).collect(),
+                problems: vec![tr!(
+                    "the plan is too complicated",
+                    "plán je příliš složitý",
+                    "der Gleisplan ist zu kompliziert"
+                )],
+                ..Tracks::default()
+            };
+        };
+        t.check_branches();
+        if plan.by_sections {
+            // a signal among switches must not stop a train there
+            let runs = t.waiting_tracks(plan);
+            let edges: BTreeSet<usize> = runs.iter().flatten().map(|s| s.0).collect();
+            t.places = edges.iter().map(|&e| t.edges[e].section).collect();
+            for (i, e) in t.edges.iter_mut().enumerate() {
+                if !edges.contains(&i) {
+                    e.signals.clear();
+                }
+            }
+        }
+        t.find_routes(plan);
+        t
+    }
+
+    /// The drawing with switches and signals on it, or None when it is too complicated.
+    fn joined(plan: &Plan) -> Option<Self> {
         let mut t = Tracks {
             sections: plan
                 .sections
@@ -359,19 +452,88 @@ impl Tracks {
             ..Tracks::default()
         };
         if !t.build_graph(plan) {
-            t.problems.push(tr!(
-                "the plan is too complicated",
-                "plán je příliš složitý",
-                "der Gleisplan ist zu kompliziert"
-            ));
-            return t;
+            return None;
         }
         t.place_switches(plan);
         t.place_signals(plan);
         t.find_pieces();
-        t.check_branches();
-        t.find_routes(plan);
-        t
+        Some(t)
+    }
+
+    /// Tracks without switches where a train can wait: one in every drawn piece of a section
+    /// with a sensor. Where the section has switches too, the train needs enough room
+    /// beside them, otherwise it would stand in the throat of a station.
+    fn waiting_tracks(&self, plan: &Plan) -> Vec<Vec<Step>> {
+        let long = |way: &[Step]| -> f64 { way.iter().map(|s| self.drawn_length(s.0)).sum() };
+        let mut used = BTreeSet::new();
+        // by pieces: the longest way and the length of everything
+        let mut pieces: BTreeMap<usize, (Vec<Step>, f64)> = BTreeMap::new();
+        for (i, e) in self.edges.iter().enumerate() {
+            if plan.sections[e.section].sensor.is_none() || used.contains(&i) {
+                continue;
+            }
+            used.insert(i);
+            let mut onward = |mut step: Step| {
+                let mut way = vec![];
+                loop {
+                    let node = &self.nodes[self.edges[step.0].nodes[usize::from(step.1)]];
+                    let next = self.next(step);
+                    match next[..] {
+                        [(n, _)]
+                            if node.switch.is_none()
+                                && self.section_at(n.0) == e.section
+                                && used.insert(n.0) =>
+                        {
+                            way.push(n);
+                            step = n;
+                        }
+                        _ => return way,
+                    }
+                }
+            };
+            let after = onward((i, true));
+            let before = onward((i, false));
+            let before = before.into_iter().rev().map(|(e, f)| (e, !f));
+            let way: Vec<Step> = before.chain([(i, true)]).chain(after).collect();
+            let piece = pieces.entry(e.piece).or_default();
+            piece.1 += long(&way);
+            if long(&way) > long(&piece.0) {
+                piece.0 = way;
+            }
+        }
+        let has_switch = |piece: usize| {
+            self.nodes.iter().any(|n| {
+                let inside = n.edges.iter().filter(|&&e| self.edges[e].piece == piece);
+                n.switch.is_some() && inside.count() > 1
+            })
+        };
+        let room = |way: &[Step], all: f64| long(way) >= ROOM && long(way) * 2.0 >= all;
+        pieces
+            .into_iter()
+            .filter(|(piece, (way, all))| !has_switch(*piece) || room(way, *all))
+            .map(|(_, (way, _))| way)
+            .collect()
+    }
+
+    /// Why no route leads from the section, if it is clear from the drawing.
+    pub fn why_no_route(&self, plan: &Plan, section: usize) -> Option<&'static str> {
+        let own = || (0..self.edges.len()).filter(|&e| self.edges[e].section == section);
+        let leaves = |e: usize| self.leaves((e, true)) || self.leaves((e, false));
+        if !own().any(leaves) {
+            return Some(pick(
+                "it is not connected to any other track",
+                "není spojená s žádnou další kolejí",
+                "es ist mit keinem anderen Gleis verbunden",
+            ));
+        }
+        let signals = own().any(|e| !self.edges[e].signals.is_empty());
+        (!signals && !plan.by_sections).then(|| {
+            pick(
+                "there is no signal on it",
+                "není na ní návěstidlo",
+                "dort steht kein Signal",
+            )
+        })
     }
 
     /// Sections sharing a sensor are one section; this is its first index.
@@ -671,7 +833,11 @@ impl Tracks {
                 ));
                 continue;
             };
-            let valid = forward(&self.edges[n]);
+            // the program puts its own ones close to the end to which they belong
+            let valid = match s.implied {
+                true => t > 0.5,
+                false => forward(&self.edges[n]),
+            };
             self.edges[n].signals.push((t, i, valid));
         }
     }
@@ -920,6 +1086,9 @@ impl Tracks {
     /// directions or the end of the track. The open line has only the entry signal of
     /// the next station.
     pub fn is_track(&self, plan: &Plan, section: usize) -> bool {
+        if plan.by_sections {
+            return self.places.contains(&section);
+        }
         let signal = |left: bool| {
             let mut edges = self.edges.iter().filter(|e| e.section == section);
             edges.any(|e| e.signals.iter().any(|s| plan.signals[s.1].left == left))
@@ -1535,6 +1704,83 @@ mod tests {
             [(vec![2, 1], vec![(7, true)])],
             "back over the switch"
         );
+    }
+
+    /// Trains wait at the ends of tracks with sensors, but not in the throat with the switch.
+    #[test]
+    fn tracks_without_signals() {
+        let mut p = plan(
+            vec![
+                section(1, vec![vec![[0.0, 100.0], [100.0, 100.0]]]),
+                section(
+                    2,
+                    vec![
+                        vec![[100.0, 100.0], [200.0, 100.0]],
+                        vec![[130.0, 100.0], [170.0, 140.0]],
+                    ],
+                ),
+                section(3, vec![vec![[200.0, 100.0], [300.0, 100.0]]]),
+                section(4, vec![vec![[170.0, 140.0], [300.0, 140.0]]]),
+            ],
+            vec![switch(7, 130.0, 100.0)],
+            vec![],
+        );
+        let check = |p: &Plan, first: &str| {
+            let t = Tracks::new(p);
+            assert_eq!(t.problems, Vec::<String>::new());
+            assert_eq!(
+                describe(p, &t, first),
+                [
+                    (vec![2, 3], vec![(7, true)]),
+                    (vec![2, 4], vec![(7, false)])
+                ]
+            );
+            assert_eq!(describe(p, &t, "3 ←"), [(vec![2, 1], vec![(7, true)])]);
+            assert_eq!(describe(p, &t, "4 ←"), [(vec![2, 1], vec![(7, false)])]);
+            assert_eq!(t.routes.len(), 4);
+            let tracks: Vec<bool> = (0..4).map(|s| t.is_track(p, s)).collect();
+            assert_eq!(tracks, [true, false, true, true]);
+        };
+        p = p.with_track_ends();
+        check(&p, "1 →");
+        // a drawn signal takes over its end of the track, and one among switches changes nothing
+        p.signals = vec![signal(80.0, 100.0, false), signal(190.0, 100.0, true)];
+        p.by_sections = true;
+        p = p.with_track_ends();
+        assert_eq!(p.signals.iter().filter(|s| s.implied).count(), 2);
+        check(&p, "80");
+        // the program keeps them to itself
+        let stored = Plan::from_json(&p.json()).unwrap();
+        assert_eq!((stored.signals.len(), stored.by_sections), (2, true));
+        assert!(stored.same_tracks(&p));
+        assert_eq!(stored.with_track_ends(), p);
+        // both ends of a bent track look to the left, but trains have to tell them apart
+        let bent = vec![[50.0, 0.0], [90.0, 0.0], [90.0, 80.0], [60.0, 80.0]];
+        let p = plan(
+            vec![
+                section(1, vec![vec![[0.0, 0.0], [50.0, 0.0]]]),
+                section(2, vec![bent]),
+                section(3, vec![vec![[60.0, 80.0], [0.0, 80.0]]]),
+            ],
+            vec![],
+            vec![],
+        )
+        .with_track_ends();
+        let t = Tracks::new(&p);
+        let sides = |name: &str| {
+            (
+                describe(&p, &t, name),
+                p.signals.iter().find(|s| s.name == name),
+            )
+        };
+        let (upper, lower) = (sides("2 ←"), sides("2 →"));
+        assert_eq!(
+            (upper.0, lower.0),
+            (vec![(vec![1], vec![])], vec![(vec![3], vec![])])
+        );
+        assert_eq!((upper.1.unwrap().y, lower.1.unwrap().y), (0.0, 80.0));
+        // where routes lead from a signal to a signal, nothing is added
+        assert_eq!(Plan::test().with_track_ends(), Plan::test());
     }
 
     #[test]

@@ -2435,6 +2435,24 @@ mod tests {
         assert!(t.find(entry, shed, false).is_ok() || t.routes.iter().any(|r| r.target == shed));
     }
 
+    /// Sensors alone are enough, with no signal at all or with only some of them drawn.
+    #[test]
+    fn traffic_without_signals() {
+        let run = |seed, few: bool| {
+            let mut plan = Plan::test();
+            plan.by_sections = true;
+            let mut n = 0;
+            plan.signals.retain(|_| {
+                n += 1;
+                few && n % 3 == 0
+            });
+            traffic_on(&plan, seed, seed % 2 == 0, false, None);
+        };
+        let runs = [(51, false), (52, false), (53, true), (54, true)]
+            .map(|(seed, few)| std::thread::spawn(move || run(seed, few)));
+        runs.into_iter().for_each(|r| r.join().unwrap());
+    }
+
     fn traffic(seed: u64, restarts: bool, by_clock: bool, over: Option<(System, bool)>) {
         traffic_on(&Plan::test(), seed, restarts, by_clock, over);
     }

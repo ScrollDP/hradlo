@@ -134,6 +134,8 @@ function distance([x, y], u) {
     return Math.hypot(x - ax - t * dx, y - ay - t * dy);
   })));
 }
+/// Without the ends of tracks that the program has added, those are always the last ones
+const drawnSignals = p => p.signals.filter(n => !n.implied);
 /// Rectangle around the whole plan
 function bounds(p, margin) {
   const b = [...p.sections.flatMap(u => u.lines.flat()), ...p.switches.flatMap(v => v.symbols.map(z => [z.x, z.y])),
@@ -169,7 +171,8 @@ function bufferStops(p, u) {
 }
 /// A track used only for shunting is dashed: a dead end without main signals
 function isSiding(p, u) {
-  return u.dead_end && !p.signals.some(n => !n.shunting && distance([n.x, n.y], u) < 3);
+  const near = u.dead_end ? p.signals.filter(n => distance([n.x, n.y], u) < 3) : [];
+  return u.dead_end && !near.some(n => !n.shunting) && !(p.by_sections && !near.length);
 }
 /// Legs of a switch symbol from its center: the common one, the straight and the diverging one
 const switchLegs = (p, {x, y, right, down, slanted}) => {
@@ -241,7 +244,7 @@ function draw(p, view) {
     g.onclick = toggle; g.onkeydown = onKey(toggle);
     return {v, g, t, active, idle, shapes, where};
   }));
-  signalViews = p.signals.map((n, i) => {
+  signalViews = drawnSignals(p).map((n, i) => {
     const g = svg("g", {tabindex:0, role:"button", "data-list":"signals", "data-i":i}, s), k = n.left ? -1 : 1, {x, y} = n;
     const t = svg("title", {}, g);
     if (n.shunting) svg("rect", {x:x - 8, y:y - 3, width:16, height:6, class:"backdrop"}, g);

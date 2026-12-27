@@ -2,9 +2,11 @@
 // Editing of the layout plan and locomotives. Works on a copy that is saved as a whole.
 
 const GRID = 10, SNAP = 14;
+/// So near the end of a track is joined to a leg of a switch, as in routes.rs
+const MEET = 6;
 const HINTS = {
   select: say("Click a track, switch, signal or label. Drag to move it. The key R turns a track, a switch or a signal. Drag an empty place to move the zoomed plan.", "Klikněte na kolej, výhybku, návěstidlo nebo nápis. Tažením je posunete. Klávesa R otočí kolej, výhybku nebo návěstidlo. Tažením za prázdné místo posunete přiblížený plán.", "Klicken Sie auf ein Gleis, eine Weiche, ein Signal oder eine Beschriftung. Zum Verschieben ziehen. Die Taste R dreht ein Gleis, eine Weiche oder ein Signal. Ziehen Sie eine leere Stelle, um den vergrößerten Plan zu verschieben."),
-  track: say("Click to draw a track point by point. Finish it by a double click or Enter, cancel it by Esc.", "Klikáním kreslete kolej bod po bodu. Dokončíte ji dvojklikem nebo klávesou Enter, zrušíte Esc.", "Zeichnen Sie das Gleis mit Klicks Punkt für Punkt. Doppelklick oder Enter beendet es, Esc bricht ab."),
+  track: say("Click to draw a track point by point. Its end catches on switches and other tracks, with the key Alt it does not. Finish it by a double click or Enter, cancel it by Esc.", "Klikáním kreslete kolej bod po bodu. Konec se přichytí k výhybce i k jiné koleji, s klávesou Alt ne. Kolej dokončíte dvojklikem nebo klávesou Enter, zrušíte Esc.", "Zeichnen Sie das Gleis mit Klicks Punkt für Punkt. Das Ende rastet an Weichen und anderen Gleisen ein, mit der Taste Alt nicht. Doppelklick oder Enter beendet es, Esc bricht ab."),
   switch: say("Click the place on the plan for the switch.", "Klikněte do plánku, kam výhybku umístit.", "Klicken Sie auf die Stelle im Gleisplan für die Weiche."),
   label: say("Click the place on the plan for the text.", "Klikněte do plánku, kam napsat text.", "Klicken Sie auf die Stelle im Gleisplan für den Text."),
   turntable: say("Click the middle of the turntable or traverser. Then draw the tracks up to its edge.", "Klikněte do středu točny nebo přesuvny. Potom k jejímu okraji dokreslete koleje.", "Klicken Sie auf die Mitte der Drehscheibe oder Schiebebühne. Zeichnen Sie danach die Gleise bis zu ihrem Rand."),
@@ -15,6 +17,83 @@ function field(label, value, onChange, attrs = {}) {
   const e = html("input", {value:value ?? "", autocomplete:"off", ...attrs});
   if (onChange) e.onchange = () => onChange(e.value.trim());
   return [html("label", {}, label, e), e];
+}
+
+const gapOf = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+/// Ends of the three legs of a switch symbol, the same as in routes.rs
+function legEnds({x, y, right, down, slanted}) {
+  const sx = right ? 1 : -1, sy = down ? 1 : -1;
+  return slanted ? [[x - 10 * sx, y + 20 * sy], [x + 10 * sx, y - 20 * sy], [x + 12 * sx, y]] : [[x - 12 * sx, y], [x + 12 * sx, y], [x + 10 * sx, y + 20 * sy]];
+}
+/// The nearest place to the point on a straight piece of a track
+function nearestOn([x, y], a, b) {
+  const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+  return [a[0] + t * dx, a[1] + t * dy];
+}
+/// How well each leg fits the direction from `q` to `e`: 1 = the same direction, 0 = square to it
+const fitOf = (center, legs, q, e) => legs.map(l => ((l[0] - center[0]) * (e[0] - q[0]) + (l[1] - center[1]) * (e[1] - q[1])) / gapOf(l, center) / gapOf(e, q));
+/// Ends of those legs of switches where neither a track nor another switch follows. Routes do not
+/// go over such a switch. `except` = a line that does not count, because it is being dragged.
+function freeLegs(p, except) {
+  const lines = p.sections.flatMap(u => u.lines).filter(c => c !== except);
+  const all = p.switches.flatMap(v => v.symbols.map(m => [[m.x, m.y], legEnds(m)]));
+  return all.flatMap(([center, legs], i) => {
+    const taken = new Set();
+    // every track that leaves the middle of the switch belongs to the leg with the nearest direction
+    for (const c of lines) c.slice(1).forEach((b, k) => {
+      const a = c[k], q = nearestOn(center, a, b);
+      if (gapOf(q, center) > 12) return;
+      for (const e of [a, b].filter(e => gapOf(e, q) > MEET)) {
+        const fit = fitOf(center, legs, q, e), best = Math.max(...fit);
+        if (best > .3) taken.add(fit.indexOf(best));
+      }
+    });
+    return legs.filter((l, k) => !taken.has(k) && !lines.some(c => gapOf(c[0], l) <= MEET || gapOf(c[c.length - 1], l) <= MEET)
+      && !all.some(([, others], j) => j !== i && others.some(o => gapOf(o, l) <= MEET)));
+  });
+}
+
+/// Things of the plan that lie over each other and do not belong so: where it is and what to tell
+/// the user. A switch on a track, joined tracks and tracks that cross are fine.
+function collisions(p) {
+  const found = new Map();
+  const pieces = p.sections.flatMap((u, i) => u.lines.flatMap((c, l) => c.slice(1).map((b, k) => ({key:`${i}.${l}.${k}`, a:c[k], b})))).filter(t => gapOf(t.a, t.b));
+  const symbols = p.switches.flatMap((v, i) => v.symbols.map((m, z) => ({key:`w${i}.${z}`, name:v.name, at:[m.x, m.y], legs:legEnds(m)})));
+  const signals = p.signals.map((n, i) => ({key:`s${i}`, name:n.name, at:[n.x, n.y], left:n.left}));
+  const same = (a, b) => found.set(`${a.key} ${b.key}`, say(`${a.name} and ${b.name} would lie at the same place.`, `${a.name} a ${b.name} by ležely na stejném místě.`, `${a.name} und ${b.name} würden an derselben Stelle liegen.`));
+  // does the piece lead over the middle part of the leg?
+  const over = ({a, b}, c, d) => {
+    const r = [b[0] - a[0], b[1] - a[1]], s = [d[0] - c[0], d[1] - c[1]], q = [c[0] - a[0], c[1] - a[1]], det = r[0] * s[1] - r[1] * s[0];
+    const t = (q[0] * s[1] - q[1] * s[0]) / det, u = (q[0] * r[1] - q[1] * r[0]) / det;
+    return Math.abs(det) > 1e-6 && t >= 0 && t <= 1 && u > .2 && u < .8;
+  };
+  symbols.forEach((s, i) => {
+    for (const t of pieces) {
+      const q = nearestOn(s.at, t.a, t.b);
+      const across = gapOf(q, s.at) < 8 ? [t.a, t.b].some(e => gapOf(e, q) > MEET && Math.max(...fitOf(s.at, s.legs, q, e)) < .8) : s.legs.some(l => over(t, s.at, l));
+      if (across) found.set(`${s.key} ${t.key}`, say(`${s.name} and the track do not fit together. A track can lead only in the direction of the legs of a switch.`, `${s.name} a kolej k sobě nesedí. Kolej může vést jen ve směru větví výhybky.`, `${s.name} und das Gleis passen nicht zusammen. Ein Gleis kann nur in Richtung der Weichenstränge führen.`));
+    }
+    for (const o of symbols.slice(0, i)) if (gapOf(o.at, s.at) < 12) same(o, s);
+    for (const n of signals) if (gapOf(n.at, s.at) < 8) same(s, n);
+    for (const t of p.turntables || []) if (gapOf([t.x, t.y], s.at) < t.radius && t.travel == null) same(s, {key:`t${t.name}`, name:t.name});
+  });
+  signals.forEach((n, i) => { for (const o of signals.slice(0, i)) if (o.left === n.left && gapOf(o.at, n.at) < 8) same(o, n); });
+  pieces.forEach((t, i) => {
+    const long = gapOf(t.a, t.b), d = [(t.b[0] - t.a[0]) / long, (t.b[1] - t.a[1]) / long];
+    for (const o of pieces.slice(0, i)) {
+      // both ends seen along the first piece and beside it
+      const [x, y] = [o.a, o.b].map(e => [(e[0] - t.a[0]) * d[0] + (e[1] - t.a[1]) * d[1], Math.abs((e[0] - t.a[0]) * d[1] - (e[1] - t.a[1]) * d[0])]);
+      if (Math.max(x[1], y[1]) < 4 && Math.min(long, Math.max(x[0], y[0])) - Math.max(0, Math.min(x[0], y[0])) > SNAP)
+        found.set(`${o.key} ${t.key}`, say("Another track already lies here. Tracks can only join or cross.", "Tady už leží jiná kolej. Koleje na sebe můžou jen navazovat nebo se křížit.", "Hier liegt schon ein anderes Gleis. Gleise können sich nur anschließen oder kreuzen."));
+    }
+  });
+  return found;
+}
+/// What the change has newly put over something else, null = nothing. What has been there before
+/// must not stop the user from other changes.
+function newCollision(before, after) {
+  for (const [key, text] of collisions(after)) if (!before.has(key)) return text;
+  return null;
 }
 
 /// The first address after the others of the same kind that nothing in the plan has
@@ -30,6 +109,7 @@ class Editor {
   constructor() {
     start = null;
     this.p = JSON.parse(JSON.stringify(plan));
+    this.p.signals = drawnSignals(this.p);
     this.undoStack = []; this.redoStack = [];
     this.tool = "select"; this.sel = null; this.drawing = null; this.learning = null;
     this.view = bounds(this.p, 90);
@@ -52,7 +132,21 @@ class Editor {
     if (this.undoStack.length > 100) this.undoStack.shift();
     this.redoStack = [];
     f(this.p);
+    if (!this.p.signals.length) this.p.by_sections = true;
     this.render();
+  }
+  /// The same for something new on the plan: refuses it where it would lie over something else
+  place(f) {
+    const after = copy(this.p);
+    f(after);
+    const wrong = newCollision(collisions(this.p), after);
+    if (wrong) toast(wrong); else this.change(f);
+    return !wrong;
+  }
+  /// Would the track being drawn lie over something else with this point?
+  drawnOver(b) {
+    if (!this.drawing) return null;
+    return newCollision(collisions(this.p), {...this.p, sections:[...this.p.sections, {lines:[[...this.drawing, b]]}]});
   }
   step(z, to) {
     if (!z.length) return;
@@ -104,49 +198,63 @@ class Editor {
     s.querySelectorAll("text[data-list]").forEach(t => t.classList.toggle("selected", this.isSelected(t)));
     if (this.sel && this.sel.list === "sections") this.selected.lines.forEach((c, ci) => c.forEach(([x, y], bi) =>
       svg("circle", {cx:x, cy:y, r:7, class:"handle", "data-c":ci, "data-b":bi}, s)));
+    for (const [x, y] of freeLegs(this.p)) svg("circle", {cx:x, cy:y, r:5, class:"loose"}, s);
     this.preview = svg("path", {class:"sketch"}, s);
+    this.mark = svg("circle", {r:9, class:"caught", display:"none"}, s);
     s.onpointerdown = e => this.down(e);
     s.onpointermove = e => this.move(e);
     s.onpointerup = s.onpointercancel = () => this.up();
     s.ondblclick = () => { if (this.drawing) this.finish(); };
   }
-  point(e, snap) {
+  /// `line` and `i` = the point of a track that is being dragged, it must not catch on itself
+  point(e, snap, line, i) {
     const b = planPoint(e.clientX, e.clientY);
+    this.caught = null;
     if (snap) {
-      // switch centers before track ends, a slanted track should start in them
-      const ends = [...this.p.switches.flatMap(v => v.symbols.map(z => [z.x, z.y])),
-        ...this.p.sections.flatMap(u => u.lines.flatMap(c => [c[0], c[c.length - 1]]))];
-      const k = ends.find(k => Math.hypot(k[0] - b.x, k[1] - b.y) < SNAP);
-      if (k) return [...k];
+      // the nearest one counts; free legs of switches and their centers before ends of tracks
+      const ends = [...freeLegs(this.p, line), ...this.p.switches.flatMap(v => v.symbols.map(z => [z.x, z.y])),
+        ...this.p.sections.flatMap(u => u.lines).flatMap(c => [0, c.length - 1].filter(k => c !== line || k !== i).map(k => c[k]))];
+      // on a small plan it catches from the same distance on the screen
+      const reach = Math.min(24, Math.max(SNAP, 16 / canvas.getScreenCTM().a));
+      const [k] = ends.map(k => [gapOf(k, [b.x, b.y]), k]).filter(k => k[0] < reach).sort((a, b) => a[0] - b[0]);
+      if (k) return [...this.caught = k[1]];
       // a branch has to start exactly on the track, which may lie off the grid
-      const x = Math.round(b.x / GRID) * GRID, y = this.trackY([x, b.y]);
+      const x = Math.round(b.x / GRID) * GRID, y = this.trackY([x, b.y], line);
       if (y !== b.y && Math.abs(y - b.y) < 8) return [x, y];
     }
     return [Math.round(b.x / GRID) * GRID, Math.round(b.y / GRID) * GRID];
   }
 
+  /// A ring where the end of the track joins a switch or another track
+  showCaught() {
+    const [cx, cy] = this.caught || [0, 0];
+    for (const [k, v] of Object.entries({cx, cy, display:this.caught ? "inline" : "none"})) this.mark.setAttribute(k, v);
+  }
+
   // --- mouse and touch
   down(e) {
     if (e.button) return;
-    const b = this.point(e, this.tool === "track");
+    const b = this.point(e, this.tool === "track" && !e.altKey);
     if (this.tool === "track") {
       this.drawing = this.drawing || [];
-      const p = this.drawing[this.drawing.length - 1];
+      const p = this.drawing[this.drawing.length - 1], wrong = this.drawnOver(b);
+      if (wrong) return toast(wrong);
       if (!p || p[0] !== b[0] || p[1] !== b[1]) this.drawing.push(b);
       this.preview.setAttribute("d", linesPath([this.drawing]));
+      this.showCaught();
     } else if (this.tool === "switch") {
       if (this.addTo !== null) {
         const i = this.addTo;
-        this.change(p => p.switches[i].symbols.push(this.newSymbol(b)));
-        return this.select("switches", i, this.p.switches[i].symbols.length - 1);
+        const symbol = this.newSymbol(b);
+        if (this.place(p => p.switches[i].symbols.push(symbol))) this.select("switches", i, this.p.switches[i].symbols.length - 1);
+        return;
       }
       const a = freeAddress(this.p, this.p.switches);
-      const sensors = this.nearbySensors(b);
-      this.change(p => p.switches.push({address:a, name:say(`Switch ${p.switches.length + 1}`, `Výhybka ${p.switches.length + 1}`, `Weiche ${p.switches.length + 1}`), symbols:[this.newSymbol(b)], sensors, inverted:false}));
-      this.select("switches", this.p.switches.length - 1);
+      const sensors = this.nearbySensors(b), symbol = this.newSymbol(b);
+      if (this.place(p => p.switches.push({address:a, name:say(`Switch ${p.switches.length + 1}`, `Výhybka ${p.switches.length + 1}`, `Weiche ${p.switches.length + 1}`), symbols:[symbol], sensors, inverted:false}))) this.select("switches", this.p.switches.length - 1);
     } else if (this.tool === "signal") {
-      this.change(p => p.signals.push({name:say(`Signal ${p.signals.length + 1}`, `Návěstidlo ${p.signals.length + 1}`, `Signal ${p.signals.length + 1}`), x:b[0], y:this.trackY(b), left:false, shunting:false, stop:null, proceed:{}, distant:false}));
-      this.select("signals", this.p.signals.length - 1);
+      const y = this.trackY(b);
+      if (this.place(p => p.signals.push({name:say(`Signal ${p.signals.length + 1}`, `Návěstidlo ${p.signals.length + 1}`, `Signal ${p.signals.length + 1}`), x:b[0], y, left:false, shunting:false, stop:null, proceed:{}, distant:false}))) this.select("signals", this.p.signals.length - 1);
     } else if (this.tool === "turntable") {
       this.change(p => {
         const names = new Set((p.turntables ||= []).map(t => t.name)), base = say("Turntable", "Točna", "Drehscheibe");
@@ -172,22 +280,36 @@ class Editor {
     }
   }
   move(e) {
-    if (this.drawing) return this.preview.setAttribute("d", linesPath([[...this.drawing, this.point(e, true)]]));
+    if (this.tool === "track") {
+      const b = this.point(e, !e.altKey);
+      if (this.drawing) this.preview.setAttribute("d", linesPath([[...this.drawing, b]]));
+      canvas.classList.toggle("wrong", !!this.drawnOver(b));
+      return this.showCaught();
+    }
     if (!this.drag) return;
-    const t = this.drag, b = this.point(e, t.c !== undefined && !e.altKey);
-    const o = JSON.parse(t.original)[this.sel.list][this.sel.i], v = this.selected;
+    const t = this.drag, v = this.selected, b = t.c === undefined ? this.point(e) : this.point(e, !e.altKey, v.lines[t.c], t.b);
+    const o = JSON.parse(t.original)[this.sel.list][this.sel.i];
     const dx = b[0] - t.from[0], dy = b[1] - t.from[1];
     if (t.c !== undefined) v.lines[t.c][t.b] = b;
     else if (this.sel.list === "sections") v.lines = o.lines.map(c => c.map(p => [p[0] + dx, p[1] + dy]));
     else if (this.sel.list === "switches") Object.assign(v.symbols[t.z], {x:o.symbols[t.z].x + dx, y:o.symbols[t.z].y + dy});
     else { v.x = o.x + dx; v.y = o.y + dy; }
     t.moved = JSON.stringify(this.p) !== t.original;
-    this.drawCanvas(); canvas.setPointerCapture(this.pointer);
+    this.drawCanvas(); this.showCaught(); canvas.setPointerCapture(this.pointer);
+    t.before ||= collisions(JSON.parse(t.original));
+    t.wrong = newCollision(t.before, this.p);
+    canvas.classList.toggle("wrong", !!t.wrong);
     refresh();
   }
   up() {
     const t = this.drag;
     this.drag = null;
+    if (t && t.moved && t.wrong) {
+      // it goes back to where it was
+      this.p = JSON.parse(t.original);
+      this.render();
+      return toast(t.wrong);
+    }
     if (t && t.moved) delete this.sel.middle;
     if (t && t.moved && this.sel.list === "turntables") fitTracks(this.p, this.selected);
     if (t && t.moved) { this.undoStack.push(t.original); this.redoStack = []; this.render(); }
@@ -211,22 +333,25 @@ class Editor {
       .filter(v => v[1] < 20).sort((a, b) => a[1] - b[1]).slice(0, 2).map(v => v[0]);
   }
   /// Height of the nearest horizontal track, so that a symbol sits exactly on it
-  trackY([x, y]) {
+  trackY([x, y], except) {
     let n = [20, y];
-    for (const c of this.p.sections.flatMap(u => u.lines)) c.slice(1).forEach((b, i) => {
+    for (const c of this.p.sections.flatMap(u => u.lines).filter(c => c !== except)) c.slice(1).forEach((b, i) => {
       const a = c[i], d = Math.abs(a[1] - y);
       if (a[1] === b[1] && x >= Math.min(a[0], b[0]) - 20 && x <= Math.max(a[0], b[0]) + 20 && d < n[0]) n = [d, a[1]];
     });
     return n[1];
   }
-  /// New switch symbol; guesses the branch direction from a slanted track nearby
+  /// New switch symbol; guesses the branch direction from a slanted track nearby. If it fits the
+  /// track there in no direction, the track is a slanted one.
   newSymbol([x, y0]) {
-    const y = this.trackY([x, y0]), t = [];
+    const y = this.trackY([x, y0]), t = [], before = collisions(this.p);
+    const fits = m => !newCollision(before, {...this.p, switches:[...this.p.switches, {name:"", symbols:[m]}]});
     for (const right of [true, false]) for (const down of [true, false]) {
       const k = [x + (right ? 10 : -10), y + (down ? 20 : -20)];
       t.push([Math.min(1e9, ...this.p.sections.map(u => distance(k, u))), {x, y, right, down}]);
     }
-    return t.sort((a, b) => a[0] - b[0])[0][1];
+    const all = t.sort((a, b) => a[0] - b[0]).map(k => k[1]);
+    return all.find(fits) || all.map(m => ({...m, slanted:true})).find(fits) || all[0];
   }
   /// Turns the selected switch, signal or track; labels and turntables have no direction
   turn() {
@@ -293,9 +418,12 @@ class Editor {
       if (this.tool === "select") {
         const n = this.p.sections.filter(u => u.sensor === null).length;
         if (n) d.push(html("p", {textContent:say(`Highlighted tracks have no number of a sensor yet: ${n}`, `Zvýrazněné koleje ještě nemají číslo snímače: ${n}`, `Hervorgehobene Gleise haben noch keine Meldernummer: ${n}`)}));
+        const legs = freeLegs(this.p).length;
+        if (legs) d.push(html("p", {textContent:say(`Legs of switches without a track, marked by a ring: ${legs}`, `Větve výhybek bez koleje, označené kroužkem: ${legs}`, `Weichenstränge ohne Gleis, mit einem Ring markiert: ${legs}`)}));
         input(say("Name of the layout", "Název kolejiště", "Name der Anlage"), this.p.name, t => t ? this.change(p => p.name = t) : reject(say("Fill in the name.", "Vyplňte název.", "Geben Sie den Namen ein.")), {maxLength:60});
         input(say("Name of the command station", "Název centrály", "Name der Zentrale"), this.p.command_station_name, t => this.change(p => p.command_station_name = t), {maxLength:60, title:say("An empty field shows the name that the command station reports", "Prázdné pole ukáže název, který o sobě hlásí sama centrála", "Ein leeres Feld zeigt den Namen, den die Zentrale meldet")});
         d.push(html("p", {textContent:say(`Connection: ${state.system}, ${state.address}. You can change it when the application starts.`, `Připojení: ${state.system}, ${state.address}. Změníte ho při spuštění aplikace.`, `Verbindung: ${state.system}, ${state.address}. Ändern lässt sie sich beim Start der Anwendung.`)}));
+        if (this.p.signals.length) checkbox(say("Trains go from section to section, signals are only an addition", "Vlaky jezdí od úseku k úseku, návěstidla jsou jen doplněk", "Züge fahren von Abschnitt zu Abschnitt, Signale sind nur eine Ergänzung"), !!this.p.by_sections, x => this.p.by_sections = x);
         if (state.bridged) checkbox(say("Swap straight and diverging for all switches and signals", "Prohodit přímo a odbočku u všech výhybek a návěstidel", "Gerade und abzweigend für alle Weichen und Signale vertauschen"), this.p.swapped_outputs, x => this.p.swapped_outputs = x);
         d.push(html("button", {type:"button", className:"danger", textContent:say("Start with an empty plan", "Začít s prázdným plánem", "Mit leerem Gleisplan beginnen"),
           onclick:() => { this.change(p => { p.sections = []; p.switches = []; p.labels = []; p.signals = []; p.trains = []; delete p.turntables; delete p.rules; }); toast(say("The plan is empty. Get it back by the button Undo.", "Plán je prázdný. Vrátíte ho tlačítkem Zpět.", "Der Gleisplan ist leer. Zurück holen Sie ihn mit der Schaltfläche Rückgängig.")); }}));
