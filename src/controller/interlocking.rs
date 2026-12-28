@@ -17,7 +17,7 @@ use std::time::{Duration, Instant};
 
 use super::{feedback, json_list, Controller};
 use crate::routes::{Route, Tracks};
-use crate::signals::{Aspect, Limit, Next};
+use crate::signals::{Aspect, Limit, Next, Speed};
 
 /// Trains briefly lose contact, so a section counts as free only after this.
 const SETTLE: Duration = Duration::from_secs(4);
@@ -663,21 +663,18 @@ impl Controller {
         for i in drawn {
             self.show_signal(now, i, Aspect::Stop);
         }
-        let waits = self.state.power != Some(true)
-            || !self.queue.is_empty()
-            || self.detectors_busy()
-            || self.programmer_busy(now);
-        if let (false, Some(&i)) = (waits, wired.first()) {
+        if let (false, Some(&i)) = (self.commands_wait(now), wired.first()) {
             self.show_signal(now, i, Aspect::Stop);
         }
     }
 
-    fn is_fast(&self, address: u16) -> bool {
-        let mut all = self.plan.switches.iter();
-        all.any(|v| v.address == address && v.fast)
+    fn speed_over(&self, address: u16) -> Speed {
+        let switch = self.plan.switches.iter().find(|v| v.address == address);
+        let own = switch.and_then(|v| Speed::new(v.speed?));
+        own.unwrap_or(Speed::USUAL)
     }
 
-    /// The aspect for a train going by the route: 40 km/h over a diverging switch and
+    /// The aspect for a train going by the route: the speed over its diverging switches and
     /// a warning about the signal at its end.
     pub(super) fn route_aspect(&self, route: &Route) -> Aspect {
         let signals = &self.plan.signals;
@@ -685,17 +682,14 @@ impl Controller {
         if route.shunting || signals[route.signal].shunting || siding() {
             return Aspect::Shunting;
         }
+        let has_distant = |e: usize| signals[e].distant || self.tracks.has_distant(&self.plan, e);
         let next = match route.end_signal {
-            Some(e) if signals[e].distant => Next::Clear,
+            Some(e) if has_distant(e) => Next::Clear,
             // what the signal really shows, not what it was asked for
-            Some(e) if !signals[e].shunting => match self.aspects.get(&e) {
-                None | Some(Aspect::Stop | Aspect::Shunting | Aspect::CallOn) => Next::Stop,
-                Some(a) => match a.limit() {
-                    Limit::None => Next::Clear,
-                    Limit::Kmh60 => Next::Medium,
-                    Limit::Kmh40 => Next::Slow,
-                },
-            },
+            Some(e) if !signals[e].shunting => {
+                let shown = self.aspects.get(&e).copied();
+                shown.unwrap_or(Aspect::Stop).announced()
+            }
             // the end of the track, or nobody knows what comes next
             _ => Next::Stop,
         };
@@ -705,11 +699,48 @@ impl Controller {
             .iter()
             .flat_map(|p| &p.switches)
             .filter(|s| !s.1);
-        let limits = diverging.map(|s| match self.is_fast(s.0) {
-            true => Limit::Kmh60,
-            false => Limit::Kmh40,
-        });
-        Aspect::main(limits.max().unwrap_or(Limit::None), next)
+        let limits = diverging.map(|s| Limit::To(self.speed_over(s.0)));
+        let near = signals[route.signal].near && route.end_signal.is_some();
+        Aspect::main(limits.max().unwrap_or(Limit::None), next, near)
+    }
+
+    /// Distant signals follow their main signals, also those put to stop by hand. Nobody can ask
+    /// them what they show, so after connecting each of them gets its command, one at a time.
+    pub(super) fn update_distant_signals(&mut self, now: Instant) {
+        if !self.in_control() {
+            return;
+        }
+        for i in 0..self.plan.distant_signals.len() {
+            let main = self
+                .tracks
+                .main_signal(i)
+                .and_then(|m| self.aspects.get(&m));
+            let distant = &self.plan.distant_signals[i];
+            let aspect = distant.aspect(main.copied().unwrap_or(Aspect::Stop));
+            let asked = self.asked_distant.get(&i).copied();
+            if asked == Some(aspect) {
+                continue;
+            }
+            let command = distant.commands.get(&aspect).copied();
+            let same = asked.is_some_and(|a| distant.commands.get(&a).copied() == command);
+            match command {
+                // the decoder can not tell them apart, there is nothing to send
+                Some(_) if same => drop(self.distant_aspects.insert(i, aspect)),
+                Some(_) if asked.is_none() && self.commands_wait(now) => continue,
+                Some((address, position)) => self.set_switch(now, address, position),
+                None => drop(self.distant_aspects.insert(i, aspect)),
+            }
+            self.asked_distant.insert(i, aspect);
+        }
+    }
+
+    /// Do more urgent commands than those for signals after connecting wait? Without the track
+    /// power the signals may not hear them.
+    fn commands_wait(&self, now: Instant) -> bool {
+        self.state.power != Some(true)
+            || !self.queue.is_empty()
+            || self.detectors_busy()
+            || self.programmer_busy(now)
     }
 
     /// Signals follow the signals behind them. Only those that allow driving now:
@@ -1218,7 +1249,7 @@ impl Controller {
             .filter(|l| l.route.signal == signal)
             .collect();
         if own.is_empty() {
-            let aspect = wanted.unwrap_or(Aspect::Clear);
+            let aspect = wanted.unwrap_or(Aspect::CLEAR);
             if n.stop.is_some() && wanted.is_some_and(|a| !n.proceed.contains_key(&a)) {
                 let aspect = aspect.name(n.shunting);
                 return Err(tr!(

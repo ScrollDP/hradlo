@@ -27,6 +27,7 @@
 [data-look=desk] #plan .signal.proceed .mark{fill:var(--free)}
 [data-look=desk] #plan .signal.start .mark{fill:var(--select)}
 [data-look=desk] #plan .plate{fill:var(--bed)}
+[data-look=desk] #plan .distant .mark{fill:var(--bed)}
 [data-look=desk] #plan .lamp{fill:#59625a;transition:fill .12s}
 [data-look=desk] #plan .lamp.lit.green{fill:var(--free)}[data-look=desk] #plan .lamp.lit.red{fill:var(--occupied)}
 [data-look=desk] #plan .lamp.lit.yellow{fill:#ffc61a}[data-look=desk] #plan .lamp.lit.white{fill:#fff}
@@ -48,14 +49,14 @@
 /* German electronic interlocking: free tracks yellow, a train route green, a shunting one blue;
    yellow can not mark a track without a sensor here */
 [data-look=estw] #plan{
-  --label:#d8d8d8;--track:#f2dc00;--unknown:#777;--occupied:#ff2a1a;--free:#2fe04a;--route:#2fe04a;--shunt:#4f9dff;--signal:#ff2a1a;
+  --label:#d8d8d8;--track:#f2dc00;--unknown:#777;--occupied:#ff2a1a;--free:#2fe04a;--route:#2fe04a;--shunt:#4f9dff;--signal:#ff2a1a;--distant:#ffd21a;
   --structure:#9a9a9a;--arrow:#2fe04a;--select:#6fe0f5;--pointed:#fff;--broken:#ff6bdc;--missing:#fff;--glow:#6fe0f566;
 }
 [data-look=estw] #plan :is(.block path:not(.hit),.routes path,.switch path:not(.mask)){stroke-width:5}
 
 /* British signalling screens: free tracks gray, a route white, gaps between the sections */
 [data-look=iecc] #plan{
-  --label:#d8d8d8;--track:#8c8c8c;--unknown:#555;--occupied:#ff2a1a;--free:#2fe04a;--route:#fff;--shunt:#fff;--signal:#ff2a1a;
+  --label:#d8d8d8;--track:#8c8c8c;--unknown:#555;--occupied:#ff2a1a;--free:#2fe04a;--route:#fff;--shunt:#fff;--signal:#ff2a1a;--distant:#ffd21a;
   --arrow:#fff;--select:#5fd8f0;--pointed:#ffe27a;--broken:#ff9d1e;--glow:#5fd8f066;
 }
 [data-look=iecc] #plan :is(.block path:not(.hit),.routes path,.switch path:not(.mask)){stroke-width:4.5}

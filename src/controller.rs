@@ -139,6 +139,9 @@ pub struct Controller {
     aspects: BTreeMap<usize, Aspect>,
     /// What they were asked to show last.
     asked_aspects: BTreeMap<usize, Aspect>,
+    /// The same for the distant signals of the plan.
+    distant_aspects: BTreeMap<usize, Aspect>,
+    asked_distant: BTreeMap<usize, Aspect>,
     /// Routes possible on the current plan, and those that are set.
     tracks: Tracks,
     locks: Vec<interlocking::Lock>,
@@ -233,6 +236,8 @@ impl Controller {
             plan: Plan::default(),
             aspects: BTreeMap::new(),
             asked_aspects: BTreeMap::new(),
+            distant_aspects: BTreeMap::new(),
+            asked_distant: BTreeMap::new(),
             tracks: Tracks::default(),
             locks: vec![],
             last_route: 0,
@@ -298,8 +303,7 @@ impl Controller {
         self.ask_detectors();
         self.version += u64::from(changed);
         if redraw {
-            self.aspects.clear();
-            self.asked_aspects.clear();
+            self.forget_aspects();
             self.locks.clear();
             self.forget_bridges();
             self.rebuild_tracks();
@@ -439,6 +443,14 @@ impl Controller {
         self.queue.is_empty()
     }
 
+    /// Nobody can ask signals what they show.
+    fn forget_aspects(&mut self) {
+        self.aspects.clear();
+        self.asked_aspects.clear();
+        self.distant_aspects.clear();
+        self.asked_distant.clear();
+    }
+
     /// Stops everything this program drives.
     fn stop_own(&mut self, now: Instant) -> bool {
         let moving: Vec<u16> = self
@@ -503,8 +515,7 @@ impl Controller {
                         "die Verbindung zur Zentrale ist ausgefallen",
                     ),
                 );
-                self.aspects.clear();
-                self.asked_aspects.clear();
+                self.forget_aspects();
                 self.lit.clear();
                 self.forget_bridges();
                 self.forget_rules();
@@ -581,6 +592,12 @@ impl Controller {
                     let asked = self.asked_aspects.get(&i).copied();
                     if let Some(a) = n.aspect_of((address, straight), asked) {
                         self.aspects.insert(i, a);
+                    }
+                }
+                for (i, d) in self.plan.distant_signals.iter().enumerate() {
+                    let asked = self.asked_distant.get(&i).copied();
+                    if let Some(a) = d.aspect_of((address, straight), asked) {
+                        self.distant_aspects.insert(i, a);
                     }
                 }
                 self.bridge_heard(now, (address, straight));
@@ -829,6 +846,7 @@ impl Controller {
         }
         self.repeat_functions(now);
         self.signals_to_stop(now);
+        self.update_distant_signals(now);
         for a in give_up {
             self.throttles.remove(&a);
             self.notify(tr!(
@@ -926,9 +944,18 @@ impl Controller {
             return Ok(());
         }
         self.may_control()?;
+        // the only word among the values: the aspect that a signal should show
+        let aspect = match (*kind, values) {
+            ("signal", [_, id, ..]) => Aspect::from_id(id),
+            _ => None,
+        };
         let c: Vec<u16> = values
             .iter()
-            .map(|h| {
+            .enumerate()
+            .map(|(k, h)| {
+                if k == 1 && aspect.is_some() {
+                    return Ok(1);
+                }
                 h.parse().map_err(|_| {
                     tr!(
                         "not understood: {text}",
@@ -1010,10 +1037,8 @@ impl Controller {
                 let to = (usize::from(*track), *other == 1);
                 self.move_bridge(now, (*table).into(), to, !force.is_empty())?;
             }
-            // 0 = stop, 1 = what belongs there, others by `Aspect::ALL`
-            ("signal", [i, aspect, force @ ..])
-                if force.len() < 2 && usize::from(*aspect) < Aspect::ALL.len() =>
-            {
+            // 0 = stop, 1 = what belongs there, or the name of an aspect
+            ("signal", [i, on @ (0 | 1), force @ ..]) if force.len() < 2 => {
                 let i = usize::from(*i);
                 if i >= self.plan.signals.len() {
                     return Err(tr!(
@@ -1022,13 +1047,11 @@ impl Controller {
                         "das Signal ist nicht im Gleisplan"
                     ));
                 }
-                let aspect = Aspect::ALL[usize::from(*aspect)];
-                let aspect = match aspect {
-                    Aspect::Stop => aspect,
-                    _ => {
-                        let wanted = Some(aspect).filter(|&a| a != Aspect::Clear);
-                        self.manual_aspect(i, wanted, !force.is_empty())?
-                    }
+                let aspect = if *on == 0 || aspect == Some(Aspect::Stop) {
+                    Aspect::Stop
+                } else {
+                    let wanted = aspect.filter(|&a| a != Aspect::CLEAR);
+                    self.manual_aspect(i, wanted, !force.is_empty())?
                 };
                 self.show_signal(now, i, aspect);
             }
@@ -1330,6 +1353,12 @@ impl Controller {
                 .iter()
                 .map(|(i, a)| format!("\"{i}\":\"{}\"", a.id())),
         );
+        // what each distant signal shows and the main signal to which it belongs
+        let distant = json_list(self.distant_aspects.iter().map(|(i, a)| {
+            let main = self.tracks.main_signal(*i);
+            let main = main.map_or("null".to_string(), |m| m.to_string());
+            format!("\"{i}\":[\"{}\",{main}]", a.id())
+        }));
         let throttles = json_list(self.throttles.iter().map(|(a, l)| {
             format!(
                 "{{\"address\":{a},\"speed\":{},\"forward\":{},\"functions\":{},\"owned\":{}}}",
@@ -1347,7 +1376,7 @@ impl Controller {
         format!(
             "{{\"language\":\"{}\",\"control\":\"{}\",\"version\":{},\"connected\":{},\"error\":{},\"address\":{},\"station\":{},\"system\":{},\"sensorNumbers\":{},\"bridged\":{},\"simulator\":{},\
              \"power\":{},\"unresponsive\":{},\"received\":{},\"invalid\":{},\"disconnects\":{},\"stops\":{},\
-             \"sensors\":{{{blocks}}},\"switches\":{{{switches}}},\"lastSwitches\":{{{last_switches}}},\"contacts\":{{{contacts}}},\"aspects\":{{{aspects}}},\"routes\":[{}],\"throttles\":[{throttles}],\"foreign\":[{}],\
+             \"sensors\":{{{blocks}}},\"switches\":{{{switches}}},\"lastSwitches\":{{{last_switches}}},\"contacts\":{{{contacts}}},\"aspects\":{{{aspects}}},\"distant\":{{{distant}}},\"routes\":[{}],\"throttles\":[{throttles}],\"foreign\":[{}],\
              \"automation\":{},\"upkeep\":{},\"positions\":{},\"detectors\":{},\"clock\":{},\"programming\":{},\"rules\":[{}],\"turntables\":[{}],\"whereabouts\":[{}],\"wagons\":{{{}}},\"notices\":[{notices}]}}",
             crate::lang::get().id(),
             self.control_json(),
@@ -1948,23 +1977,26 @@ mod tests {
         let n = &z.r.plan.signals;
         let i = n
             .iter()
-            .position(|n| n.proceed.contains_key(&Aspect::Clear))
+            .position(|n| n.proceed.contains_key(&Aspect::CLEAR))
             .unwrap();
         let without = n.iter().position(|n| n.stop.is_none()).unwrap();
         let e = z.command(&format!("signal {i} 1")).unwrap_err();
         assert!(e.starts_with("CONFIRM"), "no route is set: {e}");
         z.command(&format!("signal {i} 1 1")).unwrap();
-        assert_eq!(z.r.aspects[&i], Aspect::Clear);
+        assert_eq!(z.r.aspects[&i], Aspect::CLEAR);
         z.command(&format!("signal {i} 0")).unwrap();
         assert_eq!(z.r.aspects[&i], Aspect::Stop);
         // without an address it is only on the screen and can show anything
         z.run(2.0);
         let commands = |z: &Bench| z.sent.iter().filter(|b| b[0] == 0xB0).count();
         let sent = commands(&z);
-        for (code, aspect) in Aspect::ALL.into_iter().enumerate().skip(1) {
-            let e = z.command(&format!("signal {without} {code}")).unwrap_err();
+        let all =
+            "clear 40_expect_60 120_repeat_caution 40_on_sight call_on train_allowed shunting";
+        for id in all.split(' ') {
+            let aspect = Aspect::from_id(id).unwrap();
+            let e = z.command(&format!("signal {without} {id}")).unwrap_err();
             assert!(e.starts_with("CONFIRM"), "{e}");
-            z.command(&format!("signal {without} {code} 1")).unwrap();
+            z.command(&format!("signal {without} {id} 1")).unwrap();
             assert_eq!(z.r.aspects[&without], aspect);
         }
         z.command(&format!("signal {without} 0")).unwrap();
@@ -1973,6 +2005,82 @@ mod tests {
         assert_eq!(z.r.aspects[&without], Aspect::Stop);
         assert_eq!(commands(&z), sent);
         assert!(z.command("signal 999 1").is_err());
+    }
+
+    /// A distant signal goes by what its main signal really shows.
+    #[test]
+    fn distant_signals_follow() {
+        use crate::plan::DistantSignal;
+        let mut plan = Plan::test();
+        let main = plan.signals.iter().position(|n| n.name == "Sig-3-F");
+        let main = main.unwrap();
+        let (x, y, left) = {
+            let n = &plan.signals[main];
+            (n.x, n.y, n.left)
+        };
+        let before = |by: f64| if left { x + by } else { x - by };
+        let commands = [
+            ("caution", 900, true),
+            ("clear", 900, false),
+            ("expect_40", 901, true),
+        ];
+        let commands = commands.map(|(id, a, p)| (Aspect::from_id(id).unwrap(), (a, p)));
+        plan.distant_signals = vec![
+            DistantSignal {
+                x: before(20.0),
+                y,
+                left,
+                commands: commands.into(),
+                ..DistantSignal::default()
+            },
+            DistantSignal {
+                x: before(10.0),
+                y,
+                left,
+                repeats: true,
+                ..DistantSignal::default()
+            },
+        ];
+        let mut z = Bench::on(plan, None);
+        let shown = |z: &Bench, i: usize| z.r.distant_aspects.get(&i).map(|a| a.id());
+        let sent = |z: &Bench, address: u16, straight: bool| {
+            let own = z.r.switch_command(address, straight, true);
+            z.sent.iter().filter(|b| **b == own).count()
+        };
+        // after connecting it warns, and the command goes only once
+        for _ in 0..100 {
+            z.run(0.2);
+            assert!(z.r.queue.len() <= 2, "one after another");
+        }
+        assert_eq!(z.r.tracks.main_signal(0), Some(main));
+        assert_eq!(z.r.tracks.main_signal(1), Some(main));
+        assert_eq!(shown(&z, 0).as_deref(), Some("caution"));
+        assert_eq!(shown(&z, 1).as_deref(), Some("repeat_caution"));
+        assert_eq!(sent(&z, 900, true), 1);
+
+        let mut z = emptied(z);
+        z.ready("Sig-3-F", 5);
+        z.run(1.0);
+        assert_eq!(z.aspect("Sig-3-F"), "caution");
+        assert_eq!(shown(&z, 0).as_deref(), Some("clear"));
+        assert_eq!(shown(&z, 1).as_deref(), Some("repeat_clear"));
+        assert_eq!(sent(&z, 900, false), 1);
+        // the main signal is put to stop by hand
+        z.command(&format!("signal {main} 0")).unwrap();
+        z.run(1.0);
+        assert_eq!(shown(&z, 0).as_deref(), Some("caution"));
+        z.command(&format!("signal {main} 1")).unwrap();
+        z.run(1.0);
+        assert_eq!(shown(&z, 0).as_deref(), Some("clear"));
+        let e = z.r.json(z.wall());
+        assert!(
+            e.contains(&format!("\"distant\":{{\"0\":[\"clear\",{main}]")),
+            "{e}"
+        );
+
+        let lost = Event::Disconnected("x".into());
+        z.r.handle_event(z.wall(), z.t, &lost);
+        assert!(z.r.distant_aspects.is_empty());
     }
 
     /// Nobody knows what signals show after the start, so they get the command for stop.
@@ -2459,9 +2567,9 @@ mod tests {
 
     impl Bench {
         /// What the signal shows, and the last command it got.
-        fn aspect(&self, name: &str) -> &'static str {
+        fn aspect(&self, name: &str) -> String {
             let shown = self.r.aspects.get(&self.signal(name));
-            shown.map_or("unknown", |a| a.id())
+            shown.map_or("unknown".into(), |a| a.id())
         }
 
         /// Sets a route and waits until the signal is cleared.
@@ -2480,7 +2588,10 @@ mod tests {
 
     /// Trains are taken away, so that all tracks are free.
     fn empty_layout() -> Bench {
-        let mut z = Bench::new();
+        emptied(Bench::new())
+    }
+
+    fn emptied(mut z: Bench) -> Bench {
         for s in 1..=40 {
             z.sensor(s, false);
         }
@@ -2515,7 +2626,7 @@ mod tests {
         z.run(1.0);
         assert_eq!(z.aspect("Sig-2-H"), "40_clear");
         // the route decides, not the user
-        let e = z.command(&format!("signal {i} 2 1")).unwrap_err();
+        let e = z.command(&format!("signal {i} caution 1")).unwrap_err();
         assert!(e.contains("is given by the route"), "{e}");
         // the same by another throttle
         let stop = z.r.plan.signals[i].stop.unwrap();
@@ -2542,8 +2653,58 @@ mod tests {
         z.ready("Sig-1-L", 17);
         assert!(!z.r.plan.signals[z.signal("Sig-1-L")]
             .proceed
-            .contains_key(&Aspect::Caution));
+            .contains_key(&Aspect::CAUTION));
         assert_eq!(z.aspect("Sig-1-L"), "40_caution");
+    }
+
+    /// Speeds over the switches, and a next signal nearer than the braking distance.
+    #[test]
+    fn aspects_by_speeds_of_switches() {
+        let mut plan = Plan::test();
+        // they are only drawn, so that they can show anything
+        for n in &mut plan.signals {
+            (n.stop, n.proceed) = (None, BTreeMap::new());
+        }
+        let all: Vec<u16> = plan.switches.iter().map(|v| v.address).collect();
+        let near = plan.signals.iter().position(|n| n.name == "Sig-3-F");
+        let near = near.unwrap();
+        for (speed, near_next, departure, entry) in [
+            (None, false, "40_clear", "expect_40"),
+            (Some(30), false, "30_clear", "expect_40"),
+            (Some(60), false, "60_clear", "expect_60"),
+            (Some(80), true, "80_clear", "repeat_expect_80"),
+            (Some(120), true, "120_clear", "repeat_expect_120"),
+        ] {
+            for v in &mut plan.switches {
+                v.speed = speed;
+            }
+            plan.signals[near].near = near_next;
+            let mut z = Bench::on(plan.clone(), None);
+            z.settle();
+            let mut z = emptied(z);
+            z.ready("Sig-3-F", 5);
+            let repeats = if near_next {
+                "repeat_caution"
+            } else {
+                "caution"
+            };
+            assert_eq!(z.aspect("Sig-3-F"), repeats);
+            z.ready("Sig-2-H", 23);
+            assert_eq!(z.aspect("Sig-2-H"), departure);
+            assert_eq!(z.aspect("Sig-3-F"), entry);
+        }
+        // the slowest switch of the route decides
+        for v in &mut plan.switches {
+            v.speed = Some(if v.address == all[0] { 50 } else { 100 });
+        }
+        let r = Bench::on(plan.clone(), None).r;
+        let over = |t: &&crate::routes::Route| {
+            let slow = |s: &&(u16, bool)| s.0 == all[0] && !s.1;
+            t.parts.iter().flat_map(|p| &p.switches).any(|s| slow(&s))
+        };
+        let route = r.tracks.routes.iter().filter(|t| !t.shunting).find(over);
+        let aspect = r.route_aspect(route.unwrap());
+        assert!(aspect.id().starts_with("50_"), "{}", aspect.id());
     }
 
     /// Green, yellow and flashing yellow of Sig-1-P are one and the same output.
@@ -2565,10 +2726,10 @@ mod tests {
     fn signal_by_hand() {
         let mut z = empty_layout();
         let i = z.signal("Sig-2-J");
-        for (code, aspect) in [(5, "40_clear"), (7, "40_expect_40"), (14, "shunting")] {
-            let e = z.command(&format!("signal {i} {code}")).unwrap_err();
+        for aspect in ["40_clear", "40_expect_40", "shunting"] {
+            let e = z.command(&format!("signal {i} {aspect}")).unwrap_err();
             assert!(e.starts_with("CONFIRM"), "{e}");
-            z.command(&format!("signal {i} {code} 1")).unwrap();
+            z.command(&format!("signal {i} {aspect} 1")).unwrap();
             z.run(0.5);
             assert_eq!(z.aspect("Sig-2-J"), aspect);
         }
@@ -2576,9 +2737,9 @@ mod tests {
         z.command(&format!("signal {i} 1 1")).unwrap();
         z.run(0.5);
         assert_eq!(z.aspect("Sig-2-J"), "40_clear");
-        let e = z.command(&format!("signal {i} 2 1")).unwrap_err();
+        let e = z.command(&format!("signal {i} caution 1")).unwrap_err();
         assert!(e.contains("has no command"), "{e}");
-        assert!(z.command(&format!("signal {i} 15 1")).is_err());
+        assert!(z.command(&format!("signal {i} 2 1")).is_err());
         // a route takes it over
         z.ready("Sig-2-J", 40);
         assert_eq!(z.aspect("Sig-2-J"), "40_caution");

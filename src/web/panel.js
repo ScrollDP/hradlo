@@ -151,7 +151,7 @@ const drawnSignals = p => p.signals.filter(n => !n.implied);
 /// Rectangle around the whole plan
 function bounds(p, margin) {
   const b = [...p.sections.flatMap(u => u.lines.flat()), ...p.switches.flatMap(v => v.symbols.map(z => [z.x, z.y])),
-    ...(p.structures || []).flatMap(t => t.lines.flat()), ...(p.arrows || []).map(a => [a.x, a.y]), ...p.labels.flatMap(n => [[n.x - n.text.length * 5, n.y], [n.x + n.text.length * 5, n.y]]), ...p.signals.map(n => [n.x, n.y]),
+    ...(p.structures || []).flatMap(t => t.lines.flat()), ...(p.arrows || []).map(a => [a.x, a.y]), ...p.labels.flatMap(n => [[n.x - n.text.length * 5, n.y], [n.x + n.text.length * 5, n.y]]), ...p.signals.map(n => [n.x, n.y]), ...(p.distant_signals || []).map(d => [d.x, d.y]),
     ...(p.turntables || []).flatMap(t => [[t.x - t.radius, t.y - (t.travel ?? t.radius)], [t.x + t.radius, t.y + (t.travel ?? t.radius)]])];
   if (!b.length) b.push([0, 0], [1200, 500]);
   const x = b.map(a => a[0]), y = b.map(a => a[1]);
@@ -266,6 +266,7 @@ function draw(p, view) {
     g.onclick = toggle; g.onkeydown = onKey(toggle);
     return {v, g, t, active, idle, shapes, where};
   }));
+  drawDistantSignals(p, s);
   signalViews = drawnSignals(p).map((n, i) => {
     const g = svg("g", {tabindex:0, role:"button", "data-list":"signals", "data-i":i}, s), k = n.left ? -1 : 1, {x, y} = n;
     const t = svg("title", {}, g);
@@ -621,6 +622,7 @@ function refresh() {
     const lit = deskLamps(j);
     for (const [color, e] of v.desk) setClass(e, `lamp ${color}${lit.includes(color) ? " lit" : ""}${j === "call_on" && color === "white" ? " flashing" : ""}`);
   }
+  refreshDistantSignals(alive);
   hearChanges(alive);
   refreshTables(alive);
   if (editor) editor.onState();

@@ -301,6 +301,22 @@ impl Controller {
                 aspect.name(n.shunting)
             ))
         });
+        let distant = &self.plan.distant_signals;
+        let distant = distant.iter().enumerate().find_map(|(i, d)| {
+            let aspect = d.aspect_of(command, self.asked_distant.get(&i).copied())?;
+            let main = self
+                .tracks
+                .main_signal(i)
+                .map(|m| &self.plan.signals[m].name);
+            Some(tr!(
+                "distant signal {}: {}",
+                "předvěst {}: {}",
+                "Vorsignal {}: {}",
+                main.map_or("", |n| n),
+                aspect.name(false)
+            ))
+        });
+        let signal = signal.or(distant);
         let light = self.plan.lights.iter().find(|l| l.address == address);
         let light = light.map(|l| {
             let state = if straight != l.inverted {

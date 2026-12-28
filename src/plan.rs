@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::loconet::LAST_FUNCTION;
 use crate::rules::Rule;
-use crate::signals::Aspect;
+use crate::signals::{Aspect, Command, Speed};
 use crate::stations::{Settings, System};
 use crate::turntables::Turntable;
 
@@ -62,6 +62,8 @@ pub struct Plan {
     pub structures: Vec<Structure>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub arrows: Vec<Arrow>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub distant_signals: Vec<DistantSignal>,
 }
 
 /// A part of the plan with its own tab above it; only for looking, it does not divide
@@ -119,11 +121,30 @@ pub struct Switch {
     /// of the command station are turned round, everything else has the real position.
     #[serde(default)]
     pub inverted: bool,
-    /// Trains may go 60 km/h over its diverging leg, otherwise 40. Only for the signals.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub fast: bool,
+    /// In km/h over its diverging leg, only for the signals; None = 40. Until 0.2.30 it was
+    /// `fast`, which meant 60.
+    #[serde(
+        default,
+        alias = "fast",
+        deserialize_with = "speed_over_switch",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub speed: Option<u16>,
     #[serde(default, skip_serializing_if = "Feedback::is_none")]
     pub feedback: Feedback,
+}
+
+fn speed_over_switch<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u16>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Stored {
+        Fast(bool),
+        Speed(Option<u16>),
+    }
+    Ok(match Stored::deserialize(d)? {
+        Stored::Fast(fast) => fast.then_some(60),
+        Stored::Speed(speed) => speed,
+    })
 }
 
 /// Sensors at the blades of a switch, active in the given position. One is enough, then the
@@ -213,6 +234,9 @@ pub struct Signal {
     /// signal before it does not say what to expect here.
     #[serde(default)]
     pub distant: bool,
+    /// The next signal is nearer than the braking distance, so this one repeats its warning.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub near: bool,
     /// Seconds from entering the section in front of the signal after which an automatic
     /// train stops there at stop. For a long section with the signal at its end; zero is
     /// almost at once.
@@ -222,6 +246,22 @@ pub struct Signal {
     /// `Plan::with_track_ends`. Never stored; always behind the drawn ones.
     #[serde(default, skip_serializing_if = "is_false")]
     pub implied: bool,
+}
+
+/// Tells the driver in advance what the next main signal shows. It belongs to the first one
+/// ahead on the track, see `Tracks::distant`. Trains and routes know nothing about it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct DistantSignal {
+    pub x: f64,
+    pub y: f64,
+    /// Valid for trains going left.
+    pub left: bool,
+    /// Another one, nearer to the main signal than the braking distance.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub repeats: bool,
+    /// Commands for its aspects; without them it changes only on the plan.
+    #[serde(default)]
+    pub commands: BTreeMap<Aspect, Command>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
@@ -437,12 +477,18 @@ impl Default for Plan {
             turntables: vec![],
             structures: vec![],
             arrows: vec![],
+            distant_signals: vec![],
         }
     }
 }
 
 fn valid_name(t: &str) -> bool {
     t.chars().count() <= MAX_NAME
+}
+
+/// Address of an output that can have a signal; some mean something else on LocoNet.
+fn valid_output(address: u16) -> bool {
+    (1..=2048).contains(&address) && !(1017..=1020).contains(&address)
 }
 
 fn valid_point(b: &[f64; 2]) -> bool {
@@ -769,7 +815,7 @@ impl Plan {
         taken.extend(tables);
         for v in &self.switches {
             // 1017-1020 are reserved for querying the sensors
-            if !(1..=2048).contains(&v.address) || (1017..=1020).contains(&v.address) {
+            if !valid_output(v.address) {
                 return Err(tr!(
                     "the address of a switch must be 1 to 2048 (except 1017–1020)",
                     "adresa výhybky musí být 1 až 2048 (kromě 1017–1020)",
@@ -791,6 +837,14 @@ impl Plan {
                     "výhybka {}: chybný název nebo umístění",
                     "Weiche {}: falscher Name oder Platz",
                     v.address
+                ));
+            }
+            if v.speed.is_some_and(|s| Speed::new(s).is_none()) {
+                return Err(tr!(
+                    "{}: the speed must be 30 to 160 km/h in tens",
+                    "{}: rychlost musí být 30 až 160 km/h po desítkách",
+                    "{}: Die Geschwindigkeit muss 30 bis 160 km/h in Zehnern sein",
+                    v.title()
                 ));
             }
             for s in v.feedback.sensors() {
@@ -899,7 +953,7 @@ impl Plan {
                 ));
             }
             for (a, _) in n.stop.iter().chain(n.proceed.values()) {
-                if !(1..=2048).contains(a) || (1017..=1020).contains(a) {
+                if !valid_output(*a) {
                     return Err(tr!(
                         "signal {}: the address must be 1 to 2048",
                         "návěstidlo {}: adresa musí být 1 až 2048",
@@ -917,9 +971,51 @@ impl Plan {
                 }
             }
         }
+        for d in &self.distant_signals {
+            let wrong = |why: &str| {
+                tr!(
+                    "distant signal: {why}",
+                    "předvěst: {why}",
+                    "Vorsignal: {why}"
+                )
+            };
+            if !valid_point(&[d.x, d.y]) || !d.commands.keys().all(|&a| d.allows(a)) {
+                return Err(wrong(pick("it is wrong", "je chybná", "es ist falsch")));
+            }
+            // otherwise it would go on promising a ride before a signal at stop
+            let caution = |a: &Aspect| a.warns_of_stop();
+            if !d.commands.is_empty() && !d.commands.keys().any(caution) {
+                return Err(wrong(pick(
+                    "fill in the address for caution",
+                    "vyplňte adresu pro výstrahu",
+                    "geben Sie die Adresse für Halt erwarten ein",
+                )));
+            }
+            for (a, _) in d.commands.values() {
+                if !valid_output(*a) {
+                    return Err(wrong(pick(
+                        "the address must be 1 to 2048",
+                        "adresa musí být 1 až 2048",
+                        "die Adresse muss 1 bis 2048 sein",
+                    )));
+                }
+                if addresses.contains(a) {
+                    return Err(wrong(&tr!(
+                        "a switch has the address {a}",
+                        "adresu {a} má výhybka",
+                        "die Adresse {a} hat eine Weiche"
+                    )));
+                }
+            }
+        }
         for n in &self.signals {
             addresses.extend(n.stop.iter().chain(n.proceed.values()).map(|c| c.0));
         }
+        let distant = self
+            .distant_signals
+            .iter()
+            .flat_map(|d| d.commands.values());
+        addresses.extend(distant.map(|c| c.0));
         Ok(())
     }
 
@@ -1427,7 +1523,7 @@ mod tests {
         // stop is "closed" of an inverted output there, clear is "thrown"
         let n = p.signals.iter().find(|n| n.name == "Sig-1-C").unwrap();
         assert_eq!(n.stop, Some((104, false)));
-        assert_eq!(n.proceed[&Aspect::Clear], (104, true));
+        assert_eq!(n.proceed[&Aspect::CLEAR], (104, true));
         for n in &p.signals {
             assert!(n.stop.is_none_or(|c| !c.1), "{}", n.name);
         }
@@ -1442,10 +1538,57 @@ mod tests {
             Plan::from_json(&p.json()).unwrap_err()
         };
         assert!(attempt(&|n| n.stop = None).contains("fill in the address for stop"));
-        let e = attempt(&|n| n.stop = n.command(Aspect::Caution));
+        let e = attempt(&|n| n.stop = n.command(Aspect::CAUTION));
         assert!(e.contains("stop and caution have the same command"), "{e}");
         let e = attempt(&|n| n.proceed.extend([(Aspect::Stop, (900, true))]));
         assert!(e.contains("does not allow a ride"), "{e}");
+    }
+
+    #[test]
+    fn speed_over_a_switch() {
+        let mut json: serde_json::Value = serde_json::from_str(&Plan::test().json()).unwrap();
+        let mut stored = |key: &str, value: serde_json::Value| {
+            let switch = json["switches"][0].as_object_mut().unwrap();
+            switch.remove("speed");
+            switch.remove("fast");
+            switch.insert(key.into(), value);
+            Plan::from_json(&json.to_string()).map(|p| p.switches[0].speed)
+        };
+        // as written until 0.2.30
+        assert_eq!(stored("fast", true.into()), Ok(Some(60)));
+        assert_eq!(stored("fast", false.into()), Ok(None));
+        assert_eq!(stored("speed", 80.into()), Ok(Some(80)));
+        assert_eq!(stored("speed", serde_json::Value::Null), Ok(None));
+        assert!(stored("speed", 45.into()).unwrap_err().contains("in tens"));
+    }
+
+    #[test]
+    fn wrong_distant_signals() {
+        let attempt = |repeats: bool, commands: &[(&str, u16)]| {
+            let mut p = Plan::test();
+            let commands = commands.iter();
+            p.distant_signals.push(DistantSignal {
+                repeats,
+                commands: commands
+                    .map(|c| (Aspect::from_id(c.0).unwrap(), (c.1, true)))
+                    .collect(),
+                ..DistantSignal::default()
+            });
+            Plan::from_json(&p.json()).map(|q| assert_eq!(p, q))
+        };
+        assert_eq!(attempt(false, &[]), Ok(()));
+        assert_eq!(attempt(false, &[("caution", 900), ("clear", 901)]), Ok(()));
+        assert_eq!(attempt(true, &[("repeat_caution", 900)]), Ok(()));
+        for (repeats, commands, why) in [
+            (false, &[("clear", 900)][..], "address for caution"),
+            (false, &[("caution", 1017)], "1 to 2048"),
+            (false, &[("caution", 200)], "a switch has the address 200"),
+            (false, &[("caution", 900), ("shunting", 901)], "wrong"),
+            (true, &[("caution", 900)], "wrong"),
+        ] {
+            let e = attempt(repeats, commands).unwrap_err();
+            assert!(e.contains(why), "{e}");
+        }
     }
 
     /// Tracks may join at most at the angle of a switch branch (63 degrees).

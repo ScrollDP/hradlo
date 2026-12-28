@@ -58,7 +58,12 @@ const LISTS = {
       look:() => {
         const aspect = state.aspects[i], own = state.routes.filter(l => routes[l.route] && routes[l.route].signal === i);
         return {lamps:lamps(n, aspect), words:aspectName(n, aspect), more:n.stop ? "" : say("only on the plan, no address", "jen na plánku, nemá adresu", "nur im Gleisplan, keine Adresse"), pressed:aspect === undefined ? null : allows(aspect) ? 1 : 0, held:own.some(l => l.train !== null)};
-      }}))},
+      }})).concat((plan.distant_signals || []).map((d, i) => ({
+      number:(Object.values(d.commands)[0] || [""])[0], name:distantName(i), edit:() => editOnPlan("distant_signals", i), buttons:[],
+      look:() => {
+        const [aspect] = state.distant[i] || [], wired = Object.keys(d.commands).length > 0;
+        return {lamps:lamps({}, aspect), words:aspectName({}, aspect), more:wired ? "" : say("only on the plan, no address", "jen na plánku, nemá adresu", "nur im Gleisplan, keine Adresse")};
+      }})))},
   lights:{
     empty:say("There are no lights. \"Add\" makes one from an output of an accessory module.", "Žádná světla tu nejsou. „Přidat“ založí světlo na výstupu modulu příslušenství.", "Es gibt keine Lichter. „Hinzufügen“ macht eines aus einem Ausgang eines Zubehörmoduls."),
     rows:() => plan.lights.map(l => ({

@@ -1,207 +1,357 @@
-//! Aspects of signals: the part of the Czech signalling system (SŽDC 2015) that makes
-//! sense on this layout.
+//! Aspects of signals: the Czech signalling system for lights (rule book SŽDC D1, chapters II
+//! and IV).
 //!
-//! A main signal says two things: how fast to go now (40 or 60 km/h over a diverging
-//! switch) and what to expect at the next signal. Which lamps shine is the business
-//! of the signal decoder, the program only sends the command for the aspect. Not
-//! every signal has a command for every aspect, see [`Signal::closest`].
+//! A main signal says two things: how fast to go now, when a switch asks for less than the
+//! line, and what to expect at the next signal. A white lamp in it repeats a warning, because
+//! the next signal is nearer than the braking distance. A distant signal only says what to
+//! expect. Which lamps shine is the business of the signal decoder, the program only sends the
+//! command for the aspect. Not every signal has a command for every aspect, see
+//! [`Signal::closest`].
+
+use std::cmp::{Ordering, Reverse};
+use std::collections::BTreeMap;
+
+use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::lang::pick;
-use serde::{Deserialize, Serialize};
+use crate::plan::{DistantSignal, Signal};
+use crate::tr;
 
-use crate::plan::Signal;
+/// Command for an accessory: address and position, true = straight.
+pub type Command = (u16, bool);
 
-/// The order is also the order in lists for the user.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Aspect {
-    #[serde(rename = "stop")]
-    Stop,
-    #[serde(rename = "clear")]
-    Clear,
-    #[serde(rename = "caution")]
-    Caution,
-    #[serde(rename = "expect_40")]
-    Expect40,
-    #[serde(rename = "expect_60")]
-    Expect60,
-    #[serde(rename = "40_clear")]
-    Slow,
-    #[serde(rename = "40_caution")]
-    SlowCaution,
-    #[serde(rename = "40_expect_40")]
-    SlowExpect40,
-    #[serde(rename = "40_expect_60")]
-    SlowExpect60,
-    #[serde(rename = "60_clear")]
-    Medium,
-    #[serde(rename = "60_caution")]
-    MediumCaution,
-    #[serde(rename = "60_expect_40")]
-    MediumExpect40,
-    #[serde(rename = "60_expect_60")]
-    MediumExpect60,
-    /// The signal can not permit a ride, but the train may pass it slowly and carefully.
-    /// Only by hand, no route asks for it.
-    #[serde(rename = "call_on")]
-    CallOn,
-    #[serde(rename = "shunting")]
-    Shunting,
+/// Speed on a signal in km/h, whole tens. The faster one is less, as everything here goes from
+/// the most permissive to the strictest.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Speed(u16);
+
+impl Speed {
+    /// Over a diverging switch about which the user has said nothing.
+    pub const USUAL: Speed = Speed(40);
+
+    pub fn new(kmh: u16) -> Option<Self> {
+        ((30..=160).contains(&kmh) && kmh.is_multiple_of(10)).then_some(Speed(kmh))
+    }
+
+    pub fn kmh(self) -> u16 {
+        self.0
+    }
 }
 
-/// What the next signal allows, from the best to the worst.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub enum Next {
-    Clear,
-    Medium,
-    Slow,
-    Stop,
+impl Ord for Speed {
+    fn cmp(&self, other: &Self) -> Ordering {
+        other.0.cmp(&self.0)
+    }
+}
+
+impl PartialOrd for Speed {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
 }
 
 /// How fast a train may pass the signal, from the fastest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Limit {
     None,
-    Kmh60,
-    Kmh40,
+    To(Speed),
+}
+
+/// What the next signal allows, from the best to the worst.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Next {
+    Clear,
+    To(Speed),
+    Stop,
+}
+
+/// The order is also the order in lists for the user.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Aspect {
+    Stop,
+    Ride {
+        /// The next signal is nearer than the braking distance and the train has already
+        /// been warned about it.
+        repeated: bool,
+        limit: Limit,
+        next: Next,
+    },
+    /// Into an occupied track. Only by hand, no route leads there.
+    OnSight(Limit),
+    /// The signal can not permit a ride, but the train may pass it slowly and carefully.
+    /// Only by hand, no route asks for it.
+    CallOn,
+    /// A signal inside a station that says nothing about speed. Only by hand too.
+    TrainAllowed,
+    Shunting,
 }
 
 use Aspect::*;
 
 impl Aspect {
-    pub const ALL: [Aspect; 15] = [
-        Stop,
-        Clear,
-        Caution,
-        Expect40,
-        Expect60,
-        Slow,
-        SlowCaution,
-        SlowExpect40,
-        SlowExpect60,
-        Medium,
-        MediumCaution,
-        MediumExpect40,
-        MediumExpect60,
-        CallOn,
-        Shunting,
-    ];
+    pub const CLEAR: Aspect = Self::ride(Limit::None, Next::Clear);
+    pub const CAUTION: Aspect = Self::ride(Limit::None, Next::Stop);
 
-    pub fn main(limit: Limit, next: Next) -> Aspect {
-        match (limit, next) {
-            (Limit::None, Next::Clear) => Clear,
-            (Limit::None, Next::Medium) => Expect60,
-            (Limit::None, Next::Slow) => Expect40,
-            (Limit::None, Next::Stop) => Caution,
-            (Limit::Kmh60, Next::Clear) => Medium,
-            (Limit::Kmh60, Next::Medium) => MediumExpect60,
-            (Limit::Kmh60, Next::Slow) => MediumExpect40,
-            (Limit::Kmh60, Next::Stop) => MediumCaution,
-            (Limit::Kmh40, Next::Clear) => Slow,
-            (Limit::Kmh40, Next::Medium) => SlowExpect60,
-            (Limit::Kmh40, Next::Slow) => SlowExpect40,
-            (Limit::Kmh40, Next::Stop) => SlowCaution,
+    pub const fn ride(limit: Limit, next: Next) -> Aspect {
+        Ride {
+            repeated: false,
+            limit,
+            next,
         }
     }
 
-    pub fn limit(self) -> Limit {
-        match self {
-            Stop | Clear | Caution | Expect40 | Expect60 => Limit::None,
-            Medium | MediumCaution | MediumExpect40 | MediumExpect60 => Limit::Kmh60,
-            Slow | SlowCaution | SlowExpect40 | SlowExpect60 | CallOn | Shunting => Limit::Kmh40,
+    pub const fn repeated(limit: Limit, next: Next) -> Aspect {
+        Ride {
+            repeated: true,
+            limit,
+            next,
         }
     }
 
-    fn next(self) -> Next {
-        match self {
-            Clear | Slow | Medium => Next::Clear,
-            Expect60 | SlowExpect60 | MediumExpect60 => Next::Medium,
-            Expect40 | SlowExpect40 | MediumExpect40 => Next::Slow,
-            Stop | Caution | SlowCaution | MediumCaution | CallOn | Shunting => Next::Stop,
+    /// The aspect for a route. `near` = the next signal is nearer than the braking distance.
+    pub fn main(limit: Limit, next: Next, near: bool) -> Aspect {
+        const SLOW: Limit = Limit::To(Speed::USUAL);
+        let slows_down = match (limit, next) {
+            (_, Next::Clear) => false,
+            (Limit::None, _) | (_, Next::Stop) => true,
+            (Limit::To(l), Next::To(n)) => n > l,
+        };
+        match limit {
+            _ if !near || next == Next::Clear => Self::ride(limit, next),
+            Limit::None | SLOW => Self::repeated(limit, next),
+            // a train that is slow enough already needs no warning
+            _ if !slows_down => Self::ride(limit, next),
+            // there is no such aspect for higher speeds, the train could not brake in time
+            _ => Self::repeated(limit.max(SLOW), next),
         }
+    }
+
+    /// What the signal before it (or its distant signal) says about this one.
+    pub fn announced(self) -> Next {
+        match self {
+            Stop | Shunting | CallOn => Next::Stop,
+            OnSight(_) | TrainAllowed => Next::To(Speed::USUAL),
+            Ride {
+                repeated,
+                limit,
+                next,
+            } => {
+                let here = match limit {
+                    Limit::None => Next::Clear,
+                    // 30 has no warning of its own
+                    Limit::To(s) => Next::To(s.min(Speed::USUAL)),
+                };
+                // the train has to brake already before this signal
+                here.max(if repeated { next } else { Next::Clear })
+            }
+        }
+    }
+
+    /// Does it warn about a signal at stop?
+    pub fn warns_of_stop(self) -> bool {
+        matches!(
+            self,
+            Ride {
+                next: Next::Stop,
+                ..
+            }
+        )
     }
 
     /// Name in the plan and for the panel.
-    pub fn id(self) -> &'static str {
+    pub fn id(self) -> String {
+        let before = |limit| match limit {
+            Limit::None => String::new(),
+            Limit::To(s) => format!("{}_", s.kmh()),
+        };
         match self {
-            Stop => "stop",
-            Clear => "clear",
-            Caution => "caution",
-            Expect40 => "expect_40",
-            Expect60 => "expect_60",
-            Slow => "40_clear",
-            SlowCaution => "40_caution",
-            SlowExpect40 => "40_expect_40",
-            SlowExpect60 => "40_expect_60",
-            Medium => "60_clear",
-            MediumCaution => "60_caution",
-            MediumExpect40 => "60_expect_40",
-            MediumExpect60 => "60_expect_60",
-            CallOn => "call_on",
-            Shunting => "shunting",
+            Stop => "stop".into(),
+            OnSight(limit) => before(limit) + "on_sight",
+            CallOn => "call_on".into(),
+            TrainAllowed => "train_allowed".into(),
+            Shunting => "shunting".into(),
+            Ride {
+                repeated,
+                limit,
+                next,
+            } => {
+                let next = match next {
+                    Next::Clear => "clear".into(),
+                    Next::To(s) => format!("expect_{}", s.kmh()),
+                    Next::Stop => "caution".into(),
+                };
+                before(limit) + if repeated { "repeat_" } else { "" } + &next
+            }
         }
     }
 
+    pub fn from_id(id: &str) -> Option<Self> {
+        let speed = |t: &str| t.parse().ok().and_then(Speed::new);
+        let (limit, rest) = match id.split_once('_') {
+            Some((t, rest)) if t.starts_with(|c: char| c.is_ascii_digit()) => {
+                (Limit::To(speed(t)?), rest)
+            }
+            _ => (Limit::None, id),
+        };
+        let aspect = match (limit, rest) {
+            (Limit::None, "stop") => Stop,
+            (Limit::None, "call_on") => CallOn,
+            (Limit::None, "train_allowed") => TrainAllowed,
+            (Limit::None, "shunting") => Shunting,
+            (_, "on_sight") => OnSight(limit),
+            _ => {
+                let (repeated, next) = match rest.strip_prefix("repeat_") {
+                    Some(next) => (true, next),
+                    None => (false, rest),
+                };
+                let next = match next {
+                    "clear" => Next::Clear,
+                    "caution" => Next::Stop,
+                    _ => Next::To(speed(next.strip_prefix("expect_")?)?),
+                };
+                Ride {
+                    repeated,
+                    limit,
+                    next,
+                }
+            }
+        };
+        // no other spelling, such as 040
+        (aspect.id() == id).then_some(aspect)
+    }
+
     /// Name for the user.
-    pub fn name(self, shunting_signal: bool) -> &'static str {
+    pub fn name(self, shunting_signal: bool) -> String {
+        let with_limit = |limit, what: String| match limit {
+            Limit::None => what,
+            Limit::To(s) => tr!(
+                "speed {} and {what}",
+                "rychlost {} a {what}",
+                "Geschwindigkeit {} und {what}",
+                s.kmh()
+            ),
+        };
         match self {
             Stop if shunting_signal => {
-                pick("shunting forbidden", "posun zakázán", "Rangieren verboten")
+                pick("shunting forbidden", "posun zakázán", "Rangieren verboten").into()
             }
-            Stop => pick("stop", "stůj", "Halt"),
-            Clear => pick("clear", "volno", "Fahrt"),
-            Caution => pick("caution", "výstraha", "Halt erwarten"),
-            Expect40 => pick("expect 40", "očekávej 40", "40 erwarten"),
-            Expect60 => pick("expect 60", "očekávej 60", "60 erwarten"),
-            Slow => pick(
-                "speed 40 and clear",
-                "rychlost 40 a volno",
-                "Geschwindigkeit 40 und Fahrt",
+            Stop => pick("stop", "stůj", "Halt").into(),
+            CallOn => pick("call-on", "přivolávací návěst", "Ersatzsignal").into(),
+            Shunting => pick("shunting permitted", "posun dovolen", "Rangieren erlaubt").into(),
+            TrainAllowed => pick(
+                "train ride permitted",
+                "jízda vlaku dovolena",
+                "Zugfahrt erlaubt",
+            )
+            .into(),
+            OnSight(limit) => with_limit(
+                limit,
+                pick(
+                    "ride on sight",
+                    "jízda podle rozhledových poměrů",
+                    "Fahrt auf Sicht",
+                )
+                .into(),
             ),
-            SlowCaution => pick(
-                "speed 40 and caution",
-                "rychlost 40 a výstraha",
-                "Geschwindigkeit 40 und Halt erwarten",
+            Ride {
+                repeated: false,
+                limit,
+                next,
+            } => with_limit(
+                limit,
+                match next {
+                    Next::Clear => pick("clear", "volno", "Fahrt").into(),
+                    Next::To(s) => tr!("expect {}", "očekávej {}", "{} erwarten", s.kmh()),
+                    Next::Stop => pick("caution", "výstraha", "Halt erwarten").into(),
+                },
             ),
-            SlowExpect40 => pick(
-                "speed 40 and expect 40",
-                "rychlost 40 a očekávej 40",
-                "Geschwindigkeit 40 und 40 erwarten",
+            Ride { limit, next, .. } => with_limit(
+                limit,
+                match next {
+                    Next::Clear => {
+                        pick("repeated clear", "opakované volno", "Fahrt wiederholt").into()
+                    }
+                    Next::To(s) => tr!(
+                        "repeated expect {}",
+                        "opakované očekávej {}",
+                        "{} erwarten wiederholt",
+                        s.kmh()
+                    ),
+                    Next::Stop => pick(
+                        "repeated caution",
+                        "opakovaná výstraha",
+                        "Halt erwarten wiederholt",
+                    )
+                    .into(),
+                },
             ),
-            SlowExpect60 => pick(
-                "speed 40 and expect 60",
-                "rychlost 40 a očekávej 60",
-                "Geschwindigkeit 40 und 60 erwarten",
-            ),
-            Medium => pick(
-                "speed 60 and clear",
-                "rychlost 60 a volno",
-                "Geschwindigkeit 60 und Fahrt",
-            ),
-            MediumCaution => pick(
-                "speed 60 and caution",
-                "rychlost 60 a výstraha",
-                "Geschwindigkeit 60 und Halt erwarten",
-            ),
-            MediumExpect40 => pick(
-                "speed 60 and expect 40",
-                "rychlost 60 a očekávej 40",
-                "Geschwindigkeit 60 und 40 erwarten",
-            ),
-            MediumExpect60 => pick(
-                "speed 60 and expect 60",
-                "rychlost 60 a očekávej 60",
-                "Geschwindigkeit 60 und 60 erwarten",
-            ),
-            CallOn => pick("call-on", "přivolávací návěst", "Ersatzsignal"),
-            Shunting => pick("shunting permitted", "posun dovolen", "Rangieren erlaubt"),
         }
     }
 }
 
+impl Serialize for Aspect {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&self.id())
+    }
+}
+
+impl<'de> Deserialize<'de> for Aspect {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let id = String::deserialize(d)?;
+        Aspect::from_id(&id).ok_or_else(|| de::Error::custom(format!("unknown aspect {id}")))
+    }
+}
+
+/// The aspect for a ride that is shown instead of the wanted one, among those with a command.
+/// A stricter one is used, and only when there is none it promises more than it should: a simple
+/// signal has just red and green.
+fn closest_ride(
+    has: &BTreeMap<Aspect, Command>,
+    repeated: bool,
+    limit: Limit,
+    next: Next,
+) -> Option<Aspect> {
+    // a warning is repeated only where the next signal is near, or when there is no other
+    let known = |also_repeated: bool| {
+        has.keys().filter_map(move |&a| match a {
+            Ride {
+                repeated: r,
+                limit,
+                next,
+            } if also_repeated || !r => Some((a, r != repeated, limit, next)),
+            _ => None,
+        })
+    };
+    let stricter = |also_repeated| {
+        known(also_repeated)
+            .filter(|a| a.2 >= limit && a.3 >= next)
+            .min_by_key(|a| (a.2, a.3, a.1))
+            .or_else(|| {
+                known(also_repeated)
+                    .filter(|a| a.3 >= next)
+                    .min_by_key(|a| (a.3, Reverse(a.2), a.1))
+            })
+    };
+    stricter(repeated)
+        .or_else(|| stricter(true))
+        .or_else(|| known(true).max_by_key(|a| (a.3, a.2)))
+        .map(|a| a.0)
+}
+
+/// The aspect a command means. Several can have the same one, then it is the one asked for
+/// last, if it is among them.
+fn meaning(
+    mut all: impl Iterator<Item = (Aspect, Command)> + Clone,
+    command: Command,
+    asked: Option<Aspect>,
+) -> Option<Aspect> {
+    let fits = |a: &(Aspect, Command)| a.1 == command;
+    let same = all.clone().find(|a| fits(a) && Some(a.0) == asked);
+    same.or_else(|| all.find(fits)).map(|a| a.0)
+}
+
 impl Signal {
-    /// The aspect that the signal shows when it should show the given one. If it has
-    /// no command for it, a stricter one is used, and only a signal without a stricter
-    /// one promises more than it should: a simple signal has just red and green.
+    /// The aspect that the signal shows when it should show the given one.
     pub fn closest(&self, wanted: Aspect) -> Aspect {
         if wanted == Stop {
             return Stop;
@@ -213,40 +363,65 @@ impl Signal {
         if self.proceed.is_empty() || self.proceed.contains_key(&wanted) {
             return wanted;
         }
-        // it is never shown instead of another aspect, nor another one instead of it
-        if wanted == CallOn {
-            return Stop;
-        }
-        // white means shunting, never use it instead of an aspect for trains
-        let known = self.proceed.keys().copied();
-        let main = || known.clone().filter(|a| !matches!(a, CallOn | Shunting));
-        let (limit, next) = (wanted.limit(), wanted.next());
-        main()
-            .filter(|a| a.limit() >= limit && a.next() >= next)
-            .min_by_key(|a| (a.limit(), a.next()))
-            .or_else(|| main().filter(|a| a.next() >= next).min_by_key(|a| a.next()))
-            .or_else(|| main().max_by_key(|a| (a.next(), a.limit())))
-            .unwrap_or(match self.proceed.contains_key(&Shunting) {
+        let (repeated, limit, next) = match wanted {
+            Ride {
+                repeated,
+                limit,
+                next,
+            } => (repeated, limit, next),
+            Shunting => (false, Limit::To(Speed::USUAL), Next::Stop),
+            // these are never replaced by another aspect
+            _ => return Stop,
+        };
+        // white means shunting, it is never used instead of an aspect for trains
+        closest_ride(&self.proceed, repeated, limit, next).unwrap_or(
+            match self.proceed.contains_key(&Shunting) {
                 true => Shunting,
                 false => Stop,
-            })
+            },
+        )
     }
 
-    /// Command (address, straight) for an aspect the signal has.
-    pub fn command(&self, aspect: Aspect) -> Option<(u16, bool)> {
+    /// Command for an aspect the signal has.
+    pub fn command(&self, aspect: Aspect) -> Option<Command> {
         match aspect {
             Stop => self.stop,
             _ => self.proceed.get(&aspect).copied(),
         }
     }
 
-    /// The aspect a command means. Several can have the same one, then it is the one
-    /// asked for last, if it is among them.
-    pub fn aspect_of(&self, command: (u16, bool), asked: Option<Aspect>) -> Option<Aspect> {
-        let fits = |a: &Aspect| self.command(*a) == Some(command);
-        asked
-            .filter(fits)
-            .or_else(|| Aspect::ALL.into_iter().find(fits))
+    pub fn aspect_of(&self, command: Command, asked: Option<Aspect>) -> Option<Aspect> {
+        let stop = self.stop.map(|c| (Stop, c));
+        let all = stop
+            .into_iter()
+            .chain(self.proceed.iter().map(|p| (*p.0, *p.1)));
+        meaning(all, command, asked)
+    }
+}
+
+impl DistantSignal {
+    /// What it shows before a main signal with this aspect.
+    pub fn aspect(&self, main: Aspect) -> Aspect {
+        let next = main.announced();
+        let wanted = Ride {
+            repeated: self.repeats,
+            limit: Limit::None,
+            next,
+        };
+        if self.commands.is_empty() || self.commands.contains_key(&wanted) {
+            return wanted;
+        }
+        closest_ride(&self.commands, self.repeats, Limit::None, next).unwrap_or(wanted)
+    }
+
+    pub fn aspect_of(&self, command: Command, asked: Option<Aspect>) -> Option<Aspect> {
+        let all = self.commands.iter().map(|p| (*p.0, *p.1));
+        meaning(all, command, asked)
+    }
+
+    /// Can it show such an aspect at all?
+    pub fn allows(&self, aspect: Aspect) -> bool {
+        matches!(aspect, Ride { repeated, limit: Limit::None, .. } if repeated == self.repeats)
     }
 }
 
@@ -254,10 +429,19 @@ impl Signal {
 mod tests {
     use super::*;
 
-    fn signal(aspects: &[Aspect]) -> Signal {
+    fn a(id: &str) -> Aspect {
+        Aspect::from_id(id).unwrap_or_else(|| panic!("{id}"))
+    }
+
+    fn commands(ids: &str) -> BTreeMap<Aspect, Command> {
+        let all = ids.split_whitespace().map(a);
+        (101..).zip(all).map(|(i, a)| (a, (i, true))).collect()
+    }
+
+    fn signal(ids: &str) -> Signal {
         Signal {
             stop: Some((100, true)),
-            proceed: (101..).zip(aspects).map(|(i, &a)| (a, (i, true))).collect(),
+            proceed: commands(ids),
             ..Signal::default()
         }
     }
@@ -266,66 +450,203 @@ mod tests {
     fn closest_aspect_is_not_more_permissive() {
         for (has, wanted, shown) in [
             // departure signals
-            (&[Clear, SlowCaution, Shunting][..], Caution, SlowCaution),
-            (&[Clear, SlowCaution, Shunting], Slow, SlowCaution),
-            (&[Slow, SlowCaution, Shunting], Clear, Slow),
-            (&[Slow, SlowCaution, Shunting], SlowExpect40, SlowCaution),
+            ("clear 40_caution shunting", "caution", "40_caution"),
+            ("clear 40_caution shunting", "40_clear", "40_caution"),
+            ("40_clear 40_caution shunting", "clear", "40_clear"),
+            ("40_clear 40_caution shunting", "40_expect_40", "40_caution"),
             (
-                &[Clear, Slow, SlowCaution, SlowExpect40],
-                Expect40,
-                SlowExpect40,
+                "clear 40_clear 40_caution 40_expect_40",
+                "expect_40",
+                "40_expect_40",
             ),
             // three lamps: speed can not be shown, the next signal can
-            (&[Clear, Caution], Slow, Clear),
-            (&[Clear, Caution], SlowCaution, Caution),
-            (&[Clear, Caution], Expect40, Caution),
+            ("clear caution", "40_clear", "clear"),
+            ("clear caution", "40_caution", "caution"),
+            ("clear caution", "expect_40", "caution"),
             // only red and green
-            (&[Clear], SlowCaution, Clear),
-            (&[Clear], Shunting, Clear),
-            (&[Clear, SlowCaution], Shunting, SlowCaution),
-            (&[], Expect40, Expect40),
-            (&[Clear], Stop, Stop),
+            ("clear", "40_caution", "clear"),
+            ("clear", "shunting", "clear"),
+            ("clear 40_caution", "shunting", "40_caution"),
+            ("", "expect_40", "expect_40"),
+            ("clear", "stop", "stop"),
             // without 60 the signal shows 40, and never the other way round
-            (&[Clear, Slow, SlowCaution], Medium, Slow),
-            (&[Clear, Slow, SlowCaution], MediumExpect60, SlowCaution),
-            (&[Clear, Caution, Expect40], Expect60, Expect40),
-            (&[Clear, Medium, SlowCaution], Slow, SlowCaution),
+            ("clear 40_clear 40_caution", "60_clear", "40_clear"),
+            ("clear 40_clear 40_caution", "60_expect_60", "40_caution"),
+            ("clear caution expect_40", "expect_60", "expect_40"),
+            ("clear 60_clear 40_caution", "40_clear", "40_caution"),
+            ("clear 60_clear 60_caution", "60_expect_40", "60_caution"),
+            ("clear 60_clear", "40_clear", "60_clear"),
+            // a decoder without figures shows the lower speed that it has
+            ("clear 40_clear 60_clear 80_clear", "70_clear", "60_clear"),
             (
-                &[Clear, Medium, MediumCaution],
-                MediumExpect40,
-                MediumCaution,
+                "clear caution expect_40 expect_100",
+                "expect_120",
+                "expect_100",
             ),
-            (&[Clear, CallOn], CallOn, CallOn),
-            (&[Clear], CallOn, Stop),
-            (&[CallOn], Clear, Stop),
+            ("clear 40_clear 30_clear", "30_clear", "30_clear"),
+            ("clear call_on", "call_on", "call_on"),
+            ("clear", "call_on", "stop"),
+            ("clear", "on_sight", "stop"),
+            ("clear", "train_allowed", "stop"),
+            ("call_on on_sight train_allowed", "clear", "stop"),
+            // the white lamp
+            (
+                "clear caution repeat_caution",
+                "repeat_caution",
+                "repeat_caution",
+            ),
+            ("clear caution repeat_caution", "caution", "caution"),
+            ("clear caution", "repeat_caution", "caution"),
+            ("clear repeat_caution", "caution", "repeat_caution"),
+            (
+                "clear caution 40_repeat_caution",
+                "repeat_caution",
+                "caution",
+            ),
+            (
+                "clear caution 40_caution 40_repeat_caution",
+                "40_repeat_expect_40",
+                "40_repeat_caution",
+            ),
         ] {
-            assert_eq!(signal(has).closest(wanted), shown, "{has:?} {wanted:?}");
+            assert_eq!(signal(has).closest(a(wanted)), a(shown), "{has}: {wanted}");
         }
-        let mut n = signal(&[Shunting]);
+        let mut n = signal("shunting");
         n.shunting = true;
-        assert_eq!(n.closest(Clear), Shunting);
+        assert_eq!(n.closest(Aspect::CLEAR), Shunting);
     }
 
     #[test]
     fn aspects_with_the_same_command() {
-        let mut n = signal(&[Clear, Caution]);
-        n.proceed.insert(Caution, (101, true));
-        assert_eq!(n.aspect_of((101, true), Some(Caution)), Some(Caution));
-        assert_eq!(n.aspect_of((101, true), None), Some(Clear));
-        assert_eq!(n.aspect_of((100, true), Some(Caution)), Some(Stop));
-        assert_eq!(n.aspect_of((100, false), Some(Caution)), None);
+        let mut n = signal("clear caution");
+        let (clear, caution) = (Aspect::CLEAR, Aspect::CAUTION);
+        n.proceed.insert(caution, (101, true));
+        assert_eq!(n.aspect_of((101, true), Some(caution)), Some(caution));
+        assert_eq!(n.aspect_of((101, true), None), Some(clear));
+        assert_eq!(n.aspect_of((100, true), Some(caution)), Some(Stop));
+        assert_eq!(n.aspect_of((100, false), Some(caution)), None);
     }
 
     #[test]
     fn names() {
-        for a in Aspect::ALL {
-            assert_eq!(serde_json::to_value(a).unwrap(), a.id());
-        }
-        for limit in [Limit::None, Limit::Kmh60, Limit::Kmh40] {
-            for next in [Next::Clear, Next::Medium, Next::Slow, Next::Stop] {
-                let a = Aspect::main(limit, next);
-                assert_eq!((a.limit(), a.next()), (limit, next));
+        let speeds = || (3..=16).map(|t| Speed::new(10 * t).unwrap());
+        let limits = || [Limit::None].into_iter().chain(speeds().map(Limit::To));
+        let mut all = vec![Stop, CallOn, TrainAllowed, Shunting];
+        for limit in limits() {
+            all.push(OnSight(limit));
+            let next = speeds().map(Next::To);
+            for next in next.chain([Next::Clear, Next::Stop]) {
+                all.extend([Aspect::ride(limit, next), Aspect::repeated(limit, next)]);
             }
         }
+        let mut ids: Vec<String> = all.iter().map(|a| a.id()).collect();
+        for (a, id) in all.iter().zip(&ids) {
+            assert_eq!(Aspect::from_id(id), Some(*a), "{id}");
+            assert_eq!(serde_json::to_value(a).unwrap(), id.as_str());
+        }
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), all.len());
+        for wrong in [
+            "",
+            "40",
+            "40_",
+            "45_clear",
+            "20_clear",
+            "170_clear",
+            "expect_",
+            "40_stop",
+            "repeat_",
+            "40_shunting",
+            "expect_45",
+            "repeat_stop",
+            "repeat_on_sight",
+            "+40_clear",
+            "040_clear",
+            "expect_+40",
+        ] {
+            assert_eq!(Aspect::from_id(wrong), None, "{wrong}");
+        }
+        assert_eq!(
+            a("80_repeat_expect_40").name(false),
+            "speed 80 and repeated expect 40"
+        );
+        assert_eq!(a("stop").name(true), "shunting forbidden");
+    }
+
+    /// The next signal nearer than the braking distance (D1, articles 774 and 856 to 869).
+    #[test]
+    fn near_signals() {
+        let limit = |v| Speed::new(v).map_or(Limit::None, Limit::To);
+        let next = |v| Speed::new(v).map_or(Next::Stop, Next::To);
+        for (here, ahead, shown) in [
+            (0, 0, "repeat_caution"),
+            (0, 60, "repeat_expect_60"),
+            (40, 0, "40_repeat_caution"),
+            (40, 80, "40_repeat_expect_80"),
+            (30, 0, "30_repeat_caution"),
+            (30, 40, "30_expect_40"),
+            (80, 80, "80_expect_80"),
+            (80, 100, "80_expect_100"),
+            (80, 60, "40_repeat_expect_60"),
+            (80, 0, "40_repeat_caution"),
+        ] {
+            assert_eq!(Aspect::main(limit(here), next(ahead), true), a(shown));
+        }
+        assert_eq!(Aspect::main(limit(0), Next::Clear, true), Aspect::CLEAR);
+        assert_eq!(Aspect::main(limit(80), next(60), false), a("80_expect_60"));
+    }
+
+    #[test]
+    fn what_a_signal_announces() {
+        let next = |v| Next::To(Speed::new(v).unwrap());
+        for (shown, ahead) in [
+            ("stop", Next::Stop),
+            ("call_on", Next::Stop),
+            ("shunting", Next::Stop),
+            ("clear", Next::Clear),
+            ("caution", Next::Clear),
+            ("120_caution", next(120)),
+            ("40_clear", next(40)),
+            // article 760
+            ("30_clear", next(40)),
+            // four aspects: stop, repeated caution, caution, clear
+            ("repeat_caution", Next::Stop),
+            ("40_repeat_expect_80", next(40)),
+            ("repeat_expect_60", next(60)),
+            ("on_sight", next(40)),
+        ] {
+            assert_eq!(a(shown).announced(), ahead, "{shown}");
+        }
+    }
+
+    #[test]
+    fn distant_signals() {
+        let distant = |ids: &str, repeats| DistantSignal {
+            repeats,
+            commands: commands(ids),
+            ..DistantSignal::default()
+        };
+        for (has, repeats, main, shown) in [
+            ("", false, "stop", "caution"),
+            ("", false, "caution", "clear"),
+            ("", false, "120_clear", "expect_120"),
+            ("", true, "stop", "repeat_caution"),
+            ("", true, "clear", "repeat_clear"),
+            ("clear caution", false, "40_clear", "caution"),
+            ("clear caution expect_40", false, "60_clear", "expect_40"),
+            (
+                "repeat_clear repeat_caution",
+                true,
+                "40_clear",
+                "repeat_caution",
+            ),
+        ] {
+            let d = distant(has, repeats);
+            assert_eq!(d.aspect(a(main)), a(shown), "{has}: {main}");
+            assert!(d.allows(d.aspect(a(main))));
+        }
+        assert!(!distant("", false).allows(a("40_caution")));
+        assert!(!distant("", false).allows(a("repeat_caution")));
     }
 }

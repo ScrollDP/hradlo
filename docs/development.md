@@ -77,7 +77,7 @@ If a sensor changes 10 times or more in one minute, Hradlo reports that it flick
 | `src/catalogue.rs`, `data/decoders/` | catalogue of decoder models |
 | `src/routes.rs` | finds the possible train routes in the plan |
 | `src/mistakes.rs` | finds what keeps trains from riding on a drawn plan, for the list in the editor |
-| `src/signals.rs` | aspects of signals and the choice of the nearest one |
+| `src/signals.rs` | aspects of main and distant signals by the rule book SŽDC D1, and the choice of the nearest one |
 | `src/trips.rs` | turns a timetable into a sequence of routes and stops |
 | `src/journey.rs` | finds the way of a train sent to a track |
 | `src/deadlock.rs` | keeps automatic trains from blocking each other |
@@ -93,7 +93,7 @@ If a sensor changes 10 times or more in one minute, Hradlo reports that it flick
 | `src/web/panel.html`, `panel.css`, `panel.js` | panel page |
 | `src/web/editor.js`, `src/web/trains.js` | plan editor; list of trains and timetable editor |
 | `src/web/journey.js` | form for sending a train to a track |
-| `src/web/signals.js` | aspects on the panel, table of their commands in the plan editor |
+| `src/web/signals.js` | aspects and distant signals on the panel, table of commands in the plan editor |
 | `src/web/drawings.js` | drawings of vehicles, the pictures of locomotives and wagons |
 | `src/web/service.js` | choice of a drawing, speed, stopping and service of locomotives |
 | `src/web/guide.js`, `src/web/chapters.js` | guide in the application; its chapters and steps |

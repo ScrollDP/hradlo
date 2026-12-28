@@ -224,7 +224,7 @@ function refreshTrains(alive) {
 function namePlaces(u, i) {
   const number = labelViews.find(l => l.section === i);
   const at = number && [+number.e.getAttribute("x"), +number.e.getAttribute("y")];
-  const symbols = [...drawnSignals(plan), ...plan.switches.flatMap(v => v.symbols)];
+  const symbols = [...drawnSignals(plan), ...(plan.distant_signals || []), ...plan.switches.flatMap(v => v.symbols)];
   const pieces = [];
   let first = at && [...at, 60, number.e.textContent + " "];
   for (const c of u.lines) c.slice(1).forEach((b, k) => {
@@ -256,7 +256,7 @@ function placeName(i, name, must, taken) {
   const w = nameWidth(name, SMALLEST), size = SMALLEST, [left, top, wide, high] = bounds(plan, 26);
   const seen = b => b[0] >= left && b[1] >= top && b[2] <= left + wide && b[3] <= top + high;
   const boxes = what => [...canvas.querySelectorAll(what)].map(e => { const b = e.getBBox(); return [b.x, b.y, b.x + b.width, b.y + b.height]; });
-  const things = boxes("[data-list=signals],[data-list=switches],[data-list=labels],[data-list=turntables]"), structures = boxes("[data-list=structures]"), arrows = [...canvas.querySelectorAll("[data-list=arrows]")].map(e => { const m = e.transform.baseVal.consolidate().matrix; return [m.e - 13, m.f - 13, m.e + 13, m.f + 13]; });
+  const things = boxes("[data-list=signals],[data-list=distant_signals],[data-list=switches],[data-list=labels],[data-list=turntables]"), structures = boxes("[data-list=structures]"), arrows = [...canvas.querySelectorAll("[data-list=arrows]")].map(e => { const m = e.transform.baseVal.consolidate().matrix; return [m.e - 13, m.f - 13, m.e + 13, m.f + 13]; });
   const points = Array.from({length:Math.ceil(w / 8) + 1}, (_, k) => Math.min(k * 8, w) - w / 2);
   const spots = places.flatMap(([x, y]) => [0, -20, 20, -40, 40, -60, 60].flatMap(dx => [-17, 17, -25, 25].map(dy => [x + dx, y + dy, Math.abs(dx) + Math.abs(dy)])))
     .sort((a, b) => a[2] - b[2])

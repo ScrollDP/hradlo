@@ -234,6 +234,8 @@ pub struct Tracks {
     nodes: Vec<Node>,
     /// Sections with a track where a train can wait, when trains go from section to section.
     places: BTreeSet<usize>,
+    /// Main signals to which the distant signals of the plan belong.
+    distant: Vec<Option<usize>>,
 }
 
 /// Ends of tracks where a train can wait and the user has drawn no signal for its direction.
@@ -584,6 +586,7 @@ impl Tracks {
         t.place_switches(plan);
         t.place_signals(plan);
         t.find_pieces();
+        t.place_distant_signals(plan);
         Some(t)
     }
 
@@ -1028,30 +1031,98 @@ impl Tracks {
         }
     }
 
+    /// The track on which a signal lies: the edge, how far from its beginning, and whether a
+    /// train goes along the edge when it goes the way for which the signal is valid.
+    fn nearest(&self, p: Point, left: bool) -> Option<(usize, f64, bool)> {
+        let forward = |e: &Edge| {
+            let d = sub(e.to, e.from);
+            let main = if d[0].abs() > 1e-6 { d[0] } else { d[1] };
+            (main < 0.0) == left
+        };
+        // on a border it belongs to the section where a train waits in front of it
+        let behind = |e: &Edge, t: f64| t < 1e-6 && forward(e) || t > 1.0 - 1e-6 && !forward(e);
+        let (n, (_, t)) = self
+            .edges
+            .iter()
+            .enumerate()
+            .map(|(n, e)| (n, project(p, e.from, e.to)))
+            .filter(|x| x.1 .0 <= REACH)
+            .min_by(|a, b| {
+                let order = |x: &(usize, (f64, f64))| behind(&self.edges[x.0], x.1 .1);
+                let nearer = (a.1 .0 - b.1 .0).abs() > 1e-6;
+                match nearer {
+                    true => a.1 .0.total_cmp(&b.1 .0),
+                    false => order(a).cmp(&order(b)),
+                }
+            })?;
+        Some((n, t, forward(&self.edges[n])))
+    }
+
+    /// A distant signal belongs to the first main signal ahead. Behind a switch where the train
+    /// may go two ways nobody would know which one it is.
+    fn place_distant_signals(&mut self, plan: &Plan) {
+        let main = |s: &&(f64, usize, bool)| {
+            let n = &plan.signals[s.1];
+            !n.shunting && !n.implied
+        };
+        let search = |p: Point, left: bool| {
+            let (edge, t, forward) = self.nearest(p, left)?;
+            let (mut step, mut from) = ((edge, forward), Some(t));
+            for _ in 0..2 * self.edges.len() {
+                let (edge, forward) = step;
+                let order = |t: f64| if forward { t } else { -t };
+                let signals = self.edges[edge].signals.iter().filter(main);
+                let ahead = signals
+                    .filter(|s| s.2 == forward && from.is_none_or(|t| order(s.0) > order(t) + 1e-6))
+                    .min_by(|a, b| order(a.0).total_cmp(&order(b.0)));
+                if let Some(s) = ahead {
+                    return Some(s.1);
+                }
+                let next = self.next(step);
+                let [(_, needs)] = next[..] else { return None };
+                step = self.onward(step, &|_| needs.is_none_or(|n| n.1))?;
+                from = None;
+            }
+            None
+        };
+        let found: Vec<_> = plan
+            .distant_signals
+            .iter()
+            .map(|d| search([d.x, d.y], d.left))
+            .collect();
+        for (i, d) in plan.distant_signals.iter().enumerate() {
+            if found[i].is_none() {
+                self.problems.push(Mistake {
+                    text: pick(
+                        "the distant signal has no main signal ahead on its track",
+                        "předvěst nemá před sebou na koleji žádné hlavní návěstidlo",
+                        "das Vorsignal hat auf seinem Gleis kein Hauptsignal vor sich",
+                    )
+                    .into(),
+                    at: Some([d.x, d.y]),
+                    item: Some(("distant_signals", i)),
+                    repair: None,
+                });
+            }
+        }
+        self.distant = found;
+    }
+
+    /// The main signal to which the distant signal (index in the plan) belongs.
+    pub fn main_signal(&self, distant: usize) -> Option<usize> {
+        *self.distant.get(distant)?
+    }
+
+    /// Does the main signal have a distant signal of its own on the plan?
+    pub fn has_distant(&self, plan: &Plan, signal: usize) -> bool {
+        let mut all = self.distant.iter().zip(&plan.distant_signals);
+        all.any(|(main, d)| *main == Some(signal) && !d.repeats)
+    }
+
     fn place_signals(&mut self, plan: &Plan) {
         for (i, s) in plan.signals.iter().enumerate() {
-            let forward = |e: &Edge| {
-                let d = sub(e.to, e.from);
-                let main = if d[0].abs() > 1e-6 { d[0] } else { d[1] };
-                (main < 0.0) == s.left
-            };
-            // on a border it belongs to the section where a train waits in front of it
-            let behind = |e: &Edge, t: f64| t < 1e-6 && forward(e) || t > 1.0 - 1e-6 && !forward(e);
-            let near = self
-                .edges
-                .iter()
-                .enumerate()
-                .map(|(n, e)| (n, project([s.x, s.y], e.from, e.to)))
-                .filter(|x| x.1 .0 <= REACH)
-                .min_by(|a, b| {
-                    let order = |x: &(usize, (f64, f64))| behind(&self.edges[x.0], x.1 .1);
-                    let nearer = (a.1 .0 - b.1 .0).abs() > 1e-6;
-                    match nearer {
-                        true => a.1 .0.total_cmp(&b.1 .0),
-                        false => order(a).cmp(&order(b)),
-                    }
-                });
-            let Some((n, (_, t))) = near else {
+            let near = self.nearest([s.x, s.y], s.left);
+            let Some((n, t, forward)) = near else {
                 self.problems.push(Mistake {
                     text: tr!(
                         "signal {} does not lie on a track",
@@ -1068,7 +1139,7 @@ impl Tracks {
             // the program puts its own ones close to the end to which they belong
             let valid = match s.implied {
                 true => t > 0.5,
-                false => forward(&self.edges[n]),
+                false => forward,
             };
             self.edges[n].signals.push((t, i, valid));
         }
@@ -1877,6 +1948,66 @@ mod tests {
         assert!(afar.all(|r| plan.sections[r.start].sensor == Some(32)));
     }
 
+    /// A distant signal belongs to the first main signal ahead, over switches where the way
+    /// is given and over the edge of the plan.
+    #[test]
+    fn main_signals_of_distant_ones() {
+        use crate::plan::DistantSignal;
+        let line = |n, a: Point, b: Point| section(n, vec![vec![a, b]]);
+        let sections = vec![
+            line(1, [0.0, 0.0], [100.0, 0.0]),
+            line(2, [100.0, 0.0], [300.0, 0.0]),
+        ];
+        let mut p = plan(
+            sections,
+            vec![],
+            vec![
+                signal(80.0, 0.0, true),
+                signal(120.0, 0.0, false),
+                signal(200.0, 0.0, false),
+                signal(250.0, 0.0, false),
+            ],
+        );
+        p.signals[1].shunting = true;
+        let at = |x, left| DistantSignal {
+            x,
+            left,
+            ..DistantSignal::default()
+        };
+        p.distant_signals = vec![at(20.0, false), at(210.0, false), at(280.0, false)];
+        p.distant_signals.push(at(270.0, true));
+        let t = Tracks::new(&p);
+        let main: Vec<_> = (0..4).map(|i| t.main_signal(i)).collect();
+        assert_eq!(main, [Some(2), Some(3), None, Some(0)]);
+        assert!(t.has_distant(&p, 2) && !t.has_distant(&p, 1));
+        let alone: Vec<_> = t.problems.iter().filter_map(|m| m.item).collect();
+        assert!(alone.contains(&("distant_signals", 2)), "{:?}", t.problems);
+        p.distant_signals[0].repeats = true;
+        assert!(!Tracks::new(&p).has_distant(&p, 2));
+
+        // every place of the test plan from which the way to an entry signal is given
+        let mut p = Plan::test();
+        let lines: Vec<_> = p.sections.iter().flat_map(|u| u.lines.clone()).collect();
+        for c in lines {
+            let [x, y] = along(c[0], c[1], 0.5);
+            for left in [false, true] {
+                p.distant_signals.push(DistantSignal {
+                    x,
+                    y,
+                    left,
+                    ..DistantSignal::default()
+                });
+            }
+        }
+        let t = Tracks::new(&p);
+        let found = (0..p.distant_signals.len()).filter_map(|i| t.main_signal(i));
+        let found: BTreeSet<usize> = found.collect();
+        assert!(found.len() > 10, "{found:?}");
+        assert!(found
+            .iter()
+            .all(|&m| !p.signals[m].shunting && !p.signals[m].implied));
+    }
+
     /// With the entry signal inside the section with the switch there are the same ways to
     /// shunt as with the signal in front of it, and new ones only for trains waiting there.
     #[test]
@@ -2067,7 +2198,7 @@ mod tests {
             sensors: vec![],
             feedback: Default::default(),
             inverted: false,
-            fast: false,
+            speed: None,
         }
     }
 

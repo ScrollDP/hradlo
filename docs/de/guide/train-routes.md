@@ -59,10 +59,11 @@ Signalsystems:
 | erlaubt 40 km/h | 40 erwarten | Geschwindigkeit 40 und 40 erwarten |
 | zeigt Halt oder das Gleis endet | Halt erwarten | Geschwindigkeit 40 und Halt erwarten |
 
-Beim Bearbeiten des Gleisplans hat eine Weiche die Einstellung „Geschwindigkeit 60 über den
-abzweigenden Strang“. Haben alle abzweigenden Weichen einer Fahrstraße diese Einstellung, zeigt das
-Signal Geschwindigkeit 60 statt Geschwindigkeit 40. Das Signal davor zeigt dann 60 erwarten. Diese
-Einstellung ändert nur die Signalbegriffe. Sie ändert nicht die Geschwindigkeit der Züge.
+Beim Bearbeiten des Gleisplans hat jede Weiche die Einstellung „Geschwindigkeit über den abzweigenden
+Strang, für die Signale“. Sie können 30 bis 160 km/h einstellen. Das Signal zeigt die niedrigste
+Geschwindigkeit der abzweigenden Weichen auf der Fahrstraße. Das Signal davor kündigt diese
+Geschwindigkeit an, zum Beispiel 80 erwarten. Diese Einstellung ändert nur die Signalbegriffe. Sie
+ändert nicht die Geschwindigkeit der Züge.
 
 Der Signalbegriff hängt vom nächsten Signal ab. Er ändert sich, wenn Sie dahinter eine Fahrstraße
 einstellen oder wenn ein Zug am nächsten Signal vorbeifährt. Fahrstraßen von Rangiersignalen und
@@ -71,17 +72,46 @@ Fahrstraße ein, geht das Signal auf Halt.
 
 Klicken Sie auf ein Signal, um seinen Begriff und seine Lampen zu sehen. Ohne Fahrstraße können Sie
 einen Begriff auch von Hand einstellen, zum Beispiel um das echte Signal zu prüfen. Die Liste zeigt
-alle Begriffe. Einen Begriff ohne Befehl können Sie nicht wählen. Das Ersatzsignal können Sie nur
-von Hand einstellen. Keine Fahrstraße verwendet es.
+alle Begriffe. Einen Begriff ohne Befehl können Sie nicht wählen. Diese Begriffe können Sie
+nur von Hand einstellen, keine Fahrstraße verwendet sie:
+
+- Ersatzsignal
+- Fahrt auf Sicht
+- Zugfahrt erlaubt
 
 Beim Bearbeiten des Gleisplans hat jedes Signal eine Tabelle mit einem Befehl für jeden Begriff. Ein
-Befehl ist eine Adresse und eine Stellung. Tragen Sie nur die Begriffe ein, die das Signal zeigen
-kann. Hat ein Begriff keinen Befehl, zeigt das Signal den nächsten strengeren Begriff. Ein einfaches
+Befehl ist eine Adresse und eine Stellung. Die Tabelle enthält nur die Geschwindigkeiten der
+Weichen im Gleisplan. Tragen Sie nur die Begriffe ein, die das Signal zeigen kann. Hat ein Begriff keinen Befehl, zeigt das Signal den nächsten strengeren Begriff. Ein einfaches
 Signal mit Rot und Grün zeigt Grün. Ein Signal ohne Adressen ändert sich nur im Gleisplan und kann
 alle Begriffe zeigen.
 
-Verwenden Sie „Hat ein Vorsignal“ für ein Einfahrsignal nach einer langen Strecke. Das Ausfahrsignal
-des vorigen Bahnhofs warnt dann nicht vor diesem Einfahrsignal.
+Ist das nächste Signal näher als der Bremsweg, haken Sie „Das nächste Signal ist näher als der Bremsweg“
+an. Das Signal wiederholt dann die Vorankündigung, zum Beispiel Halt erwarten wiederholt. Das Signal
+davor zeigt bereits Halt erwarten.
+
+## Vorsignale
+
+Ein Vorsignal zeigt im Voraus den Begriff des nächsten Hauptsignals auf dem Gleis. Züge halten dort
+nicht. So fügen Sie es hinzu:
+
+1. Klicken Sie beim Bearbeiten des Gleisplans auf „+ Vorsignal“. Klicken Sie dann auf das Gleis vor dem Hauptsignal.
+2. Gilt das Vorsignal für Züge nach links, drücken Sie die Taste `R`.
+3. Ist es ein zweites Vorsignal nahe am Hauptsignal, haken Sie „Wiederholer“ an.
+4. Hat das Vorsignal einen Decoder, tragen Sie die Befehle für seine Begriffe ein.
+
+Lassen Sie die Tabelle leer, ändert sich das Vorsignal nur im Gleisplan. Zwischen einem Vorsignal und
+seinem Hauptsignal darf sich das Gleis an keiner Weiche verzweigen. Die Prüfung des Gleisplans zeigt ein
+Vorsignal ohne Hauptsignal.
+
+Das Ausfahrsignal des vorigen Bahnhofs warnt nicht vor einem Hauptsignal, das ein Vorsignal hat. Möchten
+Sie das Vorsignal nicht zeichnen, haken Sie beim Hauptsignal „Hat ein Vorsignal“ an.
 
 Hat ein Signal einen Befehl für Geschwindigkeit 60, 60 erwarten oder das Ersatzsignal, können
 Version 0.2.11 und ältere den Gleisplan nicht öffnen.
+
+Version 0.2.30 und ältere können den Gleisplan nicht öffnen, wenn ein Signal einen Befehl für einen
+dieser Begriffe hat:
+
+- eine andere Geschwindigkeit als 40 und 60
+- ein wiederholter Begriff
+- Fahrt auf Sicht oder Zugfahrt erlaubt

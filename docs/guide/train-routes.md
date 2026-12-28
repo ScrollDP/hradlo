@@ -58,10 +58,10 @@ system:
 | allows 40 km/h | expect 40 (očekávej 40) | speed 40 and expect 40 |
 | shows stop, or the track ends | caution (výstraha) | speed 40 and caution |
 
-In the editor of the plan, a switch has the setting "Speed 60 over the diverging leg". If all
-diverging switches of a route have this setting, the signal shows speed 60 instead of speed 40. The
-signal before it then shows expect 60. This setting changes only the aspects. It does not change the
-speed of trains.
+In the editor of the plan, each switch has the setting "Speed over the diverging leg, for the signals".
+You can set 30 to 160 km/h. The lowest speed of the diverging switches on the route is the speed on the
+signal. The signal before it then shows this speed in advance, for example expect 80. This setting
+changes only the aspects. It does not change the speed of trains.
 
 The aspect depends on the next signal. It changes when you set a route behind the next signal, or
 when a train passes the next signal. Routes from shunting signals and routes to sidings (dashed
@@ -69,16 +69,45 @@ tracks) show "shunting permitted". When the train enters the route, the signal g
 
 To see the aspect of a signal and its lamps, click the signal. If there is no route, you can also
 set an aspect by hand, for example to test the real signal. The list shows all aspects. You cannot
-select an aspect that has no command. You can set the call-on aspect (přivolávací návěst) only by
-hand. No route uses it.
+select an aspect that has no command. Hradlo never uses these aspects for a route, you can set them only
+by hand:
+
+- call-on (přivolávací návěst)
+- ride on sight (jízda podle rozhledových poměrů)
+- train ride permitted (jízda vlaku dovolena)
 
 In the editor of the plan, each signal has a table with a command for each aspect. A command is an
-address and a position. Enter only the aspects that the signal can show. If an aspect has no
+address and a position. The table has only the speeds that the
+switches of the plan use. Enter only the aspects that the signal can show. If an aspect has no
 command, the signal shows the nearest stricter aspect. A simple signal with red and green shows
 green. A signal without addresses changes only on the plan and can show all aspects.
 
-Use "Has a distant signal" for an entry signal after a long line. The departure signal of the
-previous station then gives no warning about this entry signal.
+If the next signal is nearer than the braking distance, tick "The next signal is nearer than the braking
+distance". The signal then repeats the warning, for example repeated caution (opakovaná výstraha). The
+signal before it already shows caution.
+
+## Distant signals
+
+A distant signal (předvěst) shows in advance the aspect of the next main signal on the track. Trains do
+not stop at it. To add a distant signal:
+
+1. In the editor of the plan, click "+ Distant signal". Then click the track in front of the main signal.
+2. If the distant signal is for trains going left, press the key `R`.
+3. If it is a second distant signal near the main signal, tick "Repeats another distant signal".
+4. If the distant signal has a decoder, enter the commands for its aspects.
+
+If you leave the table empty, the distant signal changes only on the plan. A switch that divides the
+track must not be between a distant signal and its main signal. The check of the plan shows a distant
+signal that has no main signal.
+
+The departure signal of the previous station gives no warning about a main signal that has a distant
+signal. If you do not want to draw the distant signal, tick "Has a distant signal" for the main signal.
 
 If a signal has a command for speed 60, expect 60 or call-on, version 0.2.11 and older cannot open
 the plan.
+
+Version 0.2.30 and older cannot open the plan if a signal has a command for one of these aspects:
+
+- a speed other than 40 and 60
+- a repeated aspect
+- ride on sight or train ride permitted
