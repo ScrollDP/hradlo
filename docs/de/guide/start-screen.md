@@ -135,3 +135,12 @@ Töne erst nach Ihrem ersten Klick auf die Seite ab.
 
 Das Fenster öffnet sich in derselben Größe wie zuvor. Das gilt auch für ein maximiertes Fenster und
 für Vollbild.
+
+## Über Hradlo
+
+Das Fenster „Über Hradlo“ zeigt die Version, das System und die Lizenz. Es hat auch Links zur
+Website, zum Quellcode und zur Seite für Fehlermeldungen. Die Schaltfläche ist auf dem
+Startbildschirm und in der Bedienoberfläche unter den drei Punkten („Mehr“).
+
+Wenn Sie einen Fehler melden, klicken Sie auf „Kopieren“ und fügen Sie Version und System in Ihre
+Meldung ein.

@@ -231,6 +231,7 @@ mod tests {
             ("service.js", include_str!("web/service.js")),
             ("guide.js", include_str!("web/guide.js")),
             ("chapters.js", include_str!("web/chapters.js")),
+            ("about.js", include_str!("web/about.js")),
             ("tablet.js", include_str!("web/tablet.js")),
             ("pair.html", include_str!("web/pair.html")),
             ("clock.js", include_str!("web/clock.js")),

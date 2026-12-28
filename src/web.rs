@@ -1,5 +1,6 @@
 //! Control panel in a browser: a small HTTP server that sends the state over SSE.
 
+use crate::about;
 use crate::access::{self, Access, Refusal, COOKIE};
 use crate::lang::{self, pick};
 use crate::{looks, tr};
@@ -33,6 +34,7 @@ const JOURNEY: &str = include_str!("web/journey.js");
 const CLOCK: &str = include_str!("web/clock.js");
 const SIGNALS: &str = include_str!("web/signals.js");
 const TABLET: &str = include_str!("web/tablet.js");
+pub const ABOUT: &str = include_str!("web/about.js");
 /// What a device sees before it enters the code.
 const PAIR: &str = include_str!("web/pair.html");
 const LISTS: &str = include_str!("web/lists.js");
@@ -468,6 +470,13 @@ fn serve(
                 &body.unwrap_or_default(),
             )
         }
+        ("GET", "/about") => respond(
+            &mut s,
+            "200 OK",
+            "application/json",
+            &about::json().to_string(),
+        ),
+        ("GET", "/about.js") => respond(&mut s, "200 OK", "text/javascript", ABOUT),
         ("GET", "/tablet.js") => respond(&mut s, "200 OK", "text/javascript", TABLET),
         ("GET", "/panel.css") => respond(&mut s, "200 OK", "text/css", STYLE),
         ("GET", "/looks.css") => respond(&mut s, "200 OK", "text/css", LOOKS),
@@ -654,7 +663,7 @@ mod tests {
         let start = include_str!("web/start.html");
         let scripts = [
             SCRIPT, EDITOR, TRAINS, DECODERS, JOURNEY, CLOCK, SIGNALS, LISTS, SERVICE, PANELS,
-            RULES, TURNTABLES, ARROWS, WAGONS, SOUNDS,
+            RULES, TURNTABLES, ARROWS, WAGONS, SOUNDS, ABOUT,
         ];
         let all = format!("{PAGE}{start}{}", scripts.concat());
         for (mark, end) in [("\\\"", "\\\""), ("„", "“")] {
@@ -806,6 +815,7 @@ mod tests {
             "/decoders",
             "/departures",
             "/tablet",
+            "/about",
             "/panel.js",
             "/definitions/0",
             "/nothing",

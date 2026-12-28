@@ -728,6 +728,10 @@ $("#leave").onclick = () => {
     html("div", {className:"actions"}, close, html("button", {className:"primary", textContent:busy ? say("Stop the trains and leave", "Zastavit vlaky a odejít", "Züge anhalten und verlassen") : say("Leave", "Odejít", "Verlassen"), onclick:() => { o.close(); leave(); }})));
   o.showModal();
 };
+$("#about").onclick = async () => {
+  try { showAbout($("#dialog"), await (await fetch("/about")).json()); }
+  catch { toast(say("The program does not respond.", "Program neodpovídá.", "Das Programm antwortet nicht.")); }
+};
 function setLook(id) {
   chooseLook(id);
   const look = $("#look").value = document.documentElement.dataset.look;

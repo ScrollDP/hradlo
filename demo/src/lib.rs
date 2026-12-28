@@ -12,7 +12,7 @@ use hradlo::lbserver::Event;
 use hradlo::mistakes::mistakes;
 use hradlo::plan::Plan;
 use hradlo::simulator::World;
-use hradlo::{profiles, web};
+use hradlo::{about, profiles, web};
 
 const STEP: Duration = Duration::from_millis(20);
 /// A browser wakes up a hidden page once in a minute, what has passed is made up for. After
@@ -104,6 +104,7 @@ impl Demo {
         let answer = match path {
             "/" => Ok(web::panel_page()),
             "/board" => Ok(web::board_page()),
+            "/about" => Ok(about::json().to_string()),
             "/events" => Ok(self.controller.json(self.time)),
             "/plan" => Ok(self.controller.published_plan()),
             "/departures" => Ok(self.controller.departures_json()),
@@ -312,6 +313,9 @@ mod tests {
         assert_eq!(state(&mut d)["upkeep"]["pictures"]["3"], 7);
         d.request("/picture/3", "");
         assert!(state(&mut d)["upkeep"]["pictures"]["3"].is_null());
+
+        let (status, about) = d.request("/about", "");
+        assert!(status == 200 && about.contains("GNU GENERAL PUBLIC LICENSE"));
 
         // nothing for a real layout
         for path in ["/program", "/tablet", "/definitions/0", "/pair"] {

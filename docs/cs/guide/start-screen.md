@@ -125,3 +125,10 @@ má svoje nastavení. Prohlížeč přehrává zvuky až po vašem prvním klikn
 
 Okno se otevře ve stejné velikosti jako minule. Platí to i pro maximalizované okno a celou
 obrazovku.
+
+## O aplikaci
+
+Okno „O aplikaci“ ukazuje verzi, systém a licenci. Má také odkazy na web, na zdrojový kód a na
+stránku pro hlášení chyb. Tlačítko je na úvodní obrazovce a na panelu pod třemi tečkami („Více“).
+
+Když hlásíte chybu, klikněte na „Kopírovat“ a vložte verzi a systém do svého hlášení.

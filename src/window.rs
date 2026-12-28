@@ -1,6 +1,7 @@
 //! The application in its own window. The system WebView draws the panel and
 //! control runs in another thread of the same program.
 
+use hradlo::about;
 use hradlo::access;
 use hradlo::lang::{self, pick, Language};
 use hradlo::looks;
@@ -56,6 +57,8 @@ enum AppEvent {
     Sounds(bool),
     /// Show the departure board.
     Board,
+    /// A link of the window "About Hradlo", see `about::link`.
+    Open(String),
     /// Stop the trains and go back to the start screen.
     Leave,
     /// Open the panel of another Hradlo in a browser: "host:port".
@@ -373,6 +376,7 @@ fn start_page(source: &Source, version: &Version, problem: Option<&str>) -> Stri
     let tablet = address_for_tablet(&plan.command_station, source.port.unwrap_or(PORT));
     let start = serde_json::json!({
         "version": env!("CARGO_PKG_VERSION"),
+        "about": about::json(),
         "update": version.json(),
         "updates": wants_updates(&source.settings),
         "lan": source.lan,
@@ -391,6 +395,7 @@ fn start_page(source: &Source, version: &Version, problem: Option<&str>) -> Stri
         .replace("/*start.css*/", START_STYLE)
         .replace("/*start.js*/", START_SCRIPT)
         .replace("/*intro.js*/", INTRO)
+        .replace("/*about.js*/", web::ABOUT)
         .replace("/*lang.js*/", web::LANG)
         .replace("<!--picture-->", START_PICTURE)
         .replace("<!--icon-->", web::ICON)
@@ -512,6 +517,7 @@ fn message_of_page(text: String) -> AppEvent {
         Some(("sizes", s)) => AppEvent::Sizes(s.into()),
         Some(("learned", s)) => AppEvent::Learned(s.into()),
         Some(("sounds", s)) => AppEvent::Sounds(s == "on"),
+        Some(("open", name)) => AppEvent::Open(name.into()),
         Some(("other", address)) => AppEvent::Other(address.into()),
         _ => AppEvent::Selected(text),
     }
@@ -832,6 +838,13 @@ pub fn start(
                 },
             },
             Event::UserEvent(AppEvent::Leave) => leave.store(true, Ordering::SeqCst),
+            Event::UserEvent(AppEvent::Open(name)) => {
+                if let Some(address) = about::link(&name) {
+                    if let Err(e) = profiles::open(address.as_ref()) {
+                        eprintln!("{address}: {e}");
+                    }
+                }
+            }
             Event::UserEvent(AppEvent::Other(address)) => {
                 if let Some(page) = other_panel(&address) {
                     if let Err(e) = profiles::open(page.as_ref()) {
@@ -1048,6 +1061,7 @@ mod tests {
         ));
         assert!(matches!(m("sizes 1-2-3"), AppEvent::Sizes(s) if s == "1-2-3"));
         assert!(matches!(m("other pc:8080"), AppEvent::Other(s) if s == "pc:8080"));
+        assert!(matches!(m("open website"), AppEvent::Open(s) if s == "website"));
         // everything else is the choice of a mode
         assert!(matches!(m("simulator"), AppEvent::Selected(s) if s == "simulator"));
         assert!(matches!(m("control lbserver x"), AppEvent::Selected(_)));
@@ -1121,7 +1135,7 @@ mod tests {
         );
         assert!(page.contains(r#""id":"z21""#) && !page.contains("/*start*/"));
         assert!(page.contains("const say =") && page.contains("<html lang=\"en\">"));
-        for empty in ["/*start.", "/*intro", "/*lang", "<!--"] {
+        for empty in ["/*start.", "/*intro", "/*about", "/*lang", "<!--"] {
             assert!(!page.contains(empty), "{empty}");
         }
     }

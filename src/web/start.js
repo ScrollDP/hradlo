@@ -152,6 +152,7 @@ $("news").onclick = () => send("update page");
 
 // --- settings
 $("settings").onclick = () => { $("more").open = false; $("settingsDialog").showModal(); };
+$("about").onclick = () => { $("more").open = false; showAbout($("aboutDialog"), start.about); };
 $("updates").checked = start.updates;
 $("updates").onchange = e => send(`update ${e.target.checked ? "on" : "off"}`);
 $("lan").checked = start.lan;

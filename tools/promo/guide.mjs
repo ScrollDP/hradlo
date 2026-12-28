@@ -77,7 +77,7 @@ async function make(lang) {
       system:'z21', address:'192.168.0.111', ports:[], problem:null,
       layouts:[{id:'home', name:say('Home layout', 'Domácí kolejiště', 'Heimanlage'), chosen:true}, {id:'example', name:say('Example', 'Ukázka', 'Beispiel'), chosen:false}], ...change};
     const html = asset('src/web/start.html').replace('<html lang="en">', `<html lang="${lang}">`).replace('/*start.css*/', () => asset('src/web/start.css')).replace('/*start.js*/', () => asset('src/web/start.js'))
-      .replace('/*intro.js*/', '').replace('/*lang.js*/', () => asset('src/web/lang.js')).replace('<!--picture-->', () => asset('src/web/start.svg')).replace('<!--icon-->', () => asset('tools/icon.svg')).replace('/*start*/null', () => JSON.stringify(start));
+      .replace('/*intro.js*/', '').replace('/*about.js*/', () => asset('src/web/about.js')).replace('/*lang.js*/', () => asset('src/web/lang.js')).replace('<!--picture-->', () => asset('src/web/start.svg')).replace('<!--icon-->', () => asset('tools/icon.svg')).replace('/*start*/null', () => JSON.stringify(start));
     page = await (await browser.newContext({viewport:{width:1100, height:720}, deviceScaleFactor:SCALE, locale:lang})).newPage();
     page.on('pageerror', e => console.log(lang, name, e.message));
     await page.addInitScript(() => { window.ipc = {postMessage() {}}; });

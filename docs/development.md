@@ -86,6 +86,7 @@ If a sensor changes 10 times or more in one minute, Hradlo reports that it flick
 | `src/settings.rs` | what is remembered apart from the layouts, for example the language |
 | `src/updates.rs` | new versions from the releases on GitHub |
 | `src/window.rs` | application window |
+| `src/about.rs`, `src/web/about.js` | the window "About Hradlo": version, license and links |
 | `src/web/start.html`, `start.css`, `start.js`, `start.svg` | start screen and the picture with running trains behind it; `start_page` in `src/window.rs` puts them into one page |
 | `src/web.rs` | web server of the panel |
 | `src/access.rs`, `src/web/pair.html`, `src/web/tablet.js` | code for other devices in the network; the page where they enter it; the dialog that shows it |

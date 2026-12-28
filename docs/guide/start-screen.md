@@ -129,3 +129,11 @@ page.
 ## Window
 
 The window opens in the same size as before. This includes a maximized window and full screen.
+
+## About Hradlo
+
+The window "About Hradlo" shows the version, the system and the license. It also has links to the
+website, to the source code and to the page for reports. The button is on the start screen and on
+the panel under the three dots ("More").
+
+If you report a problem, click "Copy" and paste the version and the system into your report.
