@@ -663,6 +663,33 @@ fn serve(
 mod tests {
     use super::*;
 
+    /// The scripts of the panel share their names: a second function with the same name would replace
+    /// the first one without a word.
+    #[test]
+    fn scripts_have_different_names() {
+        let mut names = std::collections::HashMap::new();
+        for part in PAGE.split("<script src=\"/").skip(1) {
+            let file = part.split('"').next().unwrap();
+            let path = format!("{}/src/web/{file}", env!("CARGO_MANIFEST_DIR"));
+            for line in std::fs::read_to_string(path).unwrap().lines() {
+                let line = line.strip_prefix("async ").unwrap_or(line);
+                let kinds = ["function ", "const ", "let ", "class "];
+                let Some(rest) = kinds.iter().find_map(|k| line.strip_prefix(k)) else {
+                    continue;
+                };
+                let name = rest.split(|c: char| !c.is_alphanumeric() && c != '_' && c != '$');
+                let name = name.into_iter().next().unwrap().to_string();
+                if name.is_empty() {
+                    continue;
+                }
+                if let Some(other) = names.insert(name.clone(), file.to_string()) {
+                    panic!("{name} is in {other} and in {file}");
+                }
+            }
+        }
+        assert!(names.len() > 300);
+    }
+
     /// The guide speaks about buttons by their names and marks them by their ids.
     #[test]
     fn guide_knows_the_panel() {

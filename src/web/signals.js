@@ -195,17 +195,17 @@ function commandTable(n, ids, get, set, change, reject) {
 }
 /// Fields with all commands of a signal. A main signal in two parts has two tables.
 function signalFields(p, n, free, change, reject) {
-  if (!signallingOf(p).parts || n.commands || n.shunting) return commandFields(p, n, free, change, reject);
+  if (!signallingOf(p).parts || n.commands || n.shunting) return signalCommands(p, n, free, change, reject);
   // each part looks as if it stood alone
   const main = {name:n.name, get stop() { return n.stop; }, set stop(c) { n.stop = c; }, get proceed() { return n.proceed; }, set proceed(all) { n.proceed = all; }};
   const distant = {onMast:true, get commands() { return n.distant_commands || {}; }, set commands(all) { if (Object.keys(all).length) n.distant_commands = all; else delete n.distant_commands; }};
-  return [...commandFields(p, main, free, change, reject), html("label", {className:"inline"}, html("input", {type:"checkbox", id:"announces", checked:!!n.announces, onchange:e => change(() => { if (e.target.checked) n.announces = true; else { delete n.announces; delete n.distant_commands; } })}),
+  return [...signalCommands(p, main, free, change, reject), html("label", {className:"inline"}, html("input", {type:"checkbox", id:"announces", checked:!!n.announces, onchange:e => change(() => { if (e.target.checked) n.announces = true; else { delete n.announces; delete n.distant_commands; } })}),
     say("Has a distant signal for the next one on its mast", "Má na stožáru předvěst dalšího návěstidla", "Hat ein Vorsignal für das nächste Signal am Mast")),
-    ...(n.announces ? [html("h4", {textContent:say("Commands for the distant signal on the mast", "Povely pro předvěst na stožáru", "Befehle für das Vorsignal am Mast")}), ...commandFields(p, distant, free, change, reject)] : [])];
+    ...(n.announces ? [html("h4", {textContent:say("Commands for the distant signal on the mast", "Povely pro předvěst na stožáru", "Befehle für das Vorsignal am Mast")}), ...signalCommands(p, distant, free, change, reject)] : [])];
 }
 /// The table and above it the choice how the decoder gets its aspects. `free` = an address for a
 /// signal that has none yet.
-function commandFields(p, n, free, change, reject) {
+function signalCommands(p, n, free, change, reject) {
   const distant = !!n.commands, ids = distant ? distantAspects(p, n) : aspectsOf(p, n), addresses = combined(n);
   const get = id => distant ? n.commands[id] : id === "stop" ? n.stop : n.proceed[id];
   const put = (id, c) => { if (!distant && id === "stop") n.stop = c; else { const all = {...(distant ? n.commands : n.proceed)}; if (c) all[id] = c; else delete all[id]; if (distant) n.commands = all; else n.proceed = all; } };

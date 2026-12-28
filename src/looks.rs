@@ -29,7 +29,12 @@ const fn look(
 
 pub const LOOKS: [Look; 4] = [
     look("jop", "JOP (Czechia)", "JOP (Česko)", "JOP (Tschechien)"),
-    look("desk", "Relay desk", "Reléový pult", "Relaisstellpult"),
+    look(
+        "desk",
+        "Relay desk (ČSD)",
+        "Reléový pult (ČSD)",
+        "Relaisstellpult (ČSD)",
+    ),
     look(
         "estw",
         "ESTW (Germany)",

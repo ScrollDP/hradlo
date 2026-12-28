@@ -38,7 +38,9 @@ jobs:
           # Raspberry Pi with a 64-bit system
           - {name: Linux-ARM, system: ubuntu-22.04-arm, script: tools/build_linux.sh}
           - {name: Windows, system: windows-latest, script: tools/build_windows.sh}
-          - {name: macOS, system: macos-latest, script: tools/build_dmg.sh}
+          # GitHub has too few computers with an Apple processor and often gives up after 15 minutes;
+          # the package is for both kinds of processors anyway
+          - {name: macOS, system: macos-15-intel, script: tools/build_dmg.sh}
     defaults:
       run:
         shell: bash
