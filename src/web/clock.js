@@ -10,7 +10,7 @@ const periodText = m => {
   const h = m / 60;
   return h === 1 ? say("every hour", "každou hodinu", "jede Stunde") : h === 24 ? say("once a day", "jednou denně", "einmal am Tag") : h < 5 ? say(`every ${h} hours`, `každé ${h} hodiny`, `alle ${h} Stunden`) : say(`every ${h} hours`, `každých ${h} hodin`, `alle ${h} Stunden`);
 };
-const RATES = [1, 2, 5, 10, 15, 20, 30, 60];
+const RATES = [1, 2, 5, 6, 8, 10];
 let clockView = null;                                // the open dialog
 
 /// Real duration of an hour of model time

@@ -17,7 +17,7 @@
   <a href="https://hradlo-app.github.io/hradlo/command-stations.html">Command stations</a>
 </p>
 
-<img src="docs/images/panel.png" alt="Control panel with two stations and three trains running by themselves">
+<img src="docs/images/en/panel.webp" alt="Control panel with three stations, trains run by themselves">
 
 ## What it can do
 
@@ -54,7 +54,7 @@ updates](https://hradlo-app.github.io/hradlo/guide/installation.html).
 
 ## First steps
 
-1. **Look at the example.** Start the **Simulator**. A small example with two stations opens. In the
+1. **Look at the example.** Start the **Simulator**. A small example with three stations opens. In the
    list of locomotives, click "Start timetable" for one train. The guide on the right shows you all
    functions.
 2. **Draw your layout.** On the start screen, click "New…". Make a profile with an empty plan. In

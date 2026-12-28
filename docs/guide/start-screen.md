@@ -13,6 +13,10 @@ If a different Hradlo already controls the layout on the same LocoNet, the secon
 the layout. You cannot give commands in it, and Stop does not work in it. This does not change when
 the first Hradlo closes. To control the layout, connect again.
 
+After the connection, the second Hradlo gets the state of switches, signals and sensors from the
+first one. This takes a few seconds. Both programs must have version 0.2.29 or later. With an older
+version, a switch has an unknown position until it moves.
+
 The second Hradlo cannot find these programs and systems:
 
 - programs that are not Hradlo

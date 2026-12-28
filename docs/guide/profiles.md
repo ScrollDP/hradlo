@@ -2,7 +2,7 @@
 
 Hradlo contains no layout of its own. Each layout is a profile in its own folder on your computer.
 You select the profile on the start screen. At the first start, Hradlo makes a small example with
-two stations and three trains.
+three stations and four trains.
 
 To make a new profile, click "New…". Each profile has its own name. A new profile starts from one of
 these:

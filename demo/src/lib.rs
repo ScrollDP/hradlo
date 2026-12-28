@@ -47,7 +47,11 @@ impl Demo {
             rest: Duration::ZERO,
         };
         demo.controller.set_plan(plan);
+        // the page has the icons themselves
+        let icons = profiles::EXAMPLE_PICTURES.iter().map(|p| (p.0, 1));
+        demo.controller.pictures = icons.collect();
         demo.controller.set_positions(Positions::default());
+        demo.controller.trains_placed(demo.world.places());
         demo.hear(Event::Connected);
         // the sensors have to be read first
         demo.advance(Duration::from_secs(4));
@@ -146,6 +150,7 @@ impl Demo {
             self.controller.forget_directions();
             self.controller.end_automation();
             self.controller.drop_routes(self.now);
+            self.controller.trains_placed(self.world.places());
             return self.controller.command(self.now, "stop");
         }
         self.controller.command(self.now, text)?;
@@ -180,6 +185,7 @@ impl Demo {
         self.controller.can_change_plan(&plan)?;
         self.world.set_plan(&plan);
         self.controller.set_plan(plan);
+        self.controller.trains_placed(self.world.places());
         Ok(())
     }
 
@@ -295,6 +301,8 @@ mod tests {
         assert_eq!(d.controller.plan().name, "Mine");
         assert_eq!(d.request(&path, &plan.to_string()).0, 409);
 
+        // the locomotives have icons from the beginning
+        assert_eq!(state(&mut d)["upkeep"]["pictures"]["8"], 1);
         d.request("/picture/3", "7");
         assert_eq!(state(&mut d)["upkeep"]["pictures"]["3"], 7);
         d.request("/picture/3", "");

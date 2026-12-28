@@ -133,7 +133,7 @@ Examine the train. Then click "Release sections".
 ## Departures by the clock
 
 To open the clock of the layout, click "Model time" in the header. The clock shows the model time
-and its speed, from 1× to 100× the real time. You can also stop the clock. The model time stops
+and its speed, from 1× to 10× the real time. You can also stop the clock. The model time stops
 while automatic operation is paused or while the track power is off. Thus this does not delay the
 trains.
 

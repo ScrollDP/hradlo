@@ -34,6 +34,7 @@ mod traffic;
 mod turntables;
 mod upkeep;
 mod wagons;
+mod whereabouts;
 
 /// Without a live page in a browser trains are stopped after this time.
 pub const PANEL_TIMEOUT: Duration = Duration::from_secs(6);
@@ -157,6 +158,8 @@ pub struct Controller {
     measuring: measuring::Measuring,
     rules: rules::Rules,
     wagons: wagons::Wagons,
+    /// Only for names on the plan.
+    whereabouts: whereabouts::Whereabouts,
     /// One for every turntable of the plan.
     bridges: Vec<turntables::Bridge>,
     /// Locomotives with a picture and a number that changes with it.
@@ -243,6 +246,7 @@ impl Controller {
             measuring: measuring::Measuring::default(),
             rules: rules::Rules::default(),
             wagons: wagons::Wagons::default(),
+            whereabouts: whereabouts::Whereabouts::default(),
             bridges: vec![],
             pictures: BTreeMap::new(),
             version: 0,
@@ -285,6 +289,7 @@ impl Controller {
         self.rules_follow(&plan);
         self.plan = plan;
         self.state.follow(&self.plan);
+        self.whereabouts_follow();
         // there may be new sensors
         self.ask_detectors();
         self.version += u64::from(changed);
@@ -782,6 +787,7 @@ impl Controller {
         self.supervise(now);
         self.couple_step(now);
         self.bridges_step(now);
+        self.whereabouts_step(now);
         self.drive_all(now);
         self.measure_step(now);
         self.lights_by_clock(now);
@@ -1049,6 +1055,7 @@ impl Controller {
                 self.switch_train(now, *a, *on == 1, !force.is_empty())?;
             }
             ("restore", trains @ [_, ..]) => self.restore_trains(now, trains)?,
+            ("stands", [a, sensor]) => self.put_at(now, *a, *sensor)?,
             ("forget-positions", []) => self.forget_positions(None),
             ("trains-off", []) => self.switch_trains_off(),
             ("train-take", [a, force @ ..]) if force.len() < 2 => {
@@ -1068,7 +1075,9 @@ impl Controller {
             ),
             ("resume", []) => self.resume()?,
             ("clock", [hour @ 0..=23, minute @ 0..=59]) => self.set_time(*hour, *minute),
-            ("clock-rate", [rate @ 1..=100]) => self.clock.rate = *rate,
+            ("clock-rate", [rate]) if (1..=clock::MAX_RATE).contains(rate) => {
+                self.clock.rate = *rate
+            }
             ("clock-run", [on @ (0 | 1)]) => self.clock.running = *on == 1,
             ("release", [a]) => self.release(now, *a),
             ("speed", [a, r @ 0..=126]) => {
@@ -1323,7 +1332,7 @@ impl Controller {
             "{{\"language\":\"{}\",\"control\":\"{}\",\"version\":{},\"connected\":{},\"error\":{},\"address\":{},\"station\":{},\"system\":{},\"sensorNumbers\":{},\"bridged\":{},\"simulator\":{},\
              \"power\":{},\"unresponsive\":{},\"received\":{},\"invalid\":{},\"disconnects\":{},\"stops\":{},\
              \"sensors\":{{{blocks}}},\"switches\":{{{switches}}},\"lastSwitches\":{{{last_switches}}},\"aspects\":{{{aspects}}},\"routes\":[{}],\"throttles\":[{throttles}],\"foreign\":[{}],\
-             \"automation\":{},\"upkeep\":{},\"positions\":{},\"detectors\":{},\"clock\":{},\"programming\":{},\"rules\":[{}],\"turntables\":[{}],\"wagons\":{{{}}},\"notices\":[{notices}]}}",
+             \"automation\":{},\"upkeep\":{},\"positions\":{},\"detectors\":{},\"clock\":{},\"programming\":{},\"rules\":[{}],\"turntables\":[{}],\"whereabouts\":[{}],\"wagons\":{{{}}},\"notices\":[{notices}]}}",
             crate::lang::get().id(),
             self.control_json(),
             self.version,
@@ -1351,6 +1360,7 @@ impl Controller {
             self.programming_json(),
             self.rules_json(),
             self.bridges_json(),
+            self.whereabouts_json(),
             self.wagons_json(),
         )
     }

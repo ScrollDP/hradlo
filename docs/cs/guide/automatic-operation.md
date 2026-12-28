@@ -121,7 +121,7 @@ Vlak zkontrolujte. Potom klikněte na „Uvolnit úseky“.
 ## Odjezdy podle hodin
 
 Hodiny kolejiště otevřete v záhlaví tlačítkem „Modelový čas“. Ukazují modelový čas a jeho rychlost,
-od 1× do 100× skutečného času. Hodiny můžete také zastavit. Modelový čas stojí i tehdy, když je
+od 1× do 10× skutečného času. Hodiny můžete také zastavit. Modelový čas stojí i tehdy, když je
 pozastavený automatický provoz nebo vypnuté napájení kolejí. Vlaky kvůli tomu nemají zpoždění.
 
 ![Nastavení modelového času](../../images/cs/clock.webp)

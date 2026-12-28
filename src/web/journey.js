@@ -31,8 +31,10 @@ class JourneyForm {
     if (r) return r.section === null ? null : plan.sections[r.section].sensor;
     const o = offers().find(p => p.address === address);
     if (o) return o.problem || o.moving || o.section === null ? null : plan.sections[o.section].sensor;
+    const p = knownPlace(address);
+    if (p) return p.sure && sectionWith(p.sensor) >= 0 ? p.sensor : null;
     const home = t && t.stops[0].tracks[0].sensor, i = t ? sectionWith(home) : -1;
-    const guest = state.automation.trains.some(o => o.section === i);
+    const guest = state.automation.trains.some(o => o.section === i) || state.whereabouts.some(p => p[1] === home);
     return t && !guest && (state.sensors[home] || [])[0] === true ? home : null;
   }
   choose(address) {

@@ -2,7 +2,7 @@
 
 1. **Nainstalujte Hradlo.** Stáhněte balíček pro svůj systém. Viz [Instalace a
    aktualizace](installation.md).
-2. **Prohlédněte si ukázku.** Spusťte **Simulátor**. Otevře se malá ukázka se dvěma stanicemi. V
+2. **Prohlédněte si ukázku.** Spusťte **Simulátor**. Otevře se malá ukázka se třemi stanicemi. V
    seznamu lokomotiv klikněte u jednoho vlaku na „Spustit řád“. [Průvodce
    vpravo](application-guide.md) vám ukáže všechny funkce.
 3. **Nakreslete svoje kolejiště.** Na úvodní obrazovce klikněte na „Nový…“. Založte

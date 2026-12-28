@@ -45,13 +45,14 @@ function drawTables(p, s) {
     const g = svg("g", {class:"turntable", "data-list":"turntables", "data-i":i}, s), r = t.radius, title = svg("title", {}, g);
     if (isTraverser(t)) svg("rect", {class:"pit", x:t.x - r, y:t.y - t.travel - 10, width:2 * r, height:2 * t.travel + 20}, g);
     else svg("circle", {class:"pit", cx:t.x, cy:t.y, r}, g);
+    g.onclick = () => { if (placing.address !== null) placing.put(t.sensor); };
     const bridge = svg("g", {class:"bridge"}, g);
     svg("path", {d:`M${-r + 3} 0H${r - 3}`}, bridge);
     if (!isTraverser(t)) svg("path", {class:"end", d:`M${r - 14} -5V5H${r - 5}V-5Z`}, bridge);
     const ports = t.tracks.map((k, n) => {
       const e = svg("g", {class:"port", tabindex:0, role:"button"}, g), name = svg("title", {}, e);
       svg("circle", {class:"touch", cx:k.x, cy:k.y, r:12}, e);
-      const click = () => editor || moveBridge(i, n);
+      const click = () => editor || placing.address !== null || moveBridge(i, n);
       e.onclick = click; e.onkeydown = onKey(click);
       name.textContent = `${t.name}: ${k.name}`; e.setAttribute("aria-label", name.textContent);
       return e;

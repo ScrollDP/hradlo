@@ -11,6 +11,31 @@ A locomotive can have the number of its train, for example "Os 3712":
 The plan and the departure board then show this number instead of the name. The list of locomotives
 and the throttle show the name and the number. Messages use the name of the locomotive.
 
+## Where a locomotive stands
+
+A sensor reports that a track is occupied. It does not report which locomotive is there. Thus tell
+Hradlo where the locomotive stands:
+
+1. Click "…" in the row of the locomotive and then "Where it stands…".
+2. Click the track on the plan.
+
+The plan then shows the name of the locomotive on this track. When you drive the locomotive by hand,
+the name moves with it to the next sections. It also moves to a turntable with a sensor.
+
+You do not have to do this for a train on the home track of its timetable. During automatic
+operation, Hradlo knows the position of each train.
+
+A question mark after the name means that Hradlo is not sure. These are examples:
+
+- Two locomotives moved next to the same section at the same time.
+- The sensor does not see the locomotive for more than 4 seconds.
+- Hradlo was closed, and the locomotive possibly has a different position now.
+
+To correct the position, do the two steps again. If you removed the locomotive from the layout,
+click "Not on the layout" instead of the track.
+
+The name is only for your information. Train routes and automatic operation use the sensors.
+
 ## Several locomotives in one train
 
 You can couple other locomotives to a locomotive. To do this, click "…" in its row and then "Edit

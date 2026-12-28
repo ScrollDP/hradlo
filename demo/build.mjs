@@ -1,6 +1,6 @@
 // Puts the demo together: node demo/build.mjs WASM FOLDER, see tools/build_demo.sh.
 // The pages come from the program itself, so they are the same as in the application.
-import {copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync} from "node:fs";
+import {copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync} from "node:fs";
 import {dirname, join} from "node:path";
 import {fileURLToPath} from "node:url";
 
@@ -35,4 +35,5 @@ for (const language of ["en", "cs", "de"]) {
 }
 for (const name of files) copyFileSync(name === "icon.svg" ? join(demo, "../tools/icon.svg") : join(web, name), join(folder, name));
 for (const name of ["demo.js", "demo.css"]) copyFileSync(join(demo, name), join(folder, name));
+cpSync(join(demo, "../src/example.pictures"), join(folder, "pictures"), {recursive:true});
 copyFileSync(wasm, join(folder, "demo.wasm"));

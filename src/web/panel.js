@@ -218,7 +218,7 @@ function draw(p, view) {
     svg("path", {d, class:"hit"}, g);
     return {u, g, t:svg("title", {}, g)};
   });
-  sectionViews.forEach(({g}, i) => g.onclick = () => { if (timetable) timetable.pick(i); else if (!editor) clickTrack(i); });
+  sectionViews.forEach(({g}, i) => g.onclick = () => { if (timetable) timetable.pick(i); else if (!editor) { if (placing.address !== null) placing.put(plan.sections[i].sensor); else clickTrack(i); } });
   routeLayer = svg("g", {class:"routes"}, s); routeKey = null;
   svg("path", {d:joints(p), class:"joints", "pointer-events":"none"}, s);
   labelViews = [];
@@ -325,6 +325,7 @@ function clickTrack(i) {
   else setRoute(i);
 }
 function clickSignal(i) {
+  if (placing.address !== null) return;
   if (!isChosen()) return selectStart(i);
   if (start === i) return selectStart(null);
   // a signal standing on a possible target track means that track
@@ -335,6 +336,7 @@ function clickSignal(i) {
 /// Bar for the selected track or signal: what to do next, routes to cancel, manual aspects
 function showRouteBar() {
   const bar = $("#routebar"), n = start === null ? null : plan.signals[start];
+  if (placing.address !== null && !editor && !timetable) return;
   bar.hidden = !isChosen() || !!editor || !!timetable;
   if (!isChosen()) { bar.dataset.key = ""; return; }
   const own = state.routes.filter(l => routes[l.route] && isFromStart(routes[l.route]));
@@ -694,7 +696,8 @@ addEventListener("keydown", e => {
   if (!askBox.hidden) { e.preventDefault(); return closeAsk(); }
   if (editor || timetable || document.querySelector("dialog[open]")) return;
   e.preventDefault(); // or the same key would close the question at once
-  if (isChosen()) selectStart(null);
+  if (placing.address !== null) placing.end();
+  else if (isChosen()) selectStart(null);
   else if (window.hasBoard) $("#leave").click();
 });
 

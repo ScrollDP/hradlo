@@ -685,6 +685,9 @@ fn panel(
             Positions::default()
         }));
     }
+    if v.simulator {
+        controller.trains_placed(world.lock().unwrap().places());
+    }
     let mut positions_saved = (controller.positions_version(), start);
     let mut decoders_saved = controller.decoders_version();
     let mut service_saved = controller.service_version();
@@ -703,6 +706,9 @@ fn panel(
             controller.pictures = all.list();
         }
         controller.set_plan(p);
+        if v.simulator {
+            controller.trains_placed(world.lock().unwrap().places());
+        }
         *board.plan.lock().unwrap() = controller.published_plan();
     };
     let run = || -> io::Result<()> {
@@ -736,6 +742,7 @@ fn panel(
                         controller.forget_directions();
                         controller.end_automation();
                         controller.drop_routes(now);
+                        controller.trains_placed(world.lock().unwrap().places());
                         controller.command(now, "stop").map(|()| String::new())
                     }
                     // for the tests of what happens then

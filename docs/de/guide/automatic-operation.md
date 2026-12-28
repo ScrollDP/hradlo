@@ -132,7 +132,7 @@ Prüfen Sie den Zug. Klicken Sie dann auf „Abschnitte freigeben“.
 ## Abfahrten nach der Uhr
 
 Klicken Sie in der Kopfzeile auf „Modellzeit“, um die Uhr der Anlage zu öffnen. Die Uhr zeigt die
-Modellzeit und ihre Geschwindigkeit, von 1× bis 100× der echten Zeit. Sie können die Uhr auch
+Modellzeit und ihre Geschwindigkeit, von 1× bis 10× der echten Zeit. Sie können die Uhr auch
 anhalten. Die Modellzeit steht, solange der Automatikbetrieb angehalten oder die Gleisspannung aus
 ist. Die Züge bekommen dadurch keine Verspätung.
 

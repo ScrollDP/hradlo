@@ -20,6 +20,10 @@ const trackName = sensor => {
   return u ? u.name || say(`section ${sensor}`, `úsek ${sensor}`, `Abschnitt ${sensor}`) : say(`section ${sensor} (missing in the plan)`, `úsek ${sensor} (chybí v plánu)`, `Abschnitt ${sensor} (fehlt im Gleisplan)`);
 };
 let timetable = null;                                // open editor of a timetable
+/// Where a locomotive is when automatic operation does not follow it: its sensor and whether that is sure
+const knownPlace = address => { const p = state && state.whereabouts.find(p => p[0] === address); return p ? {sensor:p[1], sure:p[2]} : null; };
+/// Name of the track or of the turntable with the sensor
+const placeTitle = sensor => { const t = (plan.turntables || []).find(t => t.sensor === sensor); return t ? t.name : trackName(sensor); };
 let trainRows = [], rowsKey = "", nameLayer = null, nameKey = null;
 
 // --- list of locomotives, each of them once: driven by hand, by a timetable or sent somewhere
@@ -55,7 +59,8 @@ function renderTrains() {
     });
     // what is not needed every minute is under one button
     r.functions.className = "open-functions";
-    const others = [r.functions, button(say("Timetable", "Jízdní řád", "Fahrplan"), "", () => openTimetable(a), "open-timetable"), ...(loco ? [button(say("Speed and stopping", "Rychlost a zastavování", "Geschwindigkeit und Anhalten"), "", () => openSpeeds(a), "open-speeds"), button(say("Edit the locomotive", "Upravit lokomotivu", "Lok bearbeiten"), "", () => editLoco(a), "open-loco")] : [])];
+    r.place = loco && leaderOf(a) === null ? button(say("Where it stands…", "Kde stojí…", "Wo sie steht…"), say("Shows its name on the track that you click", "Ukáže její jméno na koleji, na kterou kliknete", "Zeigt ihren Namen auf dem angeklickten Gleis"), () => placing.begin(a), "open-place") : null;
+    const others = [r.functions, ...(r.place ? [r.place] : []), button(say("Timetable", "Jízdní řád", "Fahrplan"), "", () => openTimetable(a), "open-timetable"), ...(loco ? [button(say("Speed and stopping", "Rychlost a zastavování", "Geschwindigkeit und Anhalten"), "", () => openSpeeds(a), "open-speeds"), button(say("Edit the locomotive", "Upravit lokomotivu", "Lok bearbeiten"), "", () => editLoco(a), "open-loco")] : [])];
     const open = button("", say("Other choices", "Další volby", "Weitere Optionen"), () => {
       const m = $("#rowMenu"), again = popup && popup.button === open;
       closePopup();
@@ -164,7 +169,7 @@ function refreshTrains(alive) {
   for (const r of trainRows) {
     const a = r.t.address, s = run(a), home = r.t.stops ? r.t.stops[0].tracks[0].sensor : null, mistake = mistakes[a], journey = s && s.journey;
     const seen = (state.sensors[home] || [])[0] === true, active = isAutomatic(a), offer = !s && offers().find(p => p.address === a);
-    const leader = leaderOf(a);
+    const leader = leaderOf(a), where = knownPlace(a);
     const l = state.throttles.find(l => l.address === a), foreign = !l && [a, ...helpersOf(a)].some(x => state.foreign.includes(x)), manual = !!l && !active;
     const guest = home !== null && trains.find(t => t.address !== a && plan.sections[t.section] && plan.sections[t.section].sensor === home && t.ahead === null);
     r.on = active && s.on;
@@ -182,7 +187,7 @@ function refreshTrains(alive) {
       : manual ? say("manual control", "ruční řízení", "Handsteuerung")
       : foreign ? say("driven by another throttle", "řídí ji jiný ovladač", "von einem anderen Fahrregler gesteuert")
       : journey ? s.text
-      : home === null ? ""
+      : home === null ? where ? where.sure ? say(`stands, ${placeTitle(where.sensor)}`, `stojí, ${placeTitle(where.sensor)}`, `steht, ${placeTitle(where.sensor)}`) : say(`perhaps ${placeTitle(where.sensor)}`, `možná ${placeTitle(where.sensor)}`, `vielleicht ${placeTitle(where.sensor)}`) : ""
       : guest ? say(`${locoName(guest.address)} stands on the home track ${trackName(home)}`, `na výchozí koleji ${trackName(home)} stojí ${locoName(guest.address)}`, `${locoName(guest.address)} steht auf dem Heimatgleis ${trackName(home)}`)
       : seen ? say(`ready, ${trackName(home)}`, `připravený, ${trackName(home)}`, `bereit, ${trackName(home)}`) : say(`the home track ${trackName(home)} is empty`, `výchozí kolej ${trackName(home)} je prázdná`, `das Heimatgleis ${trackName(home)} ist leer`)));
     r.text.className = leader !== null ? "quiet" : mistake && !journey || s && (s.stage === "faulty" || s.lost) ? "error" : active ? "" : "quiet";
@@ -205,8 +210,11 @@ function refreshTrains(alive) {
     r.send.disabled = !!noSend; r.send.title = noSend || say("Goes once to the track you choose", "Jednou dojede na kolej, kterou vyberete", "Fährt einmal auf das gewählte Gleis");
     text(r.toggle, r.on ? say("End timetable", "Ukončit řád", "Fahrplan beenden") : say("Start timetable", "Spustit řád", "Fahrplan starten"));
     showFunctions(r);
+    // automatic operation keeps the places of its trains by itself
+    if (r.place) r.place.hidden = !alive || active || !!offer || !!s && s.stage !== "faulty" && s.section !== null || state.control === "watch";
   }
   refreshWagons();
+  placing.refresh(alive);
   showNames(alive);
 }
 
@@ -260,11 +268,12 @@ function placeName(i, name, must, taken) {
   return spot ? {x:spot[0], y:spot[1], text:name, size} : {x:places[0][0], y:places[0][1], text:places[0][3] + name, size};
 }
 function showNames(alive) {
-  const names = [], next = [];   // where trains are, and where they are going
+  const names = [], next = [], tables = [];   // where trains are, and where they are going
   if (alive && !editor && (!timetable || timetable.live)) {
     const {trains} = state.automation, busy = new Set();
     for (const t of trains) {
-      if (t.section === null) continue;
+      // a train with a fault may have been driven away by hand
+      if (t.section === null || t.stage === "faulty" && knownPlace(t.address)) continue;
       busy.add(t.section);
       const name = trainLabel(t.address);
       names.push([t.section, t.stage === "faulty" ? `! ${name}` : t.lost ? `${name} ?` : name, t.stage]);
@@ -275,16 +284,15 @@ function showNames(alive) {
       busy.add(p.section);
       names.push([p.section, `${trainLabel(p.address)} ?`, ""]);
     }
-    // a train that has not started yet, if there is only one possibility
-    plan.sections.forEach((u, i) => {
-      if (busy.has(i) || (state.sensors[u.sensor] || [])[0] !== true) return;
-      const here = plan.trains.filter(t => t.stops[0].tracks[0].sensor === u.sensor && !run(t.address));
-      if (here.length === 1) names.push([i, trainLabel(here[0].address), ""]);
-    });
+    // driven by hand, or not started yet
+    for (const [address, sensor, sure] of state.whereabouts) {
+      const i = sectionWith(sensor), fault = (run(address) || {}).stage === "faulty", name = `${fault ? "! " : ""}${trainLabel(address)}${sure ? "" : " ?"}`;
+      if (i >= 0) names.push([i, name, fault ? "faulty" : ""]); else tables.push([sensor, name]);
+    }
   }
   const list = [...names, ...next].map(([i, name, kind], k) => [i, name, `train${sectionStates[i]}${heldSections.get(i) || ""} ${kind}`, k < names.length]);
   // signals of the relay desk take more room
-  const key = JSON.stringify([document.documentElement.dataset.look, list]);
+  const key = JSON.stringify([document.documentElement.dataset.look, list, tables]);
   if (key === nameKey) return;
   nameKey = key;
   // the track is interrupted under the name
@@ -297,8 +305,42 @@ function showNames(alive) {
     const e = svg("text", {x, y, class:kind, style:`font-size:${size}px`});
     e.textContent = text;
     return [svg("rect", {x:x - w / 2, y:y - 9, width:w, height:18, class:"backdrop"}), e];
+  }), ...tables.flatMap(([sensor, name], k) => {
+    // in the middle of the table, or under it when it is too small
+    const t = (plan.turntables || []).find(t => t.sensor === sensor), w = nameWidth(name, 13), before = tables.slice(0, k).filter(o => o[0] === sensor).length;
+    if (!t) return [];
+    const y = w <= 2 * t.radius - 8 ? t.y + 18 * before : t.y + (isTraverser(t) ? t.travel + 10 : t.radius) + 14 + 18 * before;
+    const e = svg("text", {x:t.x, y, class:"train occupied", style:"font-size:13px"});
+    e.textContent = name;
+    return [svg("rect", {x:t.x - w / 2, y:y - 9, width:w, height:18, class:"backdrop"}), e];
   }));
 }
+
+// --- the user says where a locomotive stands: a click on its track
+const placing = {
+  address:null,
+  begin(address) { closePopup(); selectStart(null); this.address = address; $("#routebar").dataset.key = ""; refresh(); },
+  end() { this.address = null; $("#routebar").dataset.key = ""; refresh(); },
+  async put(sensor) {
+    if (sensor === null || sensor === undefined) return toast(say("This track has no sensor.", "Tahle kolej nemá snímač.", "Dieses Gleis hat keinen Melder."));
+    if (await command(`stands ${this.address} ${sensor}`)) this.end();
+  },
+  /// It has the place of the bar for routes
+  refresh(alive) {
+    if (this.address === null) return;
+    if (!alive || editor || timetable || !plan.locomotives.some(l => l.address === this.address)) return void (this.address = null);
+    const bar = $("#routebar"), p = knownPlace(this.address), key = JSON.stringify(["place", this.address, p]);
+    bar.hidden = false;
+    if (bar.dataset.key === key) return;
+    bar.dataset.key = key;
+    const button = (textContent, onclick) => html("button", {textContent, onclick});
+    bar.replaceChildren(html("b", {textContent:locoName(this.address)}),
+      html("span", {textContent:say("click the track where it stands", "klikněte na kolej, kde stojí", "klicken Sie auf das Gleis, auf dem sie steht")}),
+      ...(p && !p.sure ? [button(say(`Yes, ${placeTitle(p.sensor)}`, `Ano, ${placeTitle(p.sensor)}`, `Ja, ${placeTitle(p.sensor)}`), () => this.put(p.sensor))] : []),
+      ...(p ? [button(say("Not on the layout", "Není na kolejišti", "Nicht auf der Anlage"), () => this.put(0))] : []),
+      button(say("Cancel", "Zrušit", "Abbrechen"), () => this.end()));
+  }
+};
 
 // --- editor of a timetable
 const PERIODS = [15, 20, 30, 60, 120, 240, 480, 1440];

@@ -2,7 +2,7 @@
 
 1. **Installieren Sie Hradlo.** Laden Sie das Paket für Ihr System herunter. Siehe [Installation und
    Updates](installation.md).
-2. **Sehen Sie sich das Beispiel an.** Starten Sie den **Simulator**. Ein kleines Beispiel mit zwei
+2. **Sehen Sie sich das Beispiel an.** Starten Sie den **Simulator**. Ein kleines Beispiel mit drei
    Bahnhöfen öffnet sich. Klicken Sie in der Liste der Loks bei einem Zug auf „Fahrplan starten“.
    Die [Einführung rechts](application-guide.md) zeigt Ihnen alle Funktionen.
 3. **Zeichnen Sie Ihre Anlage.** Klicken Sie auf dem Startbildschirm auf „Neu…“. Legen Sie ein

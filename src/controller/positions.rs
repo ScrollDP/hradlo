@@ -62,6 +62,9 @@ pub struct Positions {
     /// Address -> how the locomotive has been left on its track.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub facing: BTreeMap<u16, Facing>,
+    /// Address -> sensors where the locomotive was, only for its name on the plan.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub whereabouts: BTreeMap<u16, Vec<u16>>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
@@ -217,6 +220,7 @@ impl Controller {
             .collect();
         self.memory.times = stored.times.clone();
         self.memory.facing = stored.facing.clone();
+        self.restore_whereabouts(&stored.whereabouts);
         self.memory.saved = stored;
         self.memory.open = true;
     }
@@ -256,6 +260,7 @@ impl Controller {
             let position = self.state.switches.get(&address)?;
             Some((address, *position != inverted))
         }));
+        let whereabouts = self.whereabouts_to_store();
         let same = trains == self.memory.saved.trains;
         let moved = switches != self.memory.saved.switches;
         if !same || !trains.is_empty() && moved {
@@ -268,12 +273,15 @@ impl Controller {
                 clock: self.clock,
                 times: self.memory.times.clone(),
                 facing: self.memory.facing.clone(),
+                whereabouts,
             };
             self.memory.version += 1;
         } else if moved
             || self.memory.times != self.memory.saved.times
             || self.memory.facing != self.memory.saved.facing
+            || whereabouts != self.memory.saved.whereabouts
         {
+            self.memory.saved.whereabouts = whereabouts;
             self.memory.saved.switches = switches;
             self.memory.saved.times.clone_from(&self.memory.times);
             self.memory.saved.facing.clone_from(&self.memory.facing);
@@ -333,7 +341,8 @@ impl Controller {
     pub(super) fn last_switches(&self) -> impl Iterator<Item = (u16, bool)> + '_ {
         let all = self.memory.saved.switches.iter();
         let all = all.map(|(a, p)| (*a, *p != self.is_inverted(*a)));
-        all.filter(|(a, _)| !self.state.switches.contains_key(a))
+        // somebody else moves them while this program only watches
+        all.filter(|(a, _)| !self.watches() && !self.state.switches.contains_key(a))
     }
 
     pub(super) fn place(&self, node: &Node) -> Place {
@@ -620,8 +629,10 @@ impl Controller {
         let other = |a: u16| only.is_some_and(|x| x != a);
         if only.is_none() {
             // somebody has moved them, so they may be turned round as well
-            for o in &self.memory.offers {
-                self.memory.facing.remove(&o.position.address);
+            let offered: Vec<u16> = self.offered().collect();
+            for a in offered {
+                self.memory.facing.remove(&a);
+                self.forget_whereabouts(Some(a));
             }
         }
         self.memory.offers.retain(|o| other(o.position.address));
@@ -638,6 +649,17 @@ impl Controller {
     /// All locomotives stand as in the beginning again.
     pub fn forget_directions(&mut self) {
         self.memory.facing.clear();
+        self.forget_whereabouts(None);
+    }
+
+    fn offered(&self) -> impl Iterator<Item = u16> + '_ {
+        self.memory.offers.iter().map(|o| o.position.address)
+    }
+
+    /// Does its place from the last run wait for the user?
+    pub(super) fn is_offered(&self, address: u16) -> bool {
+        let mut offers = self.memory.offers.iter();
+        offers.any(|o| o.position.address == address && !self.is_home(&o.position))
     }
 
     pub(super) fn positions_json(&self) -> String {

@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright-core');
 const [lang = 'en', ...only] = process.argv.slice(2);
-const TOOLS = fileURLToPath(new URL('.', import.meta.url)), ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const HERE = `${ROOT}/target/promo`, OUT = `${ROOT}/docs/images/${lang}`;
 const SCENES = ['intro', 'stops', 'timetable', 'send', 'route', 'hand', 'looks', 'draw', 'decoder', 'end'];
 const I = ['en', 'cs', 'de'].indexOf(lang), PORT = 8180 + I, URL_ = `http://127.0.0.1:${PORT}/`;
@@ -43,15 +43,18 @@ async function open(look = 'jop') {
   fs.rmSync(home, {recursive:true, force:true}); fs.mkdirSync(home, {recursive:true});
   // the example with its names in one language, as the program itself saves it
   const names = (k, v) => typeof v === 'string' && v.split('|').length === 3 ? v.split('|')[I] : v;
-  fs.writeFileSync(plan, JSON.stringify(JSON.parse(fs.readFileSync(`${ROOT}/src/example.json`, 'utf8'), names)));
+  const example = JSON.parse(fs.readFileSync(`${ROOT}/src/example.json`, 'utf8'), names);
+  // without the coupled locomotive the list fits under the plan
+  example.locomotives = example.locomotives.filter(l => l.address !== 6); example.locomotives.forEach(l => delete l.helpers);
+  fs.writeFileSync(plan, JSON.stringify(example));
   fs.mkdirSync(`${home}/plan.pictures`);
-  for (const f of fs.readdirSync(TOOLS).filter(f => f.endsWith('.png'))) fs.copyFileSync(`${TOOLS}/${f}`, `${home}/plan.pictures/${f}`);
+  fs.cpSync(`${ROOT}/src/example.pictures`, `${home}/plan.pictures`, {recursive:true});
   server = spawn(`${ROOT}/target/debug/hradlo`, ['--simulator', '--no-window', '--language', lang, '--port', `${PORT}`, '--plan', plan], {env:{...process.env, HOME:home}, stdio:'ignore'});
   await wait(1200);
   browser = await chromium.launch({channel:'chrome', headless:true, args:[`--window-size=${W},${H + 200}`]});
   page = await (await browser.newContext({viewport:{width:W, height:H}, locale:lang})).newPage();
   page.on('pageerror', e => console.log('page:', e.message));
-  await page.context().addCookies([{name:'look', value:look, url:URL_}, {name:'sizes', value:'262-0-0-0', url:URL_}, {name:'sounds', value:'off', url:URL_}]);
+  await page.context().addCookies([{name:'look', value:look, url:URL_}, {name:'sizes', value:'300-0-0-0', url:URL_}, {name:'sounds', value:'off', url:URL_}]);
   await page.route('**/*', async r => {
     const u = new URL(r.request().url());
     if (u.pathname === '/stage') return r.fulfill({contentType:'text/html', body:stage});
@@ -82,7 +85,7 @@ async function move(x, y, ms = 650) {
   at = [x, y];
 }
 const middle = async s => { const r = await app.evaluate(s => { const e = sectionViews.find(v => v.u.sensor === s).g.querySelector('.hit'), q = e.getPointAtLength(e.getTotalLength() / 2).matrixTransform(e.getScreenCTM()); return [q.x, q.y]; }, s); return [r[0] * Z, r[1] * Z + BAR]; };
-const place = async js => { if (typeof js === 'number') return middle(js); const r = await app.evaluate(`(() => { const r = (${js}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`); return [r[0] * Z, r[1] * Z + BAR]; };
+const place = async js => { if (typeof js === 'number') return middle(js); const r = await app.evaluate(`(() => { const e = ${js}; e.scrollIntoView({block:'nearest', inline:'nearest'}); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`); return [r[0] * Z, r[1] * Z + BAR]; };
 async function click(js, ms) {
   const [x, y] = await place(js); await move(x, y, ms); await wait(120);
   page.evaluate(([x, y]) => { const r = document.querySelector('#ring'); r.style.left = x + 'px'; r.style.top = y + 'px'; r.animate([{opacity:1, transform:'scale(.3)'}, {opacity:0, transform:'scale(1.15)'}], {duration:450}); }, [x, y]);
@@ -173,7 +176,7 @@ try {
       await property('button', 'Turn the diverging|Otočit odbočku|Abzweigenden Strang'); await wait(700);
       await tool('Track|Kolej|Gleis'); await draw([250, 400], [290, 480], [680, 480]);
       await page.keyboard.press('Enter'); await wait(600);
-      await property('label', 'Dead end|Kusá kolej|Stumpfgleis'); await wait(700); await draw([500, 250]); await wait(1900);
+      await property('label', 'Dead end|Kusá kolej|Stumpfgleis'); await wait(700); await draw([900, 280]); await wait(1900);
     });
     await close(); await open();
     await caption(say('Set up locomotives <em>without digging through tables</em>', 'Nastavte lokomotivu <em>bez hledání v tabulkách</em>', 'Loks einstellen, <em>ohne Tabellen zu wälzen</em>')); await wait(500);
@@ -204,7 +207,7 @@ async function pictures() {
   await open(); await clean();
   for (const a of [3, 4, 5]) { await app.evaluate(`${row(a, 'toggle')}.click()`); await wait(1500); }
   await app.addStyleTag({content:'header,#panels,.bottom,#zoom{display:none!important}'}); await wait(11000);
-  for (const l of ['jop', 'desk', 'estw', 'iecc']) { await app.evaluate(l => setLook(l), l); await wait(900); await shot(l, {x:0, y:BAR + 40, width:W, height:1000}, 1800); }
+  for (const l of ['jop', 'desk', 'estw', 'iecc']) { await app.evaluate(l => setLook(l), l); await wait(900); await shot(l, {x:0, y:BAR + 230, width:W, height:620}, 1800); }
   await close(); await open(); await clean();
   await app.evaluate(`${row(4, 'send')}.click()`); await wait(800); await page.mouse.click(...await middle(10)); await wait(1600);
   await shot('send', {x:300, y:BAR, width:1620, height:1080}, 1500);

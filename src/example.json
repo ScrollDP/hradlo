@@ -5,17 +5,31 @@
     {"sensor": 1, "name": "South 1|Jih 1|Süd 1", "lines": [[[330, 400], [670, 400]]]},
     {"sensor": 2, "name": "South 2|Jih 2|Süd 2", "lines": [[[280, 380], [290, 360], [710, 360], [720, 380]]]},
     {"sensor": 3, "name": "South 3|Jih 3|Süd 3", "lines": [[[310, 420], [320, 440], [680, 440], [690, 420]]]},
+    {"sensor": 12, "name": "Engine shed|Depo|Lokschuppen", "lines": [[[310, 180], [320, 200], [470, 200], [500, 240], [520, 240]]], "dead_end": true},
     {"sensor": 4, "name": "South, west throat|Jih, západní zhlaví|Süd, Westkopf", "lines": [[[240, 400], [330, 400]], [[270, 400], [280, 380]], [[300, 400], [310, 420]]]},
-    {"sensor": 5, "name": "South, east throat|Jih, východní zhlaví|Süd, Ostkopf", "lines": [[[670, 400], [760, 400]], [[730, 400], [720, 380]], [[700, 400], [690, 420]]]},
-    {"sensor": 6, "name": "East line, south part|Východní trať, jižní část|Oststrecke, Südteil", "lines": [[[760, 400], [860, 400], [900, 320], [900, 280]]]},
-    {"sensor": 7, "name": "East line, north part|Východní trať, severní část|Oststrecke, Nordteil", "lines": [[[900, 280], [900, 240], [860, 160], [760, 160]]]},
+    {"sensor": 5, "name": "South, east throat|Jih, východní zhlaví|Süd, Ostkopf", "lines": [[[670, 400], [820, 400]], [[730, 400], [720, 380]], [[700, 400], [690, 420]], [[790, 400], [800, 380]]]},
+    {"sensor": 6, "name": "East line, south part|Východní trať, jižní část|Oststrecke, Südteil", "lines": [[[1540, 400], [1590, 400], [1630, 320], [1630, 280]]]},
+    {"sensor": 7, "name": "East line, north part|Východní trať, severní část|Oststrecke, Nordteil", "lines": [[[1630, 280], [1630, 240], [1590, 160], [1210, 160]]]},
     {"sensor": 8, "name": "North, east throat|Sever, východní zhlaví|Nord, Ostkopf", "lines": [[[690, 160], [760, 160]], [[730, 160], [720, 140]]]},
     {"sensor": 9, "name": "North 1|Sever 1|Nord 1", "lines": [[[330, 160], [690, 160]]]},
     {"sensor": 10, "name": "North 2|Sever 2|Nord 2", "lines": [[[280, 140], [290, 120], [710, 120], [720, 140]]]},
     {"sensor": 11, "name": "North, west throat|Sever, západní zhlaví|Nord, Westkopf", "lines": [[[240, 160], [330, 160]], [[270, 160], [280, 140]], [[300, 160], [310, 180]]]},
-    {"sensor": 12, "name": "Engine shed|Depo|Lokschuppen", "lines": [[[310, 180], [320, 200], [520, 200]]], "dead_end": true},
-    {"sensor": 13, "name": "West line, north part|Západní trať, severní část|Weststrecke, Nordteil", "lines": [[[100, 280], [100, 240], [140, 160], [240, 160]]]},
-    {"sensor": 14, "name": "West line, south part|Západní trať, jižní část|Weststrecke, Südteil", "lines": [[[100, 280], [100, 320], [140, 400], [240, 400]]]}
+    {"sensor": 13, "name": "West line, north part|Západní trať, severní část|Weststrecke, Nordteil", "lines": [[[100, 280], [100, 240], [140, 160], [240, 160]]], "length": 180},
+    {"sensor": 14, "name": "West line, south part|Západní trať, jižní část|Weststrecke, Südteil", "lines": [[[100, 280], [100, 320], [140, 400], [240, 400]]], "length": 180},
+    {"sensor": 15, "name": "Double track 1, west part|Dvojkolejná trať 1, západní část|Zweigleisige Strecke 1, Westteil", "lines": [[[820, 400], [940, 400]]]},
+    {"sensor": 16, "name": "Double track 2, west part|Dvojkolejná trať 2, západní část|Zweigleisige Strecke 2, Westteil", "lines": [[[800, 380], [810, 360], [940, 360]]]},
+    {"sensor": 24, "name": "Double track 1, east part|Dvojkolejná trať 1, východní část|Zweigleisige Strecke 1, Ostteil", "lines": [[[940, 400], [1060, 400]]]},
+    {"sensor": 25, "name": "Double track 2, east part|Dvojkolejná trať 2, východní část|Zweigleisige Strecke 2, Ostteil", "lines": [[[940, 360], [1070, 360], [1080, 380]]]},
+    {"sensor": 17, "name": "East, west throat|Východ, západní zhlaví|Ost, Westkopf", "lines": [[[1060, 400], [1210, 400]], [[1090, 400], [1080, 380]], [[1120, 400], [1130, 420]], [[1150, 400], [1160, 380]], [[1180, 400], [1190, 420]]]},
+    {"sensor": 18, "name": "East 1|Východ 1|Ost 1", "lines": [[[1210, 400], [1450, 400]]]},
+    {"sensor": 19, "name": "East 2|Východ 2|Ost 2", "lines": [[[1160, 380], [1170, 360], [1490, 360], [1500, 380]]]},
+    {"sensor": 20, "name": "East 3|Východ 3|Ost 3", "lines": [[[1190, 420], [1200, 440], [1460, 440], [1470, 420]]]},
+    {"sensor": 21, "name": "Goods yard|Nákladiště|Ladegleis", "lines": [[[1130, 420], [1160, 480], [1400, 480]]], "dead_end": true},
+    {"sensor": 22, "name": "East, east throat|Východ, východní zhlaví|Ost, Ostkopf", "lines": [[[1450, 400], [1540, 400]], [[1510, 400], [1500, 380]], [[1480, 400], [1470, 420]]]},
+    {"sensor": 23, "name": "North line|Severní trať|Nordstrecke", "lines": [[[1210, 160], [760, 160]]], "length": 240},
+    {"sensor": 26, "name": "Shed, stall 1|Depo, stání 1|Lokschuppen, Stand 1", "lines": [[[594.64, 220], [629, 200], [710, 200]]], "dead_end": true},
+    {"sensor": 27, "name": "Shed, stall 2|Depo, stání 2|Lokschuppen, Stand 2", "lines": [[[600, 240], [710, 240]]], "dead_end": true},
+    {"sensor": 28, "name": "Shed, stall 3|Depo, stání 3|Lokschuppen, Stand 3", "lines": [[[594.64, 260], [629, 280], [710, 280]]], "dead_end": true}
   ],
   "switches": [
     {"address": 1, "name": "Switch 1|Výhybka 1|Weiche 1", "symbols": [{"x": 270, "y": 400, "right": true, "down": false}], "sensors": [4]},
@@ -24,13 +38,20 @@
     {"address": 4, "name": "Switch 4|Výhybka 4|Weiche 4", "symbols": [{"x": 730, "y": 400, "right": false, "down": false}], "sensors": [5]},
     {"address": 5, "name": "Switch 5|Výhybka 5|Weiche 5", "symbols": [{"x": 730, "y": 160, "right": false, "down": false}], "sensors": [8]},
     {"address": 6, "name": "Switch 6|Výhybka 6|Weiche 6", "symbols": [{"x": 270, "y": 160, "right": true, "down": false}], "sensors": [11]},
-    {"address": 7, "name": "Switch 7|Výhybka 7|Weiche 7", "symbols": [{"x": 300, "y": 160, "right": true, "down": true}], "sensors": [11]}
+    {"address": 7, "name": "Switch 7|Výhybka 7|Weiche 7", "symbols": [{"x": 300, "y": 160, "right": true, "down": true}], "sensors": [11]},
+    {"address": 8, "name": "Switch 8|Výhybka 8|Weiche 8", "symbols": [{"x": 790, "y": 400, "right": true, "down": false}], "sensors": [5], "fast": true},
+    {"address": 9, "name": "Switch 9|Výhybka 9|Weiche 9", "symbols": [{"x": 1090, "y": 400, "right": false, "down": false}], "sensors": [17], "fast": true},
+    {"address": 10, "name": "Switch 10|Výhybka 10|Weiche 10", "symbols": [{"x": 1120, "y": 400, "right": true, "down": true}], "sensors": [17]},
+    {"address": 11, "name": "Switch 11|Výhybka 11|Weiche 11", "symbols": [{"x": 1150, "y": 400, "right": true, "down": false}], "sensors": [17]},
+    {"address": 12, "name": "Switch 12|Výhybka 12|Weiche 12", "symbols": [{"x": 1180, "y": 400, "right": true, "down": true}], "sensors": [17]},
+    {"address": 13, "name": "Switch 13|Výhybka 13|Weiche 13", "symbols": [{"x": 1480, "y": 400, "right": false, "down": true}], "sensors": [22]},
+    {"address": 14, "name": "Switch 14|Výhybka 14|Weiche 14", "symbols": [{"x": 1510, "y": 400, "right": false, "down": false}], "sensors": [22]}
   ],
   "signals": [
     {"name": "S-W", "x": 240, "y": 400, "left": false, "shunting": false, "stop": [101, false], "proceed": {"clear": [101, true], "caution": [102, true], "40_clear": [102, false], "40_caution": [103, true], "shunting": [103, false]}},
-    {"name": "S-E", "x": 760, "y": 400, "left": true, "shunting": false, "stop": [104, false], "proceed": {"clear": [104, true], "caution": [105, true], "40_clear": [105, false], "40_caution": [106, true], "shunting": [106, false]}},
+    {"name": "S-E", "x": 820, "y": 400, "left": true, "shunting": false, "stop": [104, false], "proceed": {"clear": [104, true], "caution": [105, true], "40_clear": [105, false], "40_caution": [106, true], "shunting": [106, false]}},
     {"name": "S-1W", "x": 351, "y": 400, "left": true, "shunting": false, "stop": [107, false], "proceed": {"clear": [107, true], "caution": [108, true], "shunting": [108, false]}},
-    {"name": "S-1E", "x": 649, "y": 400, "left": false, "shunting": false, "stop": [109, false], "proceed": {"clear": [109, true], "caution": [110, true], "shunting": [110, false]}},
+    {"name": "S-1E", "x": 649, "y": 400, "left": false, "shunting": false, "stop": [109, false], "proceed": {"clear": [109, true], "caution": [110, true], "60_clear": [134, false], "60_caution": [134, true], "shunting": [110, false]}},
     {"name": "S-2W", "x": 311, "y": 360, "left": true, "shunting": false, "stop": [111, false], "proceed": {"40_clear": [111, true], "40_caution": [112, true], "shunting": [112, false]}},
     {"name": "S-2E", "x": 689, "y": 360, "left": false, "shunting": false, "stop": [113, false], "proceed": {"40_clear": [113, true], "40_caution": [114, true], "shunting": [114, false]}},
     {"name": "S-3W", "x": 341, "y": 440, "left": true, "shunting": false, "stop": [115, false], "proceed": {"40_clear": [115, true], "40_caution": [116, true], "shunting": [116, false]}},
@@ -41,7 +62,18 @@
     {"name": "N-1E", "x": 669, "y": 160, "left": false, "shunting": false, "stop": [127, false], "proceed": {"clear": [127, true], "caution": [128, true], "shunting": [128, false]}},
     {"name": "N-2W", "x": 311, "y": 120, "left": true, "shunting": false, "stop": [129, false], "proceed": {"40_clear": [129, true], "40_caution": [130, true], "shunting": [130, false]}},
     {"name": "N-2E", "x": 689, "y": 120, "left": false, "shunting": false, "stop": [131, false], "proceed": {"40_clear": [131, true], "40_caution": [132, true], "shunting": [132, false]}},
-    {"name": "N-D", "x": 341, "y": 200, "left": true, "shunting": true, "stop": [133, false], "proceed": {"shunting": [133, true]}}
+    {"name": "N-D", "x": 341, "y": 200, "left": true, "shunting": true, "stop": [133, false], "proceed": {"shunting": [133, true]}},
+    {"name": "S-E2", "x": 831, "y": 360, "left": true, "shunting": false, "stop": [135, false], "proceed": {"40_clear": [135, true], "40_caution": [136, true], "60_clear": [163, true], "60_caution": [163, false], "shunting": [136, false]}},
+    {"name": "E-W", "x": 1060, "y": 400, "left": false, "shunting": false, "stop": [137, false], "proceed": {"clear": [137, true], "caution": [138, true], "40_clear": [138, false], "40_caution": [139, true], "shunting": [139, false]}},
+    {"name": "E-W2", "x": 1049, "y": 360, "left": false, "shunting": false, "stop": [140, false], "proceed": {"40_clear": [140, true], "40_caution": [141, true], "60_clear": [164, true], "60_caution": [164, false], "shunting": [141, false]}},
+    {"name": "E-E", "x": 1540, "y": 400, "left": true, "shunting": false, "stop": [142, false], "proceed": {"clear": [142, true], "caution": [143, true], "40_clear": [143, false], "40_caution": [144, true], "shunting": [144, false]}},
+    {"name": "E-1W", "x": 1231, "y": 400, "left": true, "shunting": false, "stop": [145, false], "proceed": {"clear": [145, true], "caution": [146, true], "60_clear": [146, false], "60_caution": [147, true], "shunting": [147, false]}},
+    {"name": "E-1E", "x": 1429, "y": 400, "left": false, "shunting": false, "stop": [148, false], "proceed": {"clear": [148, true], "caution": [149, true], "shunting": [149, false]}},
+    {"name": "E-2W", "x": 1191, "y": 360, "left": true, "shunting": false, "stop": [150, false], "proceed": {"40_clear": [150, true], "40_caution": [151, true], "shunting": [151, false]}},
+    {"name": "E-2E", "x": 1469, "y": 360, "left": false, "shunting": false, "stop": [152, false], "proceed": {"40_clear": [152, true], "40_caution": [153, true], "shunting": [153, false]}},
+    {"name": "E-3W", "x": 1221, "y": 440, "left": true, "shunting": false, "stop": [154, false], "proceed": {"40_clear": [154, true], "40_caution": [155, true], "shunting": [155, false]}},
+    {"name": "E-3E", "x": 1439, "y": 440, "left": false, "shunting": false, "stop": [156, false], "proceed": {"40_clear": [156, true], "40_caution": [157, true], "shunting": [157, false]}},
+    {"name": "E-4W", "x": 1181, "y": 480, "left": true, "shunting": false, "stop": [158, false], "proceed": {"40_clear": [158, true], "40_caution": [159, true], "shunting": [159, false]}}
   ],
   "labels": [
     {"x": 500, "y": 320, "text": "SOUTH|JIH|SÜD", "kind": "station"},
@@ -51,17 +83,60 @@
     {"x": 500, "y": 440, "text": "3", "kind": "track"},
     {"x": 500, "y": 160, "text": "1", "kind": "track"},
     {"x": 500, "y": 120, "text": "2", "kind": "track"},
-    {"x": 420, "y": 200, "text": "D", "kind": "track"}
+    {"x": 420, "y": 200, "text": "D", "kind": "track"},
+    {"x": 670, "y": 200, "text": "D1", "kind": "track"},
+    {"x": 670, "y": 240, "text": "D2", "kind": "track"},
+    {"x": 670, "y": 280, "text": "D3", "kind": "track"},
+    {"x": 1330, "y": 320, "text": "EAST|VÝCHOD|OST", "kind": "station"},
+    {"x": 1330, "y": 400, "text": "1", "kind": "track"},
+    {"x": 1330, "y": 360, "text": "2", "kind": "track"},
+    {"x": 1330, "y": 440, "text": "3", "kind": "track"},
+    {"x": 1280, "y": 480, "text": "N", "kind": "track"}
+  ],
+  "lights": [
+    {"address": 221, "name": "Street lamps|Pouliční lampy|Straßenlampen", "on": 1080, "off": 390},
+    {"address": 222, "name": "Station North|Stanice Sever|Bahnhof Nord"},
+    {"address": 223, "name": "Engine shed|Depo|Lokschuppen"},
+    {"address": 224, "name": "Goods yard|Nákladiště|Ladegleis"}
   ],
   "locomotives": [
-    {"address": 3, "name": "Express|Rychlík|Schnellzug", "functions": ["Lights|Světla|Licht", "Engine sound|Zvuk motoru|Motorgeräusch", "Horn|Houkačka|Horn", "Whistle|Píšťala|Pfeife", "", "", "", "", ""]},
-    {"address": 4, "name": "Local train|Osobní vlak|Personenzug", "functions": ["Lights|Světla|Licht", "Engine sound|Zvuk motoru|Motorgeräusch", "Horn|Houkačka|Horn", "Whistle|Píšťala|Pfeife", "", "", "", "", ""]},
-    {"address": 5, "name": "Freight train|Nákladní vlak|Güterzug", "functions": ["Lights|Světla|Licht", "Engine sound|Zvuk motoru|Motorgeräusch", "Horn|Houkačka|Horn", "Whistle|Píšťala|Pfeife", "", "", "", "", ""]},
+    {"address": 3, "name": "Express|Rychlík|Schnellzug", "train_number": "701", "functions": ["Lights|Světla|Licht", "Engine sound|Zvuk motoru|Motorgeräusch", "Horn|Houkačka|Horn", "Whistle|Píšťala|Pfeife", "", "", "", "", "", "Announcement|Hlášení|Durchsage", "Cab light|Světlo v kabině|Führerstandslicht"]},
+    {"address": 4, "name": "Local train|Osobní vlak|Personenzug", "train_number": "4205", "functions": ["Lights|Světla|Licht", "Engine sound|Zvuk motoru|Motorgeräusch", "Horn|Houkačka|Horn", "Whistle|Píšťala|Pfeife", "", "", "", "", ""]},
+    {"address": 5, "name": "Freight train|Nákladní vlak|Güterzug", "train_number": "60310", "functions": ["Lights|Světla|Licht", "Engine sound|Zvuk motoru|Motorgeräusch", "Horn|Houkačka|Horn", "Whistle|Píšťala|Pfeife", "", "", "", "", ""], "helpers": [{"address": 6, "functions": true}]},
+    {"address": 6, "name": "Banking engine|Postrk|Schiebelok", "functions": ["Lights|Světla|Licht", "Engine sound|Zvuk motoru|Motorgeräusch", "Horn|Houkačka|Horn", "Whistle|Píšťala|Pfeife", "", "", "", "", ""]},
+    {"address": 8, "name": "Railbus|Motoráček|Schienenbus", "train_number": "8114", "functions": ["Lights|Světla|Licht", "Engine sound|Zvuk motoru|Motorgeräusch", "Horn|Houkačka|Horn", "Whistle|Píšťala|Pfeife", "", "", "", "", ""]},
     {"address": 14, "name": "Shunter|Posunovačka|Rangierlok", "functions": ["Lights|Světla|Licht", "Engine sound|Zvuk motoru|Motorgeräusch", "Horn|Houkačka|Horn", "Whistle|Píšťala|Pfeife", "", "", "", "", ""]}
   ],
+  "wagons": [
+    {"address": 60, "name": "Dining car|Jídelní vůz|Speisewagen", "functions": ["Lights|Osvětlení|Licht", "Table lamps|Stolní lampičky|Tischlampen", "", "", "", "", "", "", ""], "locomotive": 3, "automatic": [0]}
+  ],
   "trains": [
-    {"address": 3, "stops": [{"tracks": [{"sensor": 1, "time": 6}], "departure": "right", "wait": 10}, {"tracks": [{"sensor": 9, "time": 6}, {"sensor": 10, "time": 7}], "departure": "left", "wait": 8}], "forward": true, "station_speed": 40, "line_speed": 80, "functions": [0], "give_way": 0},
-    {"address": 4, "stops": [{"tracks": [{"sensor": 2, "time": 7}], "departure": "left", "wait": 10}, {"tracks": [{"sensor": 10, "time": 7}, {"sensor": 9, "time": 6}], "departure": "right", "wait": 12}], "forward": true, "station_speed": 40, "line_speed": 60, "functions": [0], "give_way": 0},
-    {"address": 5, "stops": [{"tracks": [{"sensor": 3, "time": 7}], "departure": "right", "wait": 15}, {"tracks": [{"sensor": 9, "time": 7}, {"sensor": 10, "time": 8}], "departure": "left", "wait": 5}], "forward": true, "station_speed": 35, "line_speed": 50, "functions": [0], "give_way": 5}
+    {"address": 3, "stops": [{"tracks": [{"sensor": 1, "time": 6}], "departure": "right", "wait": 10}, {"tracks": [{"sensor": 18, "time": 6}, {"sensor": 19, "time": 7}], "departure": "right", "wait": 8, "departs": 389}, {"tracks": [{"sensor": 9, "time": 6}, {"sensor": 10, "time": 7}], "departure": "left", "wait": 8, "departs": 397}], "forward": true, "station_speed": 40, "line_speed": 80, "functions": [0], "give_way": 0},
+    {"address": 4, "stops": [{"tracks": [{"sensor": 2, "time": 7}], "departure": "left", "wait": 10}, {"tracks": [{"sensor": 10, "time": 7}, {"sensor": 9, "time": 6}], "departure": "right", "wait": 12}, {"tracks": [{"sensor": 19, "time": 7}, {"sensor": 18, "time": 6}], "departure": "left", "wait": 10, "departs": 393}], "forward": true, "station_speed": 40, "line_speed": 60, "functions": [0], "give_way": 0},
+    {"address": 5, "stops": [{"tracks": [{"sensor": 3, "time": 7}], "departure": "right", "wait": 15}, {"tracks": [{"sensor": 21, "time": 7}], "departure": "left", "wait": 20}], "forward": true, "station_speed": 35, "line_speed": 50, "functions": [0], "give_way": 5},
+    {"address": 8, "stops": [{"tracks": [{"sensor": 20, "time": 7}], "departure": "right", "wait": 10, "departs": 370}, {"tracks": [{"sensor": 10, "time": 7}, {"sensor": 9, "time": 6}], "departure": "right", "wait": 12}], "forward": true, "station_speed": 40, "line_speed": 60, "functions": [0], "give_way": 5}
+  ],
+  "panels": [
+    {"name": "South|Jih|Süd", "x": 220, "y": 300, "width": 630, "height": 160},
+    {"name": "North|Sever|Nord", "x": 220, "y": 60, "width": 560, "height": 240},
+    {"name": "East|Východ|Ost", "x": 1030, "y": 300, "width": 530, "height": 200},
+    {"name": "Engine shed|Depo|Lokschuppen", "x": 290, "y": 175, "width": 440, "height": 125}
+  ],
+  "rules": [
+    {"name": "All lamps on|Rozsvítit všechny lampy|Alle Lampen ein", "when": {"kind": "button"}, "steps": [{"kind": "light", "address": 221, "on": true}, {"kind": "light", "address": 222, "on": true}, {"kind": "light", "address": 223, "on": true}, {"kind": "light", "address": 224, "on": true}]},
+    {"name": "Evening in the North|Večer na Severu|Abend in Nord", "when": {"kind": "occupied", "sensor": 9}, "train": 3, "from": 1080, "to": 390, "steps": [{"kind": "light", "address": 222, "on": true}, {"kind": "wait", "seconds": 2}, {"kind": "function", "function": 9, "on": true}, {"kind": "wait", "seconds": 1}, {"kind": "function", "function": 9, "on": false}]},
+    {"name": "Horn before the East|Houkání před Východem|Pfeifen vor Ost", "when": {"kind": "occupied", "sensor": 6}, "steps": [{"kind": "function", "function": 2, "on": true}, {"kind": "wait", "seconds": 1}, {"kind": "function", "function": 2, "on": false}]},
+    {"name": "Goods yard: lamps on|Nákladiště: rozsvítit|Ladegleis: Licht ein", "when": {"kind": "occupied", "sensor": 21}, "steps": [{"kind": "light", "address": 224, "on": true}]},
+    {"name": "Goods yard: lamps off|Nákladiště: zhasnout|Ladegleis: Licht aus", "when": {"kind": "free", "sensor": 21}, "steps": [{"kind": "light", "address": 224, "on": false}]},
+    {"name": "Light at the engine shed|Světlo u depa|Licht am Lokschuppen", "when": {"kind": "switch", "address": 7, "straight": false}, "steps": [{"kind": "light", "address": 223, "on": true}]},
+    {"name": "Morning in the North|Ráno na Severu|Morgen in Nord", "when": {"kind": "time", "minute": 390}, "steps": [{"kind": "light", "address": 222, "on": false}, {"kind": "notice", "text": "The day shift begins|Začíná denní směna|Die Tagschicht beginnt"}]}
+  ],
+  "turntables": [
+    {"name": "Turntable|Točna|Drehscheibe", "x": 560, "y": 240, "radius": 40, "sensor": 29, "time": 8, "half_turn": [162, true], "tracks": [
+      {"name": "Shed track|Kolej D|Gleis D", "x": 520, "y": 240, "command": [160, true]},
+      {"name": "Stall 1|Stání 1|Stand 1", "x": 594.64, "y": 220, "command": [160, false]},
+      {"name": "Stall 2|Stání 2|Stand 2", "x": 600, "y": 240, "command": [161, true]},
+      {"name": "Stall 3|Stání 3|Stand 3", "x": 594.64, "y": 260, "command": [161, false]}
+    ]}
   ]
 }

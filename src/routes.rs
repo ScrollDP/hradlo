@@ -1217,6 +1217,16 @@ impl Tracks {
             .filter(move |s| self.edges[s.0].section == to)
     }
 
+    /// Sections that touch this one, whichever way the switches are set.
+    pub fn next_sections(&self, section: usize) -> BTreeSet<usize> {
+        let edges = (0..self.edges.len()).filter(|&i| self.edges[i].section == section);
+        let steps = edges.flat_map(|i| [(i, true), (i, false)]);
+        let next = steps
+            .flat_map(|s| self.next(s))
+            .map(|x| self.section_at(x.0 .0));
+        next.filter(|&s| s != section).collect()
+    }
+
     /// Is there a way from the step out of its section?
     fn leaves(&self, step: Step) -> bool {
         let section = self.section_at(step.0);

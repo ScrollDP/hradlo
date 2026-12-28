@@ -13,6 +13,10 @@ Steuert schon ein anderes Hradlo die Anlage am selben LocoNet, zeigt das zweite 
 nur an. Sie können darin keine Befehle geben, und auch Stop funktioniert darin nicht. Das ändert
 sich nicht, wenn Sie das erste Hradlo beenden. Verbinden Sie sich neu, um die Anlage zu steuern.
 
+Nach dem Verbinden erhält das zweite Hradlo vom ersten den Zustand der Weichen, Signale und Melder.
+Das dauert einige Sekunden. Beide Programme brauchen Version 0.2.29 oder neuer. Mit einer älteren
+Version ist die Stellung einer Weiche unbekannt, bis sie gestellt wird.
+
 Das zweite Hradlo erkennt diese Programme und Systeme nicht:
 
 - andere Programme als Hradlo

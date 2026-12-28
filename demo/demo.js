@@ -8,9 +8,10 @@
   const folder = l => l === "en" ? base : `${base}${l}/`;
   const say = (english, czech, german) => ({cs:czech, de:german})[language] ?? english;
   const isBoard = /\/board\.html$/.test(location.pathname), realFetch = window.fetch.bind(window), realOpen = window.open.bind(window);
-  const pictures = {};                               // address -> URL of the picture
+  // address -> URL of the picture; those of the example until the visitor chooses others
+  const pictures = new Proxy({}, {get:(chosen, address) => chosen[address] ?? `${base}pictures/${String(address)}.png`});
   const encoder = new TextEncoder(), decoder = new TextDecoder();
-  let core, failed = false, lastPicture = 0;
+  let core, failed = false, lastPicture = 1;
 
   // --- the program
   /// The few things that the module wants from a system: time, random numbers, texts for the console

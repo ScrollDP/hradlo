@@ -81,7 +81,7 @@ If a sensor changes 10 times or more in one minute, Hradlo reports that it flick
 | `src/journey.rs` | finds the way of a train sent to a track |
 | `src/deadlock.rs` | keeps automatic trains from blocking each other |
 | `src/plan.rs` | editable layout plan |
-| `src/profiles.rs`, `src/example.json` | layouts of the user in their folders; the example for the first start |
+| `src/profiles.rs`, `src/example.json`, `src/example.pictures` | layouts of the user in their folders; the example for the first start with the icons of its locomotives |
 | `src/settings.rs` | what is remembered apart from the layouts, for example the language |
 | `src/updates.rs` | new versions from the releases on GitHub |
 | `src/window.rs` | application window |
@@ -102,6 +102,7 @@ If a sensor changes 10 times or more in one minute, Hradlo reports that it flick
 | `src/web/intro.js` | the logo after the start of the program |
 | `src/web/sounds.js` | sounds of the panel |
 | `src/turntables.rs`, `src/controller/turntables.rs`, `src/web/turntables.js` | turntables and traversers: in the plan, moving the bridge, on the panel and in the editor |
+| `src/controller/whereabouts.rs` | where locomotives driven by hand are, only for their names on the plan |
 | `src/controller/peers.rs` | search for another Hradlo at the same command station; the second one only watches |
 | `src/web/panels.js` | tabs above the plan with its parts |
 | `src/looks.rs`, `src/web/looks.css` | looks of the plan by real control panels; their colors and shapes, except the JOP |

@@ -11,6 +11,31 @@ Lokomotiva může mít číslo svého vlaku, například „Os 3712“:
 Plánek a odjezdová tabule pak ukazují toto číslo místo jména. Seznam lokomotiv a ovladač ukazují
 jméno i číslo. Hlášky používají jméno lokomotivy.
 
+## Kde lokomotiva stojí
+
+Snímač hlásí, že je kolej obsazená. Nehlásí, která lokomotiva na ní je. Řekněte proto Hradlu, kde
+lokomotiva stojí:
+
+1. Klikněte v řádku lokomotivy na „…“ a potom na „Kde stojí…“.
+2. Klikněte v plánku na kolej.
+
+Plánek pak na této koleji ukazuje jméno lokomotivy. Když lokomotivu řídíte ručně, jméno se s ní
+posouvá do dalších úseků. Posune se i na točnu, která má snímač.
+
+U vlaku na výchozí koleji jeho jízdního řádu to dělat nemusíte. V automatickém provozu zná Hradlo
+polohu každého vlaku.
+
+Otazník za jménem znamená, že si Hradlo není jisté. Například:
+
+- Vedle stejného úseku jely dvě lokomotivy najednou.
+- Snímač lokomotivu nevidí déle než 4 sekundy.
+- Hradlo bylo zavřené a lokomotiva teď může stát jinde.
+
+Polohu opravíte stejnými dvěma kroky. Když jste lokomotivu sundali z kolejiště, klikněte místo na
+kolej na „Není na kolejišti“.
+
+Jméno je jen pro vaši informaci. Jízdní cesty a automatický provoz se řídí snímači.
+
 ## Více lokomotiv v jednom vlaku
 
 K lokomotivě můžete přivěsit další. Klikněte v jejím řádku na „…“ a potom na „Upravit lokomotivu“.

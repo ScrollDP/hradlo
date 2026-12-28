@@ -6,7 +6,7 @@ use crate::tr;
 use std::time::{Duration, Instant};
 
 use super::{json_list, Controller};
-use crate::turntables::Place;
+use crate::turntables::{Place, TableTrack};
 
 /// The bridge of one table.
 #[derive(Clone, Copy, Default)]
@@ -52,7 +52,7 @@ impl Controller {
         if t.sensor.is_some_and(|s| self.not_free(now, s).is_none()) {
             return None;
         }
-        let Some((track, _)) = self.bridges[table].place else {
+        if self.bridges[table].place.is_none() {
             return Some(
                 pick(
                     "nobody knows where the bridge stands",
@@ -61,9 +61,8 @@ impl Controller {
                 )
                 .into(),
             );
-        };
-        let ends = std::iter::once(track).chain(t.opposite(track));
-        ends.map(|i| &t.tracks[i]).find_map(|k| {
+        }
+        self.bridge_ends(table).find_map(|k| {
             let section = self.plan.section_ending_at(k.x, k.y)?;
             let section = self.tracks.section(section)?;
             if let Some(a) = self.owned_by_other(section, None) {
@@ -83,6 +82,32 @@ impl Controller {
                 k.name
             ))
         })
+    }
+
+    /// The tracks to which the bridge leads.
+    fn bridge_ends(&self, table: usize) -> impl Iterator<Item = &TableTrack> {
+        let t = &self.plan.turntables[table];
+        let place = self.bridges[table].place.map(|(track, _)| track);
+        let ends = place.into_iter().chain(place.and_then(|k| t.opposite(k)));
+        ends.map(|i| &t.tracks[i])
+    }
+
+    /// Sections from which a train can get onto the bridge now. When nobody knows where it
+    /// stands, all that end at the table.
+    pub(super) fn at_bridge(&self, now: Instant, table: usize) -> Vec<usize> {
+        let b = &self.bridges[table];
+        let section = |k: &TableTrack| {
+            let section = self.plan.section_ending_at(k.x, k.y)?;
+            self.tracks.section(section)
+        };
+        match b.place {
+            _ if b.moves(now) => vec![],
+            Some(_) => self.bridge_ends(table).filter_map(section).collect(),
+            None => {
+                let all = self.plan.turntables[table].tracks.iter();
+                all.filter_map(section).collect()
+            }
+        }
     }
 
     pub(super) fn move_bridge(
@@ -217,12 +242,12 @@ mod tests {
         z.receive(&crate::encode::switch(13, true, true));
         z.run(6.0);
         assert_eq!(bridge(&z), serde_json::json!([1, true, false]));
-        // the bridge is elsewhere, so the locomotive falls into the pit
+        // the bridge is elsewhere, so the locomotive stops in front of the pit
         z.s.receive(&crate::encode::switch(11, true, true));
         z.command(&format!("acquire {a}")).unwrap();
         z.run(6.0);
         z.command(&format!("speed {a} 60")).unwrap();
         z.run(20.0);
-        assert!(z.s.trains[0].crashed);
+        assert_eq!(z.s.trains[0].stuck, Some(true));
     }
 }

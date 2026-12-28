@@ -6,21 +6,12 @@ import {createRequire} from 'node:module';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 const {chromium} = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright-core');
-const TOOLS = fileURLToPath(new URL('.', import.meta.url)), ROOT = fileURLToPath(new URL('../..', import.meta.url));
+const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const LANGUAGES = ['en', 'cs', 'de'], SCALE = 1.5, W = 1100, H = 740;
 const args = process.argv.slice(2), languages = args.filter(a => LANGUAGES.includes(a)), only = args.filter(a => !LANGUAGES.includes(a));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const asset = n => fs.readFileSync(`${ROOT}/${n}`, 'utf8');
 const VERSION = asset('Cargo.toml').match(/^version = "(.+)"/m)[1];
-
-// What the example does not have: a light, a wagon and a rule
-const MORE = {
-  lights:[{address:221, name:'Street lamps|Pouliční lampy|Straßenlampen', on:1080, off:360}, {address:222, name:'Station North|Stanice Sever|Bahnhof Nord'}],
-  wagons:[{address:60, name:'Dining car|Jídelní vůz|Speisewagen', functions:['Lights|Osvětlení|Licht', 'Table lamps|Stolní lampičky|Tischlampen', '', '', '', '', '', '', ''], locomotive:3, automatic:[0]}],
-  rules:[{name:'Evening in the North|Večer na Severu|Abend in Nord', when:{kind:'occupied', sensor:9}, train:3, from:1080, to:360,
-    steps:[{kind:'light', address:222, on:true}, {kind:'wait', seconds:2}, {kind:'function', function:2, on:true}, {kind:'wait', seconds:1}, {kind:'function', function:2, on:false}]},
-    {name:'All lamps|Všechny lampy|Alle Lampen', when:{kind:'button'}, steps:[{kind:'light', address:221, on:true}, {kind:'light', address:222, on:true}]}],
-};
 
 // What a new version brings, as src/updates.rs reads it from release_notes
 const NEWS = [[['heading', 'New'], ['item', 'Tracks without a sensor: the editor of the plan highlights each track that has no sensor number.'], ['item', 'Key R: it turns the selected switch, signal or track in the editor.'],
@@ -41,10 +32,10 @@ async function make(lang) {
   /// `change` changes the plan before the start
   async function open({height = H, sizes = '300-0-0-0', change = () => {}} = {}) {
     fs.rmSync(HOME, {recursive:true, force:true}); fs.mkdirSync(`${HOME}/plan.pictures`, {recursive:true});
-    const plan = JSON.parse(JSON.stringify({...JSON.parse(asset('src/example.json')), ...MORE}), inLanguage);
+    const plan = JSON.parse(asset('src/example.json'), inLanguage);
     change(plan);
     fs.writeFileSync(`${HOME}/plan.json`, JSON.stringify(plan));
-    for (const f of fs.readdirSync(TOOLS).filter(f => f.endsWith('.png'))) fs.copyFileSync(`${TOOLS}/${f}`, `${HOME}/plan.pictures/${f}`);
+    fs.cpSync(`${ROOT}/src/example.pictures`, `${HOME}/plan.pictures`, {recursive:true});
     server = spawn(`${ROOT}/target/debug/hradlo`, ['--simulator', '--no-window', '--language', lang, '--port', `${PORT}`, '--plan', `${HOME}/plan.json`], {env:{...process.env, HOME}, stdio:'ignore'});
     await wait(1200);
     page = await (await browser.newContext({viewport:{width:W, height}, deviceScaleFactor:SCALE, locale:lang})).newPage();
@@ -132,10 +123,10 @@ async function make(lang) {
     await run(`command('switch 3 0')`).catch(() => {}); await wait(700); await away(); await shot('question', ['.workspace']); await close();
   }
   if (wanted('sensors', 'lights', 'rules', 'rule', 'vehicle', 'wagon')) {
-    await open({height:1000, change:p => p.locomotives.find(l => l.address === 5).helpers = [{address:14, reversed:true}]});
+    await open({height:1000});
     for (const t of ['sensors', 'lights', 'rules']) { await run(`document.querySelector('#tab-${t}').click()`); await wait(500); await shot(t, [...(t === 'sensors' ? ['.locos'] : ['.locos .bar', '#list table'])]); }
     const dialog = async (name, code) => { await run(`${code}; document.activeElement.blur()`); await wait(700); await shot(name, ['#dialog']); await run(`document.querySelector('#dialog').close()`); };
-    await dialog('rule', 'editRule(0)'); await dialog('vehicle', 'editLoco(5)'); await dialog('wagon', 'editWagon(60)');
+    await dialog('rule', 'editRule(1)'); await dialog('vehicle', 'editLoco(5)'); await dialog('wagon', 'editWagon(60)');
     await close();
   }
   if (wanted('timetable')) {
@@ -143,25 +134,16 @@ async function make(lang) {
   }
   if (wanted('shunting')) {
     // the track next to it is free
-    await open({sizes:'150-0-0-330', change:p => { for (const k of ['trains', 'locomotives']) p[k] = p[k].filter(x => [3, 5].includes(x.address)); }}); await run('openJourney(3)'); await wait(500);
+    await open({sizes:'150-0-0-330', change:p => { for (const k of ['trains', 'locomotives']) p[k] = p[k].filter(x => [3, 5, 6].includes(x.address)); p.rules = []; }}); await run('openJourney(3)'); await wait(500);
     await run(`timetable.pick(plan.sections.findIndex(s => s.sensor === 2))`); await wait(2600); await away(); await shot('shunting', ['.workspace']); await close();
   }
   if (wanted('editor', 'turntable')) {
     await open({sizes:'150-0-0-300'}); await run(`document.querySelector('#edit').click()`); await wait(700);
     await run(`editor.setTool('select')`); await click(270, 400); await away(); await wait(400); await shot('editor', ['#tools', '.workspace']);
-    await run(`editor.setTool('turntable')`); await click(300, 280);
-    for (const line of [[[160, 280], [240, 280]], [[440, 280], [360, 280]], [[420, 240], [360, 260]]]) {
-      await run(`editor.setTool('track')`); for (const p of line) await click(...p);
-      await page.keyboard.press('Enter'); await wait(300);
-    }
-    // a finished plan, without anything in its check
-    await run(`editor.change(p => p.sections.filter(u => u.sensor === null).forEach((u, i) => Object.assign(u, {sensor:21 + i, dead_end:true})))`);
-    await run(`editor.setTool('select')`); await click(300, 280);
-    await run(`[...document.querySelectorAll('#properties button')].find(b => /^(Find the tracks|Najít koleje|Gleise)/.test(b.textContent)).click()`); await away(); await wait(400); await shot('turntable', ['.workspace']); await close();
+    await click(300, 280); await click(560, 222); await away(); await wait(400); await shot('turntable', ['.workspace']); await close();
   }
   if (wanted('board')) {
-    const at = [365, 372, 380, 391, 368, 384]; let i = 0;
-    await open({change:p => p.trains.forEach(t => t.stops.forEach(s => s.departs = at[i++]))}); await row(3, 'toggle'); await row(4, 'toggle'); await row(5, 'toggle'); await wait(1500);
+    await open(); await row(3, 'toggle'); await row(4, 'toggle'); await row(5, 'toggle'); await row(8, 'toggle'); await wait(1500);
     await page.setViewportSize({width:1000, height:520}); await page.goto(URL_ + 'board'); await wait(2500); await shot('board'); await close();
   }
   await browser.close();

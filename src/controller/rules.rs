@@ -407,7 +407,7 @@ mod tests {
                 ..rule(at(18 * 60 + 1), vec![light(false)])
             },
         ]);
-        z.command("clock-rate 60").unwrap();
+        z.r.clock.rate = 60;
         z.command("clock 18 30").unwrap();
         z.run(1.0);
         assert_eq!(shines(&z), None, "the time was only set");

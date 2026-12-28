@@ -2,7 +2,7 @@
 
 1. **Install Hradlo.** Download the package for your system. See [Installation and
    updates](installation.md).
-2. **Look at the example.** Start the **Simulator**. A small example with two stations opens. In the
+2. **Look at the example.** Start the **Simulator**. A small example with three stations opens. In the
    list of locomotives, click "Start timetable" for one train. The [guide on the
    right](application-guide.md) shows you all functions.
 3. **Draw your layout.** On the start screen, click "New…". Make a [profile](profiles.md) with an

@@ -12,6 +12,10 @@ Když už kolejiště na stejném LocoNetu řídí jiné Hradlo, druhé Hradlo k
 v něm dávat povely a nefunguje v něm ani Stop. To se nezmění, ani když první Hradlo ukončíte. Když
 chcete kolejiště řídit, připojte se znovu.
 
+Po připojení druhé Hradlo dostane od prvního stav výhybek, návěstidel a snímačů. Trvá to několik
+sekund. Oba programy musí mít verzi 0.2.29 nebo novější. Se starší verzí má výhybka neznámou polohu,
+dokud se nepřestaví.
+
 Druhé Hradlo nepozná tyto programy a systémy:
 
 - jiné programy než Hradlo

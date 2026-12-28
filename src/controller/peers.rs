@@ -6,18 +6,26 @@
 //! command stations only pass on. Older versions and other programs do not answer. Other
 //! systems than LocoNet have no such messages, so nobody is looked for there. The program
 //! that runs the simulator takes no part, another one can control its layout.
+//!
+//! The one that watches also asks the other one for positions of switches, aspects of signals
+//! and states of sensors. It believes them only until it hears about them from the layout.
+//! Signals without an address stay unknown there.
 
 use std::collections::hash_map::RandomState;
+use std::collections::BTreeSet;
 use std::hash::{BuildHasher, Hasher};
 use std::time::{Duration, Instant};
 
 use super::{Controller, Queued};
-use crate::encode;
+use crate::encode::{self, PeerState};
 use crate::lang::pick;
+use crate::signals::Aspect;
 
 /// How long an answer is waited for, and when the question is repeated.
 const WAIT: Duration = Duration::from_millis(900);
 const REPEAT: Duration = Duration::from_millis(400);
+/// Between two messages with the state of the layout.
+const SPACING: Duration = Duration::from_millis(40);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Role {
@@ -86,7 +94,7 @@ impl Controller {
 
     pub(super) fn look_for_peers(&mut self, now: Instant) {
         if self.watches() {
-            return;
+            return self.ask_for_state(now);
         }
         if self.state.bridged || self.simulator {
             self.peers.role = Role::Control;
@@ -121,6 +129,9 @@ impl Controller {
     }
 
     pub(super) fn peer_heard(&mut self, now: Instant, message: &[u8]) {
+        if let Some(state) = encode::read_peer_state(message) {
+            return self.state_heard(now, state);
+        }
         let Some((controls, held, id)) = encode::read_peer(message) else {
             return;
         };
@@ -152,6 +163,83 @@ impl Controller {
             "Kolejiště řídí jiné Hradlo, tady ho jde jen sledovat",
             "Ein anderes Hradlo steuert die Anlage, hier können Sie nur zusehen",
         ));
+        self.ask_for_state(now);
+    }
+
+    /// LocoNet has no question about switches and signals, only the program that has set them
+    /// knows. Older versions do not answer.
+    fn ask_for_state(&mut self, now: Instant) {
+        let data = encode::peer_wants_state(self.peers.id);
+        self.queue.push_back(Queued {
+            not_before: now,
+            data,
+            urgent: false,
+            repeat: false,
+        });
+    }
+
+    fn state_heard(&mut self, now: Instant, state: PeerState) {
+        if self.state.bridged || self.simulator {
+            return;
+        }
+        match state {
+            PeerState::Wanted(id) if id != self.peers.id && self.in_control() => {
+                self.tell_state(now);
+            }
+            // what has been heard from the layout itself is newer
+            PeerState::Outputs(all) if self.watches() => {
+                for command in all {
+                    for (i, n) in self.plan.signals.iter().enumerate() {
+                        if let (false, Some(a)) =
+                            (self.aspects.contains_key(&i), n.aspect_of(command, None))
+                        {
+                            self.aspects.insert(i, a);
+                        }
+                    }
+                    let known = &mut self.state.switches;
+                    known.entry(command.0).or_insert(command.1);
+                }
+            }
+            PeerState::Sensors(all) if self.watches() => {
+                for (address, occupied) in all {
+                    let known = self.state.sensors.get(&address);
+                    if known.is_none_or(|s| s.occupied.is_none()) {
+                        self.state.sensors.entry(address).or_default().occupied = Some(occupied);
+                        self.note_sensor(now, address, occupied);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Slowly and behind everything else, so that no command has to wait for it.
+    fn tell_state(&mut self, now: Instant) {
+        let signals = self.plan.signals.iter();
+        let used: BTreeSet<u16> = signals
+            .flat_map(|n| Aspect::ALL.into_iter().filter_map(|a| n.command(a)))
+            .map(|c| c.0)
+            .collect();
+        let switches = self.state.switches.iter().map(|(a, p)| (*a, *p));
+        let mut outputs: Vec<(u16, bool)> = switches.filter(|c| !used.contains(&c.0)).collect();
+        let shown = self.aspects.iter();
+        outputs.extend(shown.filter_map(|(i, a)| self.plan.signals.get(*i)?.command(*a)));
+        let sensors = self.state.sensors.iter();
+        let sensors: Vec<(u16, bool)> = sensors
+            .filter_map(|(a, s)| Some((*a, s.occupied?)))
+            .collect();
+        self.queue
+            .retain(|p| !matches!(encode::read_peer_state(&p.data), Some(s) if !matches!(s, PeerState::Wanted(_))));
+        let mut all = encode::peer_state(true, &sensors);
+        all.extend(encode::peer_state(false, &outputs));
+        for (i, data) in all.into_iter().enumerate() {
+            self.queue.push_back(Queued {
+                not_before: now + SPACING * i as u32,
+                data,
+                urgent: false,
+                repeat: false,
+            });
+        }
     }
 
     /// May the message be sent? While watching only questions, answers to them and stops of
@@ -172,6 +260,7 @@ mod tests {
     use std::time::SystemTime;
 
     use super::*;
+    use crate::controller::positions::Positions;
     use crate::controller::tests::line;
     use crate::lbserver::Event;
     use crate::plan::Plan;
@@ -232,6 +321,13 @@ mod tests {
         }
     }
 
+    /// Nothing goes on LocoNet about signals without an address.
+    fn with_address(c: &Controller) -> Vec<(usize, Aspect)> {
+        let all = c.aspects.iter().map(|(i, a)| (*i, *a));
+        all.filter(|(i, a)| c.plan.signals[*i].command(*a).is_some())
+            .collect()
+    }
+
     #[test]
     fn the_second_one_only_watches() {
         let mut z = Shared::new();
@@ -247,6 +343,13 @@ mod tests {
         let b = z.add();
         z.run(15.0);
         assert!(z.all[b].watches() && z.all[a].in_control());
+        // it has heard no command for them, only the other one has told it
+        let [x, y] = [a, b].map(|i| &z.all[i]);
+        assert_eq!(y.state.switches.get(&200), x.state.switches.get(&200));
+        assert!(x.state.switches.contains_key(&200));
+        assert_eq!(x.aspects.len(), x.plan.signals.len());
+        assert_eq!(with_address(y), with_address(x));
+        assert!(with_address(y).len() > 20);
         for text in [
             "stop",
             "power 0",
@@ -303,6 +406,48 @@ mod tests {
             let watch = z.all.iter().filter(|c| c.watches()).count();
             assert_eq!((control, watch), (1, 2));
         }
+    }
+
+    #[test]
+    fn what_the_watching_one_knows() {
+        let mut z = Shared::new();
+        let a = z.add();
+        z.run(1.0);
+        z.command(a, "switch 200 1 1").unwrap();
+        z.command(a, "switch 201 0 1").unwrap();
+        // it remembers something else from its last run
+        let b = z.add();
+        let switches = [(200, false), (201, false), (202, false)].into();
+        z.all[b].set_positions(Positions {
+            switches,
+            ..Positions::default()
+        });
+        assert!(z.all[b].last_switches().count() > 0);
+        z.run(6.0);
+        let shown = |z: &Shared, i: usize| z.all[i].state.switches.clone();
+        assert_eq!(shown(&z, b).get(&200), shown(&z, a).get(&200));
+        // it would be a guess, somebody else moves them
+        assert_eq!(z.all[b].last_switches().count(), 0);
+
+        // later it hears the commands themselves
+        z.command(a, "switch 200 0 1").unwrap();
+        assert_eq!(shown(&z, b), shown(&z, a));
+        // it misses a command without the connection, and then it asks again
+        z.all[b].handle_event(SystemTime::now(), z.now, &Event::Disconnected("x".into()));
+        let mut alone = z.all.remove(b);
+        z.command(a, "switch 200 1 1").unwrap();
+        alone.handle_event(SystemTime::now(), z.now, &Event::Connected);
+        z.all.push(alone);
+        z.run(6.0);
+        assert_eq!(shown(&z, b).get(&200), shown(&z, a).get(&200));
+        assert_eq!(with_address(&z.all[b]), with_address(&z.all[a]));
+
+        // a silent detector does not matter, the other one knows
+        z.all[b].state.sensors.get_mut(&1).unwrap().occupied = None;
+        z.all[b].ask_for_state(z.now);
+        z.run(3.0);
+        let known = |i: usize| z.all[i].state.sensors[&1].occupied;
+        assert_eq!((known(b), known(b).is_some()), (known(a), true));
     }
 
     /// The one in control does not lose it by a short loss of the connection.

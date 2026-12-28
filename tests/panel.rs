@@ -513,7 +513,7 @@ fn model_time_and_departures() {
         assert!(since.elapsed().as_secs() < 5, "{o}");
         sleep(Duration::from_millis(100));
     }
-    for wrong in ["clock 24 0", "clock 5 60", "clock-rate 0", "clock-rate 101"] {
+    for wrong in ["clock 24 0", "clock 5 60", "clock-rate 0", "clock-rate 11"] {
         let o = p.command(wrong);
         assert!(!o.starts_with("HTTP/1.1 200"), "{wrong}: {o}");
     }

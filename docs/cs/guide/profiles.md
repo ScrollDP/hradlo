@@ -2,7 +2,7 @@
 
 Hradlo neobsahuje žádné vlastní kolejiště. Každé kolejiště je profil ve vlastní složce ve vašem
 počítači. Profil vybíráte na úvodní obrazovce. Při prvním spuštění vytvoří Hradlo malou ukázku se
-dvěma stanicemi a třemi vlaky.
+třemi stanicemi a čtyřmi vlaky.
 
 Nový profil založíte tlačítkem „Nový…“. Každý profil má vlastní název. Nový profil začíná jednou z
 těchto možností:

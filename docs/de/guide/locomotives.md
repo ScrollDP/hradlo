@@ -11,6 +11,33 @@ Eine Lok kann die Nummer ihres Zuges haben, zum Beispiel „Os 3712“:
 Gleisplan und Abfahrtstafel zeigen dann diese Nummer statt des Namens. Die Liste der Loks und der
 Fahrregler zeigen den Namen und die Nummer. Meldungen verwenden den Namen der Lok.
 
+## Wo eine Lok steht
+
+Ein Melder meldet, dass ein Gleis besetzt ist. Er meldet nicht, welche Lok dort steht. Geben Sie
+Hradlo daher an, wo die Lok steht:
+
+1. Klicken Sie in der Zeile der Lok auf „…“ und dann auf „Wo sie steht…“.
+2. Klicken Sie im Gleisplan auf das Gleis.
+
+Der Gleisplan zeigt dann auf diesem Gleis den Namen der Lok. Wenn Sie die Lok von Hand steuern,
+wandert der Name mit ihr in die nächsten Abschnitte. Er wandert auch auf eine Drehscheibe mit einem
+Melder.
+
+Für einen Zug auf dem Heimatgleis seines Fahrplans ist das nicht nötig. Im Automatikbetrieb kennt
+Hradlo den Standort jedes Zuges.
+
+Ein Fragezeichen hinter dem Namen bedeutet, dass Hradlo nicht sicher ist. Beispiele:
+
+- Zwei Loks fuhren gleichzeitig neben demselben Abschnitt.
+- Der Melder sieht die Lok länger als 4 Sekunden nicht.
+- Hradlo war geschlossen, und die Lok steht jetzt vielleicht woanders.
+
+Führen Sie die beiden Schritte noch einmal aus, um den Standort zu berichtigen. Haben Sie die Lok
+von der Anlage genommen, klicken Sie statt auf das Gleis auf „Nicht auf der Anlage“.
+
+Der Name dient nur Ihrer Information. Fahrstraßen und Automatikbetrieb richten sich nach den
+Meldern.
+
 ## Mehrere Loks in einem Zug
 
 Sie können weitere Loks an eine Lok kuppeln. Klicken Sie in ihrer Zeile auf „…“ und dann auf „Lok

@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 
 use chrono::Local;
 
+use crate::pictures::Pictures;
 use crate::plan::{self, Plan};
 use crate::transfer::{self, Bundle};
 use crate::{lang, settings, tr};
@@ -59,6 +60,17 @@ pub fn example() -> Plan {
     translate(&mut plan);
     serde_json::from_value(plan).expect("a valid example")
 }
+
+/// Icons of the locomotives and the wagon of the example, by their addresses.
+pub const EXAMPLE_PICTURES: [(u16, &[u8]); 7] = [
+    (3, include_bytes!("example.pictures/3.png")),
+    (4, include_bytes!("example.pictures/4.png")),
+    (5, include_bytes!("example.pictures/5.png")),
+    (6, include_bytes!("example.pictures/6.png")),
+    (8, include_bytes!("example.pictures/8.png")),
+    (14, include_bytes!("example.pictures/14.png")),
+    (60, include_bytes!("example.pictures/60.png")),
+];
 
 /// "Naše kolejiště" -> "nase-kolejiste"; usable as a folder in every system.
 fn folder_name(name: &str) -> String {
@@ -220,9 +232,16 @@ impl Profiles {
             })?;
         }
         if self.list().is_empty() {
-            self.create(&example())?;
+            self.create_example(&example())?;
         }
         Ok(())
+    }
+
+    /// The example with the icons of its locomotives.
+    fn create_example(&self, plan: &Plan) -> Result<(), String> {
+        let pictures = Pictures::of(&self.file(&self.create(plan)?));
+        let mut all = EXAMPLE_PICTURES.iter();
+        all.try_for_each(|(address, png)| pictures.save(*address, png))
     }
 
     /// Moves layout.json and the files next to it. The plan goes last, so that an
@@ -428,21 +447,23 @@ pub fn request(profiles: &Profiles, json: &str) -> Result<(), String> {
             "kein Profil ist ausgewählt"
         ))
     };
-    let named = |mut plan: Plan| {
+    let named = |mut plan: Plan| -> Result<Plan, String> {
         // a file has a name of its own
         if !name.is_empty() {
             profiles.check_name(&name, None)?;
             plan.name = name.clone();
         }
-        profiles.create(&plan).map(|_| ())
+        Ok(plan)
     };
     match text("do").as_str() {
         "choose" => profiles.choose(&profiles.find(&text("id"))?),
-        "example" => named(example()),
-        "empty" => named(Plan::default()),
+        "example" => profiles.create_example(&named(example())?),
+        "empty" => profiles.create(&named(Plan::default())?).map(|_| ()),
         "file" => match Bundle::read(&text("text")) {
             Some(bundle) => profiles.unpack(&bundle?, &name).map(|_| ()),
-            None => named(Plan::from_json(&text("text"))?),
+            None => profiles
+                .create(&named(Plan::from_json(&text("text"))?)?)
+                .map(|_| ()),
         },
         "export" => {
             let id = current()?;
@@ -540,6 +561,14 @@ mod tests {
         f.0.prepare().unwrap();
         assert_eq!(f.names(), ["Example"]);
         assert_eq!(f.0.chosen().as_deref(), Some("example"));
+        // every locomotive and wagon has its icon
+        let pictures = Pictures::of(&f.0.file("example")).list();
+        let plan = example();
+        let wagons = plan.wagons.iter().map(|w| w.address);
+        let mut addresses: Vec<u16> = plan.locomotives.iter().map(|l| l.address).collect();
+        addresses.extend(wagons);
+        addresses.sort_unstable();
+        assert_eq!(pictures.into_keys().collect::<Vec<_>>(), addresses);
         f.0.prepare().unwrap();
         assert_eq!(f.names().len(), 1);
     }

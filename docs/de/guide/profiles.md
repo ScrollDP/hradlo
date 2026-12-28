@@ -2,7 +2,7 @@
 
 Hradlo enthält keine eigene Anlage. Jede Anlage ist ein Profil in einem eigenen Ordner auf Ihrem
 Computer. Sie wählen das Profil auf dem Startbildschirm. Beim ersten Start erstellt Hradlo ein
-kleines Beispiel mit zwei Bahnhöfen und drei Zügen.
+kleines Beispiel mit drei Bahnhöfen und vier Zügen.
 
 Klicken Sie auf „Neu…“, um ein neues Profil anzulegen. Jedes Profil hat einen eigenen Namen. Ein
 neues Profil beginnt mit einer dieser Möglichkeiten:

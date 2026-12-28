@@ -157,6 +157,67 @@ pub fn read_peer(b: &[u8]) -> Option<(bool, bool, u64)> {
     Some((b[6] == 0x12, b[7] != 0, id))
 }
 
+/// What one Hradlo tells another that only watches.
+#[derive(Clone, Debug, PartialEq)]
+pub enum PeerState {
+    /// "Tell me what you know", from the program with this number.
+    Wanted(u64),
+    /// Last commands for outputs as they were sent: address and straight.
+    Outputs(Vec<(u16, bool)>),
+    /// Sensors: address and occupied.
+    Sensors(Vec<(u16, bool)>),
+}
+
+/// So many outputs or sensors fit into one message.
+const PEER_ITEMS: usize = 3;
+
+pub fn peer_wants_state(id: u64) -> Vec<u8> {
+    let mut b = peer(false, false, id);
+    b.pop();
+    b[6] = 0x13;
+    with_checksum(&b)
+}
+
+/// They change nothing: command stations pass them on and only another Hradlo reads them.
+pub fn peer_state(sensors: bool, items: &[(u16, bool)]) -> Vec<Vec<u8>> {
+    let messages = items.chunks(PEER_ITEMS).map(|items| {
+        let mut data = vec![items.len() as u8];
+        for i in 0..PEER_ITEMS {
+            let (address, on) = items.get(i).copied().unwrap_or_default();
+            let n = address << 1 | u16::from(on);
+            data.extend([(n >> 7) as u8 & 0x7F, n as u8 & 0x7F]);
+        }
+        let mut b = PEER.to_vec();
+        b.push(0x14 + u8::from(sensors));
+        b.extend(&data[..3]);
+        b.push(0);
+        b.extend(&data[3..]);
+        with_checksum(&b)
+    });
+    messages.collect()
+}
+
+pub fn read_peer_state(b: &[u8]) -> Option<PeerState> {
+    if b.len() != 16 || b[..6] != PEER {
+        return None;
+    }
+    if b[6] == 0x13 {
+        let id = [b[8], b[9], b[11], b[12], b[13]];
+        let id = id.iter().fold(0, |n, &x| n << 7 | u64::from(x));
+        return Some(PeerState::Wanted(id));
+    }
+    let data = [b[8], b[9], b[11], b[12], b[13], b[14]];
+    let items = data.chunks(2).take(b[7].into()).map(|x| {
+        let n = u16::from(x[0]) << 7 | u16::from(x[1]);
+        (n >> 1, n & 1 == 1)
+    });
+    match b[6] {
+        0x14 => Some(PeerState::Outputs(items.collect())),
+        0x15 => Some(PeerState::Sensors(items.collect())),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -248,6 +309,28 @@ mod tests {
             assert!(b[1..].iter().all(|x| x & 0x80 == 0));
             assert!(crate::loconet::decode(&b).is_ok());
             assert_eq!(read_peer(&b), Some((controls, held, id)));
+        }
+        let wanted = peer_wants_state(PEER_IDS - 5);
+        assert_eq!(read_peer(&wanted), None);
+        let id = PeerState::Wanted(PEER_IDS - 5);
+        assert_eq!(read_peer_state(&wanted), Some(id));
+        assert_eq!(read_peer_state(&peer(true, true, 1)), None);
+        let items = [(1, true), (2048, false), (4096, true), (200, false)];
+        for sensors in [false, true] {
+            let all = peer_state(sensors, &items);
+            assert_eq!(all.len(), 2);
+            let mut read = vec![];
+            for b in &all {
+                assert_eq!((b.len(), read_peer(b)), (16, None));
+                assert!(b[1..].iter().all(|x| x & 0x80 == 0));
+                assert!(crate::loconet::decode(b).is_ok());
+                match (sensors, read_peer_state(b)) {
+                    (false, Some(PeerState::Outputs(x))) => read.extend(x),
+                    (true, Some(PeerState::Sensors(x))) => read.extend(x),
+                    other => panic!("{other:?}"),
+                }
+            }
+            assert_eq!(read, items);
         }
         // a message of somebody else
         let other = [0xE5, 0x10, 0x50, 1, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0];

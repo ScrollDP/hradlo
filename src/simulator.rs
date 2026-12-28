@@ -56,6 +56,9 @@ pub struct Train {
     speed: f64,
     forward: bool,
     pub crashed: bool,
+    /// It has come to the end of the track in this direction. It can go back, or try again
+    /// after it has been stopped.
+    pub stuck: Option<bool>,
 }
 
 impl Train {
@@ -556,6 +559,7 @@ impl World {
                 speed: 0.0,
                 forward: v.forward,
                 crashed: false,
+                stuck: None,
             });
         }
         trains.retain(|v| self.plan.leader_of(v.address).is_none());
@@ -630,6 +634,7 @@ impl World {
             speed: 0.0,
             forward: true,
             crashed: false,
+            stuck: None,
         })
     }
 
@@ -668,6 +673,22 @@ impl World {
     }
 
     /// Which train is in the section.
+    /// Trains that stand on one track: address, sensor and whether the front points left.
+    pub fn places(&self) -> Vec<(u16, u16, bool)> {
+        let standing = self.trains.iter().filter(|v| v.speed == 0.0);
+        let places = standing.filter_map(|v| {
+            let mut sections = v.way.iter().map(|s| self.tracks.section_at(s.0));
+            let section = sections.next()?;
+            let whole = sections.all(|s| s == section);
+            let sensor = self.plan.sections[section].sensor.filter(|_| whole)?;
+            let ends = |i: usize| self.tracks.ends(v.way[i]);
+            let ([from, _], [_, to]) = (ends(0), ends(v.way.len() - 1));
+            let runs_left = (to[0], to[1]) < (from[0], from[1]);
+            Some((v.address, sensor, runs_left == v.forward_plus))
+        });
+        places.collect()
+    }
+
     fn train_in(&self, section: usize) -> Option<usize> {
         let there = |v: &Train| v.way.iter().any(|s| self.tracks.section_at(s.0) == section);
         self.trains.iter().position(there)
@@ -972,7 +993,10 @@ impl World {
         let slot = self.slots.values().find(|s| s.address == v.address);
         let (r, forward) = slot.map_or((0, v.forward), |s| (s.speed, s.dirf & 0x20 == 0));
         let target = f64::from(r.saturating_sub(1)) / 126.0;
-        if !self.power || r == 1 || v.crashed {
+        if target == 0.0 || v.stuck.is_some_and(|f| f != forward) {
+            v.stuck = None;
+        }
+        if !self.power || r == 1 || v.crashed || v.stuck.is_some() {
             v.speed = 0.0;
         } else if forward != v.forward && v.speed > 0.0 {
             // the decoder brakes first and only then reverses
@@ -983,10 +1007,11 @@ impl World {
         }
         if v.speed > 0.0 {
             let distance = v.speed * v.mm_s * dt;
-            if let Err(accident) = self.advance(&mut v, distance) {
-                v.crashed = true;
+            if let Err((crashed, text)) = self.advance(&mut v, distance) {
+                v.crashed = crashed;
+                v.stuck = Some(v.forward).filter(|_| !crashed);
                 v.speed = 0.0;
-                self.notices.push(accident);
+                self.notices.push(text);
             }
         }
         self.trains.insert(i, v);
@@ -994,7 +1019,7 @@ impl World {
 
     /// Moves a train that has been taken off the layout. After an accident it stands
     /// exactly at the end of the track.
-    fn advance(&self, v: &mut Train, distance: f64) -> Result<(), String> {
+    fn advance(&self, v: &mut Train, distance: f64) -> Result<(), (bool, String)> {
         if v.forward == v.forward_plus {
             v.minus += distance;
             v.plus += distance;
@@ -1007,6 +1032,7 @@ impl World {
                 match self.ahead(v.address, last) {
                     Ok(next) => v.way.push(next),
                     Err(accident) => {
+                        v.minus -= v.plus - length;
                         v.plus = length;
                         return Err(accident);
                     }
@@ -1023,6 +1049,7 @@ impl World {
                 match self.ahead(v.address, turned(v.way[0])) {
                     Ok(next) => v.way.insert(0, turned(next)),
                     Err(accident) => {
+                        v.plus -= v.minus;
                         v.minus = 0.0;
                         return Err(accident);
                     }
@@ -1098,30 +1125,33 @@ impl World {
         None
     }
 
-    /// The next step of a train, or what happens to it there.
-    fn ahead(&self, address: u16, step: Step) -> Result<Step, String> {
+    /// The next step of a train, or what happens to it there and whether it is a collision.
+    fn ahead(&self, address: u16, step: Step) -> Result<Step, (bool, String)> {
         let here = self.tracks.section_at(step.0);
         let set = |a: u16| self.switches.get(&a).copied().unwrap_or(true);
         let next = self.over_bridge(step);
         let next = next.or_else(|| self.tracks.onward(step, &set));
         let Some(next) = next else {
             let place = self.plan.section_name(here);
-            return Err(tr!(
+            return Err((false, tr!(
                 "locomotive {address}: no track leads on from {place} (end of the track or a \
                  wrong switch)",
                 "lokomotiva {address}: dál nevede kolej, stojí v místě {place} (konec koleje \
                  nebo špatná výhybka)", "Lok {address}: Von {place} führt kein Gleis weiter (Gleisende oder falsch gestellte Weiche)"
-            ));
+            )));
         };
         let there = self.tracks.section_at(next.0);
         match self.train_in(there).filter(|_| there != here) {
             None => Ok(next),
             Some(other) => {
                 let (place, other) = (self.plan.section_name(there), self.trains[other].address);
-                Err(tr!(
-                    "Collision: locomotive {address} ran into locomotive {other} in {place}",
-                    "Srážka: lokomotiva {address} najela do lokomotivy {other} v místě {place}",
-                    "Zusammenstoß: Lok {address} ist in {place} auf Lok {other} aufgefahren"
+                Err((
+                    true,
+                    tr!(
+                        "Collision: locomotive {address} ran into locomotive {other} in {place}",
+                        "Srážka: lokomotiva {address} najela do lokomotivy {other} v místě {place}",
+                        "Zusammenstoß: Lok {address} ist in {place} auf Lok {other} aufgefahren"
+                    ),
                 ))
             }
         }
@@ -1367,6 +1397,40 @@ mod tests {
         assert_eq!(s.notices.len(), 1, "{:?}", s.notices);
         assert!(s.notices[0].starts_with("Collision"));
         assert!(train(&s, 11).crashed);
+    }
+
+    #[test]
+    fn leaves_the_end_of_a_track() {
+        let mut s = World::new(&crate::profiles::example());
+        let at_home = s.places();
+        assert!(at_home.contains(&(14, 12, false)), "{at_home:?}");
+        let length = |s: &World| {
+            let v = train(s, 14);
+            let passed = v.way[..v.way.len() - 1].iter();
+            passed.map(|&e| s.edge_length(e)).sum::<f64>() + v.plus - v.minus
+        };
+        let before = length(&s);
+        // the turntable does not lead there
+        for tries in 1..=2 {
+            drive(&mut s, 14, true, 60);
+            (0..400).for_each(|_| drop(s.step(0.05)));
+            assert_eq!(s.notices.len(), tries, "{:?}", s.notices);
+            assert_eq!(s.sensors_under(14), [12]);
+            drive(&mut s, 14, true, 0);
+            s.step(0.05);
+        }
+        drive(&mut s, 14, true, 60);
+        (0..400).for_each(|_| drop(s.step(0.05)));
+        assert!((length(&s) - before).abs() < 0.01);
+        // back, without stopping first
+        drive(&mut s, 14, false, 60);
+        for _ in 0..1200 {
+            s.step(0.05);
+            if !s.sensors_under(14).contains(&12) {
+                return;
+            }
+        }
+        panic!("it has not left: {:?}", s.notices);
     }
 
     #[test]

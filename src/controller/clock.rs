@@ -34,6 +34,9 @@ pub struct Clock {
     pub running: bool,
 }
 
+/// The fastest model time.
+pub(super) const MAX_RATE: u16 = 10;
+
 impl Default for Clock {
     fn default() -> Self {
         Clock {
@@ -45,10 +48,13 @@ impl Default for Clock {
 }
 
 impl Clock {
-    /// Stored values may be damaged.
+    /// Stored values may be damaged, and older versions allowed a faster clock.
     pub(super) fn checked(self) -> Self {
-        if self.time.is_finite() && self.time >= 0.0 && (1..=100).contains(&self.rate) {
-            self
+        if self.time.is_finite() && self.time >= 0.0 && self.rate >= 1 {
+            Clock {
+                rate: self.rate.min(MAX_RATE),
+                ..self
+            }
         } else {
             Clock::default()
         }
@@ -553,7 +559,7 @@ mod tests {
         assert_eq!(minute(z.r.clock.time), 360);
         assert!(!z.moving());
         z.command("clock-run 1").unwrap();
-        z.command("clock-rate 60").unwrap();
+        z.r.clock.rate = 60;
         z.run(2.0);
         assert_eq!(minute(z.r.clock.time), 362);
         // nobody is late after the change, the train waits for the next departure
@@ -561,6 +567,12 @@ mod tests {
         assert_eq!(z.train()["delay"], 0);
         assert_eq!(minute(z.starts()), 15 * 60 + 5);
         assert!(z.command("clock 24 0").is_err() && z.command("clock-rate 0").is_err());
+        assert!(z.command("clock-rate 11").is_err());
+        let old = Clock {
+            rate: 60,
+            ..z.r.clock
+        };
+        assert_eq!(old.checked().rate, MAX_RATE);
         // time does not run while the trains can not move
         z.command("pause").unwrap();
         let before = z.r.clock.time;
@@ -584,7 +596,7 @@ mod tests {
             [221, 222, 223].map(|a| light(&z, a)),
             [Some(true), Some(false), None]
         );
-        z.command("clock-rate 60").unwrap();
+        z.r.clock.rate = 60;
         z.run(6.0);
         assert_eq!([221, 222].map(|a| light(&z, a)), [Some(false), Some(false)]);
         z.run(5.0);

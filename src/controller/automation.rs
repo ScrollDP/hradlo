@@ -17,7 +17,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::time::Instant;
 
-use super::interlocking::{Check, Phase};
+use super::interlocking::{Check, Phase, RouteState};
 use super::positions::{Arrival, Position, Restored, Spot};
 use super::{json_list, text_json, Controller};
 use crate::deadlock::{Guard, Unit, Witness};
@@ -2132,6 +2132,37 @@ impl Controller {
         ))
     }
 
+    /// Where the train is, or was seen last.
+    fn section_of(&self, r: &Run) -> usize {
+        let route = self.route_state(r.lock);
+        let on_route = |x: &RouteState| x.visited > 0;
+        let place = r.place().section;
+        match &r.stage {
+            Stage::Acquiring | Stage::Resuming if r.resumed.is_some() || r.lock > 0 => {
+                route.map_or(place, |x| x.section)
+            }
+            Stage::Setting { .. } => r.origin().section,
+            Stage::Riding { .. } => {
+                let there = route.filter(on_route);
+                there.map_or(r.origin().section, |x| x.section)
+            }
+            Stage::Faulty(_) => match route {
+                Some(x) if on_route(&x) => x.section,
+                Some(_) => r.origin().section,
+                None => place,
+            },
+            _ => place,
+        }
+    }
+
+    /// The same, unless it may have been taken away.
+    pub(super) fn known_section(&self, r: &Run) -> Option<usize> {
+        let here = self.section_of(r);
+        let holds = self.auto.owners.get(&here) == Some(&r.address)
+            || self.route_train(here) == Some(r.address);
+        Some(here).filter(|_| holds || r.active())
+    }
+
     pub(super) fn automation_json(&self) -> String {
         let trains = json_list(self.auto.runs.values().map(|r| {
             let clock = self.auto.clock;
@@ -2143,13 +2174,9 @@ impl Controller {
                 }
             };
             let to = self.heading(r).unwrap_or_else(|| track(r.place().section));
-            // the next place where it stops
-            let mut here = r.place().section;
+            let here = self.section_of(r);
             let (stage, text) = match &r.stage {
                 Stage::Acquiring | Stage::Resuming if r.resumed.is_some() || r.lock > 0 => {
-                    if let Some(x) = self.route_state(r.lock) {
-                        here = x.section;
-                    }
                     ("waiting", tr!("stands, {}", "stojí, {}", "steht, {}", track(here)))
                 }
                 Stage::Acquiring | Stage::Resuming => ("waiting", tr!("getting ready", "připravuje se", "wird vorbereitet")),
@@ -2183,14 +2210,9 @@ impl Controller {
                     None => ("waiting", tr!("waiting, {to}: {}", "čeká, {to}: {}", "wartet, {to}: {}", r.reason)),
                 },
                 Stage::Setting { .. } => {
-                    here = r.origin().section;
                     ("riding", tr!("route is being set → {to}", "staví se cesta → {to}", "Fahrstraße wird eingestellt → {to}"))
                 }
                 Stage::Riding { .. } => {
-                    here = self
-                        .route_state(r.lock)
-                        .filter(|x| x.visited > 0)
-                        .map_or(r.origin().section, |x| x.section);
                     ("riding", tr!("moving → {to}", "jede → {to}", "fährt → {to}"))
                 }
                 Stage::Arriving { .. } => ("riding", tr!("stopping, {to}", "zastavuje, {to}", "hält an, {to}")),
@@ -2201,10 +2223,6 @@ impl Controller {
                     ("parked", format!("{what}, {to}{}", behind.unwrap_or_default()))
                 }
                 Stage::Faulty(why) => {
-                    if let Some(x) = self.route_state(r.lock) {
-                        let some = x.visited > 0;
-                        here = if some { x.section } else { r.origin().section };
-                    }
                     let text = match why.as_str() {
                         TAKEN => tr!("under manual control. When the line is free, release its sections", "v ručním řízení. Až bude trať volná, uvolněte jeho úseky", "in Handsteuerung. Geben Sie die Abschnitte frei, sobald die Strecke frei ist"),
                         _ => tr!("Fault: {}", "Porucha: {}", "Störung: {}", fault_text(why)),
@@ -2213,7 +2231,7 @@ impl Controller {
                 }
             };
             let owned = self.auto.owners.get(&here) == Some(&r.address);
-            let known = owned || r.active() || self.route_train(here) == Some(r.address);
+            let known = self.known_section(r).is_some();
             let still = matches!(
                 r.stage,
                 Stage::Standing { .. } | Stage::Asking { .. } | Stage::Parked
@@ -2380,7 +2398,7 @@ mod tests {
     }
 
     impl Bench {
-        fn report(&mut self, sensor: u16, occupied: bool) {
+        pub fn report(&mut self, sensor: u16, occupied: bool) {
             let i = sensor - 1;
             self.receive(&encode::with_checksum(&[
                 0xB2,
@@ -2465,6 +2483,26 @@ mod tests {
     #[test]
     fn example_layout_runs() {
         let plan = crate::profiles::example();
+        // by the clock everybody is on time once the traffic has settled
+        let mut z = Bench::on(plan.clone(), None);
+        z.run(5.0);
+        for t in &plan.trains {
+            z.command(&format!("train {} 1", t.address)).unwrap();
+        }
+        let mut rides = 0;
+        for i in 0..1800 {
+            z.run(1.0);
+            z.no_accident();
+            rides += z.departures();
+            let late = z.r.auto.runs.values().find(|r| i > 600 && r.delay > 3);
+            assert!(late.is_none(), "{:#}", z.state()["automation"]);
+        }
+        assert!(rides > 100, "{rides}");
+        assert!(z.r.departures_json().contains("8114"));
+        // the same without the clock, so that nobody rests
+        let mut plan = plan;
+        let stops = plan.trains.iter_mut().flat_map(|t| &mut t.stops);
+        stops.for_each(|s| s.departs = None);
         let t = crate::routes::Tracks::new(&plan);
         assert_eq!(t.problems, []);
         let mut z = Bench::on(plan.clone(), None);
@@ -2637,12 +2675,14 @@ mod tests {
                     z.command("resume").unwrap();
                 }
                 8 if by_clock => {
-                    let command = match x.below(4) {
-                        0 => format!("clock {} {}", x.below(24), x.below(60)),
-                        1 => format!("clock-rate {}", 5 + x.below(20)),
-                        _ => "clock-run 0".into(),
-                    };
-                    z.command(&command).unwrap();
+                    match x.below(4) {
+                        0 => z
+                            .command(&format!("clock {} {}", x.below(24), x.below(60)))
+                            .unwrap(),
+                        // also faster than a user can set it, so that there is more traffic
+                        1 => z.r.clock.rate = 5 + x.below(20) as u16,
+                        _ => z.command("clock-run 0").unwrap(),
+                    }
                     z.run(10.0);
                     z.command("clock-run 1").unwrap();
                 }
