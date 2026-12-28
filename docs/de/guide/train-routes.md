@@ -50,8 +50,8 @@ in Gleisplänen mit Signalen aus Version 0.2.24 und älter fahren die Züge von 
 
 ## Signalbegriffe
 
-Das Signal am Anfang einer Fahrstraße zeigt von selbst den richtigen Begriff des tschechischen
-Signalsystems:
+Das Signal am Anfang einer Fahrstraße zeigt von selbst den richtigen Begriff. Im Signalsystem
+der ČSD und SŽ ist das:
 
 | Nächstes Signal | Gerade | Über eine abzweigende Weiche |
 |---|---|---|
@@ -115,3 +115,53 @@ dieser Begriffe hat:
 - eine andere Geschwindigkeit als 40 und 60
 - ein wiederholter Begriff
 - Fahrt auf Sicht oder Zugfahrt erlaubt
+
+## Signalsysteme
+
+Ein neuer Gleisplan hat das Signalsystem „ČSD und SŽ, seit 1962“. So ändern Sie es:
+
+1. Öffnen Sie den Gleisplan zum Bearbeiten.
+2. Wählen Sie nichts aus.
+3. Wählen Sie das System in der Liste „Signalsystem“.
+4. Wählen Sie jedes Signal aus und tragen Sie die Befehle für seine Begriffe ein.
+
+Die Liste enthält diese Systeme:
+
+- „ČSD und SŽ, seit 1962“: die Lichtsignale der Bahnen in der Tschechoslowakei und in Tschechien
+- „DR, Hl-Signale“: die Lichtsignale der Deutschen Reichsbahn
+
+Die Änderung verschiebt nichts im Gleisplan. Gleise, Fahrstraßen und Fahrpläne bleiben gleich. Hradlo behält
+die Befehle für Begriffe, die beide Systeme haben. Es behält auch die anderen Befehle, verwendet sie aber
+nicht. Kehren Sie zum ersten System zurück, sind sie wieder da.
+
+Die Tabelle eines Signals enthält immer die Begriffe des gewählten Systems. Stellen Sie den Decoder auf
+dasselbe System ein. Tragen Sie dann die Adresse und die Stellung ein, die der Decoder für jeden Begriff hat.
+
+Das sind die wichtigsten Begriffe des Systems Hl. Die Zeile ist die Geschwindigkeit am Signal, die Spalte die
+Geschwindigkeit am nächsten Signal:
+
+| Geschwindigkeit | Höchstgeschwindigkeit | 100 km/h | 40 oder 60 km/h | Halt |
+|---|---|---|---|---|
+| Höchstgeschwindigkeit | Hl 1 | Hl 4 | Hl 7 | Hl 10 |
+| 100 km/h | Hl 2 | Hl 5 | Hl 8 | Hl 11 |
+| 60 km/h | Hl 3b | Hl 6b | Hl 9b | Hl 12b |
+| 40 km/h | Hl 3a | Hl 6a | Hl 9a | Hl 12a |
+
+Stellen Sie für jede Weiche 40, 60 oder 100 km/h ein. Eine niedrigere Geschwindigkeit als 40 erscheint als 40.
+Statt einer anderen Geschwindigkeit verwendet Hradlo die nächste niedrigere des Systems. Diese Begriffe können
+Sie nur von Hand einstellen: Zs 1 (Ersatzsignal) und Zs 7 (Fahrt auf Sicht).
+
+Hauptsignale Hl haben keine wiederholten Begriffe. Ist das nächste Signal näher als der Bremsweg, haken Sie es
+wie im System der ČSD und SŽ an. Das Signal davor kündigt es dann ebenfalls an.
+
+## Vorschriften
+
+Die Signalbegriffe und ihre Lampen richten sich nach diesen Vorschriften:
+
+- System der ČSD und SŽ: [SŽDC D1](https://profesis.ckait.cz/wp-content/uploads/2020/07/szdc-d1.pdf), die Betriebs- und Signalvorschrift mit den Änderungen 1 bis 4 (2018)
+- System Hl: [Richtlinie 301](https://www.dbinfrago.com/resource/blob/13699534/f8aa2f00d7c281a066d7846bbeb1e41a/Ril-301-INB-2027-data.pdf) der DB InfraGO, das Signalbuch, Modul 301.0103 (aus der DV 301 der Deutschen Reichsbahn)
+
+Die Bilder der Signale richten sich nach den Abbildungen in diesen Vorschriften. Sie zeigen die Anordnung der
+Lampen, die Schilder am Mast und die Geschwindigkeit des Blinkens.
+
+Hradlo ist für Modellbahnen. Es ersetzt diese Vorschriften nicht.

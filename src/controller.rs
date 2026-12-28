@@ -588,15 +588,16 @@ impl Controller {
                 straight,
                 active: true,
             } => {
+                let system = self.plan.signal_system;
                 for (i, n) in self.plan.signals.iter().enumerate() {
                     let asked = self.asked_aspects.get(&i).copied();
-                    if let Some(a) = n.aspect_of((address, straight), asked) {
+                    if let Some(a) = n.aspect_of(system, (address, straight), asked) {
                         self.aspects.insert(i, a);
                     }
                 }
                 for (i, d) in self.plan.distant_signals.iter().enumerate() {
                     let asked = self.asked_distant.get(&i).copied();
-                    if let Some(a) = d.aspect_of((address, straight), asked) {
+                    if let Some(a) = d.aspect_of(system, (address, straight), asked) {
                         self.distant_aspects.insert(i, a);
                     }
                 }
@@ -2655,6 +2656,98 @@ mod tests {
             .proceed
             .contains_key(&Aspect::CAUTION));
         assert_eq!(z.aspect("Sig-1-L"), "40_caution");
+    }
+
+    /// A decoder set for Hl gets exactly the command of the aspect that belongs to the route.
+    #[test]
+    fn commands_of_hl_signals() {
+        use crate::signals::Signalling;
+        let mut plan = Plan::test();
+        plan.signal_system = Signalling::Hl;
+        let ids = ["clear", "expect_100", "expect_40", "caution"];
+        let limits = ["", "100_", "60_", "40_"];
+        let find = |name: &str| plan.signals.iter().position(|n| n.name == name).unwrap();
+        let (entry, departure) = (find("Sig-3-F"), find("Sig-2-H"));
+        for (i, first) in [(entry, 1100), (departure, 1200)] {
+            let all = limits.iter().flat_map(|l| ids.map(|id| format!("{l}{id}")));
+            let all = all.map(|id| Aspect::from_id(&id).unwrap());
+            plan.signals[i].stop = Some((first, true));
+            plan.signals[i].proceed = (first + 1..)
+                .map(|a| (a, true))
+                .zip(all)
+                .map(|(c, a)| (a, c))
+                .collect();
+        }
+        let command = |plan: &Plan, i: usize, id: &str| {
+            plan.signals[i]
+                .command(Aspect::from_id(id).unwrap())
+                .unwrap()
+        };
+        for (speed, near, shown, before) in [
+            (None, false, "40_clear", "expect_40"),
+            (Some(60), false, "60_clear", "expect_40"),
+            (Some(80), false, "60_clear", "expect_40"),
+            (Some(100), false, "100_clear", "expect_100"),
+            (Some(160), true, "100_clear", "expect_100"),
+        ] {
+            for v in &mut plan.switches {
+                v.speed = speed;
+            }
+            plan.signals[departure].near = near;
+            let mut z = Bench::on(plan.clone(), None);
+            z.settle();
+            let mut z = emptied(z);
+            z.ready("Sig-3-F", 5);
+            assert_eq!(z.aspect("Sig-3-F"), "caution");
+            z.ready("Sig-2-H", 23);
+            assert_eq!(z.aspect("Sig-2-H"), shown);
+            assert_eq!(z.aspect("Sig-3-F"), before);
+            // the station has really got them
+            for (i, id) in [(departure, shown), (entry, before)] {
+                let (address, straight) = command(&plan, i, id);
+                let own = z.r.switch_command(address, straight, true);
+                assert!(z.sent.contains(&own), "{id}");
+            }
+        }
+    }
+
+    /// Hl has no repeated aspects, so the warning has to come one signal earlier.
+    #[test]
+    fn near_signals_in_hl() {
+        use crate::signals::{Limit, Signalling};
+        let mut plan = Plan::test();
+        plan.signal_system = Signalling::Hl;
+        for n in &mut plan.signals {
+            (n.stop, n.proceed) = (None, BTreeMap::new());
+        }
+        let i = plan.signals.iter().position(|n| n.name == "Sig-2-H");
+        for (near, before) in [(false, "clear"), (true, "caution")] {
+            plan.signals[i.unwrap()].near = near;
+            let mut r = Bench::on(plan.clone(), None).r;
+            r.aspects.insert(i.unwrap(), Aspect::CAUTION);
+            let next = r.announced_by(i);
+            let aspect = Aspect::main(Limit::None, next, false);
+            assert_eq!(aspect, Aspect::from_id(before).unwrap());
+        }
+    }
+
+    /// A distant signal added or changed in the editor counts at once.
+    #[test]
+    fn changed_distant_signals_count_at_once() {
+        use crate::plan::DistantSignal;
+        let plan = Plan::test();
+        let mut z = Bench::on(plan.clone(), None);
+        let main = plan.signals.iter().find(|n| n.name == "Sig-3-F").unwrap();
+        let mut changed = plan.clone();
+        changed.distant_signals.push(DistantSignal {
+            x: main.x + if main.left { 10.0 } else { -10.0 },
+            y: main.y,
+            left: main.left,
+            ..DistantSignal::default()
+        });
+        assert_eq!(z.r.tracks.main_signal(0), None);
+        z.r.set_plan(changed);
+        assert!(z.r.tracks.main_signal(0).is_some());
     }
 
     /// Speeds over the switches, and a next signal nearer than the braking distance.

@@ -365,7 +365,7 @@ function showRouteBar() {
   const targetName = u => u.name || (u.sensor === null ? say("the destination track", "cílovou kolej", "Zielgleis") : trackName(u.sensor));
   bar.replaceChildren(
     html("b", {textContent:n ? say(`Signal ${n.name}`, `Návěstidlo ${n.name}`, `Signal ${n.name}`) : sectionTitle(plan.sections[startTrack])}),
-    ...(n && state.aspects[start] ? [html("span", {className:"aspect"}, lamps(n, state.aspects[start]), aspectName(n, state.aspects[start]))] : []),
+    ...(n && state.aspects[start] ? [html("span", {className:"aspect"}, signalPicture(n, state.aspects[start], true), aspectName(n, state.aspects[start]))] : []),
     html("span", {textContent:asked ? say("which way?", "kterým směrem?", "in welche Richtung?") : waiting ? "" : shunts ? say("click the section where the train changes direction", "klikněte na úsek, kde vlak změní směr", "klicken Sie auf den Abschnitt, in dem der Zug die Richtung wechselt") : leads(false) ? say("click the destination track", "klikněte na cílovou kolej", "klicken Sie auf das Zielgleis") : say("no route leads from it", "nevede od něj žádná cesta", "von hier führt keine Fahrstraße")}),
     ...(asked ? asked.signals.map(s => button(capital((plan.signals[s].left ? SIDES[0] : SIDES[1])[1]), () => setRoute(asked.section, s))) : []),
     ...own.flatMap(l => [

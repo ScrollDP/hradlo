@@ -289,21 +289,21 @@ impl Controller {
     }
 
     fn describe_switch(&self, address: u16, straight: bool, active: bool) -> String {
-        let command = (address, straight);
+        let (command, system) = ((address, straight), self.plan.signal_system);
         let signals = &self.plan.signals;
         let signal = signals.iter().enumerate().find_map(|(i, n)| {
-            let aspect = n.aspect_of(command, self.asked_aspects.get(&i).copied())?;
+            let aspect = n.aspect_of(system, command, self.asked_aspects.get(&i).copied())?;
             Some(tr!(
                 "signal {}: {}",
                 "návěstidlo {}: {}",
                 "Signal {}: {}",
                 n.name,
-                aspect.name(n.shunting)
+                system.name(aspect, n.shunting)
             ))
         });
         let distant = &self.plan.distant_signals;
         let distant = distant.iter().enumerate().find_map(|(i, d)| {
-            let aspect = d.aspect_of(command, self.asked_distant.get(&i).copied())?;
+            let aspect = d.aspect_of(system, command, self.asked_distant.get(&i).copied())?;
             let main = self
                 .tracks
                 .main_signal(i)
@@ -313,7 +313,7 @@ impl Controller {
                 "předvěst {}: {}",
                 "Vorsignal {}: {}",
                 main.map_or("", |n| n),
-                aspect.name(false)
+                system.name(aspect, false)
             ))
         });
         let signal = signal.or(distant);

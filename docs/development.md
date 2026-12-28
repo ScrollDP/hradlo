@@ -77,7 +77,7 @@ If a sensor changes 10 times or more in one minute, Hradlo reports that it flick
 | `src/catalogue.rs`, `data/decoders/` | catalogue of decoder models |
 | `src/routes.rs` | finds the possible train routes in the plan |
 | `src/mistakes.rs` | finds what keeps trains from riding on a drawn plan, for the list in the editor |
-| `src/signals.rs` | aspects of main and distant signals by the rule book SŽDC D1, and the choice of the nearest one |
+| `src/signals.rs` | signalling systems (ČSD and SŽ by the rule book [SŽDC D1](https://profesis.ckait.cz/wp-content/uploads/2020/07/szdc-d1.pdf), Hl by [Richtlinie 301](https://www.dbinfrago.com/resource/blob/13699534/f8aa2f00d7c281a066d7846bbeb1e41a/Ril-301-INB-2027-data.pdf), module 301.0103), aspects of main and distant signals, and the choice of the nearest one |
 | `src/trips.rs` | turns a timetable into a sequence of routes and stops |
 | `src/journey.rs` | finds the way of a train sent to a track |
 | `src/deadlock.rs` | keeps automatic trains from blocking each other |

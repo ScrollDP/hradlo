@@ -49,8 +49,8 @@ means that routes start and end only at signals. In the example and in plans wit
 
 ## Signals
 
-The signal at the start of a route automatically shows the correct aspect of the Czech signalling
-system:
+The signal at the start of a route automatically shows the correct aspect. In the signalling
+system of ČSD and SŽ it is:
 
 | The next signal | Straight | Over a diverging switch |
 |---|---|---|
@@ -111,3 +111,53 @@ Version 0.2.30 and older cannot open the plan if a signal has a command for one 
 - a speed other than 40 and 60
 - a repeated aspect
 - ride on sight or train ride permitted
+
+## Signalling systems
+
+A new plan has the signalling system "ČSD and SŽ, since 1962". To change it:
+
+1. Open the editor of the plan.
+2. Select nothing.
+3. Choose the system in the list "Signalling system".
+4. Select each signal and enter the commands for its aspects.
+
+The list has these systems:
+
+- "ČSD and SŽ, since 1962": the light signals of the railways in Czechoslovakia and in the Czech Republic
+- "DR, Hl signals": the light signals of the Deutsche Reichsbahn
+
+The change does not move anything on the plan. Tracks, routes and timetables stay the same. Hradlo keeps the
+commands for aspects that both systems have. It also keeps the other commands, but it does not use them.
+When you return to the first system, they are there again.
+
+The table of a signal always has the aspects of the chosen system. Set the decoder to the same system. Then
+enter the address and the position that the decoder has for each aspect.
+
+These are the main aspects of the system Hl. The row is the speed at the signal, the column is the speed at the
+next signal:
+
+| Speed | Full speed | 100 km/h | 40 or 60 km/h | Stop |
+|---|---|---|---|---|
+| Full speed | Hl 1 | Hl 4 | Hl 7 | Hl 10 |
+| 100 km/h | Hl 2 | Hl 5 | Hl 8 | Hl 11 |
+| 60 km/h | Hl 3b | Hl 6b | Hl 9b | Hl 12b |
+| 40 km/h | Hl 3a | Hl 6a | Hl 9a | Hl 12a |
+
+Set the speed 40, 60 or 100 km/h for each switch. A lower speed than 40 shows as 40. For another speed Hradlo
+uses the nearest lower speed of the system. You can set these aspects only by hand: Zs 1 (call-on) and Zs 7
+(ride on sight).
+
+Hl has no repeated aspects for main signals. If the next signal is nearer than the braking distance, tick it
+as in the system of ČSD and SŽ. The signal before then warns too.
+
+## Rule books
+
+The aspects and their lamps follow these rule books:
+
+- System of ČSD and SŽ: [SŽDC D1](https://profesis.ckait.cz/wp-content/uploads/2020/07/szdc-d1.pdf), the traffic and signalling rule book, with changes 1 to 4 (2018)
+- System Hl: [Richtlinie 301](https://www.dbinfrago.com/resource/blob/13699534/f8aa2f00d7c281a066d7846bbeb1e41a/Ril-301-INB-2027-data.pdf) of DB InfraGO, the signal book, module 301.0103 (from DV 301 of the Deutsche Reichsbahn)
+
+The pictures of signals follow the drawings in these rule books. They show the order of the lamps, the boards on
+the mast and the speed of the flashing.
+
+Hradlo is for model railways. It does not replace these rule books.

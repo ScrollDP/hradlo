@@ -65,14 +65,13 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
   padding:8px 10px;background:var(--toast);border:1px solid var(--accent);border-radius:var(--round-box)}
 #routebar .aspect{display:flex;align-items:center;gap:6px}
 :is(#routebar,#tools,#list) [aria-pressed=true]{background:var(--chosen);border-color:var(--edge2);color:#fff}
-.lamps{display:inline-flex;gap:2px;padding:2px;border-radius:8px;background:#111;border:1px solid #666;vertical-align:middle}
-.lamps:empty{display:none}
-.lamps i{width:10px;height:10px;border-radius:50%}
-.lamps .red{background:#ff2a1a}.lamps .green{background:#2be04a}.lamps .yellow{background:#ffc61a}.lamps .white{background:#fff}.lamps .blue{background:#3d7bff}
-.lamps .flashing{animation:flashing 1.1s steps(2,jump-none) infinite}
-.lamps .fast{animation-duration:.55s}.lamps .stripe{width:12px;height:4px;align-self:center;border-radius:1px}
-.lamps .figure{width:auto;height:auto;border-radius:0;background:none;font:600 10px/10px Arial,Helvetica,sans-serif}.lamps .figure.yellow{color:#ffc61a}.lamps .figure.white{color:#fff}
-@keyframes flashing{from{opacity:1}to{opacity:.15}}
+.lamps{display:block;flex:none}
+.lamps .shield{fill:#141414;stroke:#6a6a6a;stroke-width:.7}.lamps .dark{fill:#2c2c2c;stroke:#4a4a4a;stroke-width:.4}
+.lamps .red{fill:#ff2a1a}.lamps .green{fill:#2be04a}.lamps .yellow{fill:#ffc61a}.lamps .white{fill:#fff}.lamps .blue{fill:#3d7bff}
+.lamps .pole{fill:#8a8a8a}.lamps .dot{fill:#141414}.lamps .plate{stroke:#fff;stroke-width:.5}.lamps text{fill:#fff;font:600 5.4px Arial,Helvetica,sans-serif;text-anchor:middle;dominant-baseline:central}.lamps .line{fill:none;stroke:#141414;stroke-width:1.5}
+/* 54 and 108 times a minute, light and dark equally long: rule book D1, articles 116 and 123 */
+.lamps .flashing{animation:blinking 1.111s steps(2,jump-none) infinite}.lamps .fast{animation-duration:.556s}
+@keyframes flashing{from{opacity:1}to{opacity:.15}}@keyframes blinking{from{opacity:1}to{opacity:0}}
 .aspects{border-collapse:collapse;width:100%}
 .aspects td{padding:2px 4px 2px 0;font-size:12px}.aspects td:last-child{padding-right:0}.aspects td:nth-child(2){hyphens:auto;overflow-wrap:anywhere}
 .aspects th{padding:10px 0 2px;font-size:12px;font-weight:600;text-align:left}

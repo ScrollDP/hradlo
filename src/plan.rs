@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::loconet::LAST_FUNCTION;
 use crate::rules::Rule;
-use crate::signals::{Aspect, Command, Speed};
+use crate::signals::{Aspect, Command, Signalling, Speed};
 use crate::stations::{Settings, System};
 use crate::turntables::Turntable;
 
@@ -40,6 +40,9 @@ pub struct Plan {
     /// signals always has it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub by_sections: bool,
+    /// Which aspects the signals have.
+    #[serde(default, skip_serializing_if = "Signalling::is_default")]
+    pub signal_system: Signalling,
     pub sections: Vec<Section>,
     pub switches: Vec<Switch>,
     pub labels: Vec<Label>,
@@ -464,6 +467,7 @@ impl Default for Plan {
             command_station_name: String::new(),
             swapped_outputs: false,
             by_sections: true,
+            signal_system: Signalling::default(),
             sections: vec![],
             switches: vec![],
             labels: vec![],
@@ -616,7 +620,9 @@ impl Plan {
         self.sections == other.sections
             && self.switches == other.switches
             && self.by_sections == other.by_sections
+            && self.signal_system == other.signal_system
             && self.drawn_signals().eq(other.drawn_signals())
+            && self.distant_signals == other.distant_signals
             && self.turntables == other.turntables
     }
 
@@ -905,7 +911,9 @@ impl Plan {
     }
 
     /// Outputs of signals may be shared by signals, but not with a switch. Adds them to `addresses`.
+    /// Commands left from another signalling system do not matter, the user can not see them.
     fn validate_signals(&self, addresses: &mut BTreeSet<u16>) -> Result<(), String> {
+        let system = self.signal_system;
         for n in &self.signals {
             if !valid_name(&n.name) || !valid_point(&[n.x, n.y]) {
                 return Err(tr!(
@@ -933,9 +941,8 @@ impl Plan {
                 ));
             }
             if let Some(stop) = n.stop {
-                let same = n.proceed.iter().find(|(_, c)| **c == stop);
-                if let Some((a, _)) = same {
-                    let name = a.name(n.shunting);
+                if let Some((a, _)) = n.commands(system).find(|p| p.1 == stop) {
+                    let name = system.name(a, n.shunting);
                     return Err(tr!(
                         "signal {}: stop and {name} have the same command",
                         "návěstidlo {}: stůj a {name} mají stejný povel",
@@ -952,8 +959,8 @@ impl Plan {
                     n.name
                 ));
             }
-            for (a, _) in n.stop.iter().chain(n.proceed.values()) {
-                if !valid_output(*a) {
+            for (a, _) in n.stop.into_iter().chain(n.commands(system).map(|p| p.1)) {
+                if !valid_output(a) {
                     return Err(tr!(
                         "signal {}: the address must be 1 to 2048",
                         "návěstidlo {}: adresa musí být 1 až 2048",
@@ -961,7 +968,7 @@ impl Plan {
                         n.name
                     ));
                 }
-                if addresses.contains(a) {
+                if addresses.contains(&a) {
                     return Err(tr!(
                         "signal {}: a switch has the address {a}",
                         "návěstidlo {}: adresu {a} má výhybka",
@@ -983,23 +990,23 @@ impl Plan {
                 return Err(wrong(pick("it is wrong", "je chybná", "es ist falsch")));
             }
             // otherwise it would go on promising a ride before a signal at stop
-            let caution = |a: &Aspect| a.warns_of_stop();
-            if !d.commands.is_empty() && !d.commands.keys().any(caution) {
+            let mut warns = d.commands(system).map(|p| p.0.warns_of_stop()).peekable();
+            if warns.peek().is_some() && !warns.any(|w| w) {
                 return Err(wrong(pick(
                     "fill in the address for caution",
                     "vyplňte adresu pro výstrahu",
                     "geben Sie die Adresse für Halt erwarten ein",
                 )));
             }
-            for (a, _) in d.commands.values() {
-                if !valid_output(*a) {
+            for (a, _) in d.commands(system).map(|p| p.1) {
+                if !valid_output(a) {
                     return Err(wrong(pick(
                         "the address must be 1 to 2048",
                         "adresa musí být 1 až 2048",
                         "die Adresse muss 1 bis 2048 sein",
                     )));
                 }
-                if addresses.contains(a) {
+                if addresses.contains(&a) {
                     return Err(wrong(&tr!(
                         "a switch has the address {a}",
                         "adresu {a} má výhybka",
@@ -1009,13 +1016,11 @@ impl Plan {
             }
         }
         for n in &self.signals {
-            addresses.extend(n.stop.iter().chain(n.proceed.values()).map(|c| c.0));
+            let all = n.stop.into_iter().chain(n.commands(system).map(|p| p.1));
+            addresses.extend(all.map(|c| c.0));
         }
-        let distant = self
-            .distant_signals
-            .iter()
-            .flat_map(|d| d.commands.values());
-        addresses.extend(distant.map(|c| c.0));
+        let distant = self.distant_signals.iter();
+        addresses.extend(distant.flat_map(|d| d.commands(system)).map(|p| p.1 .0));
         Ok(())
     }
 
@@ -1560,6 +1565,24 @@ mod tests {
         assert_eq!(stored("speed", 80.into()), Ok(Some(80)));
         assert_eq!(stored("speed", serde_json::Value::Null), Ok(None));
         assert!(stored("speed", 45.into()).unwrap_err().contains("in tens"));
+    }
+
+    /// Commands for aspects that the system does not have stay in the plan, but do no harm.
+    #[test]
+    fn commands_of_another_signalling_system() {
+        let mut p = Plan::test();
+        let i = p.signals.iter().position(|n| n.stop.is_some()).unwrap();
+        let taken = p.switches[0].address;
+        let hidden = Aspect::from_id("expect_60").unwrap();
+        p.signals[i].proceed.insert(hidden, (taken, true));
+        assert!(Plan::from_json(&p.json())
+            .unwrap_err()
+            .contains("a switch has"));
+        assert!(!p.json().contains("signal_system"));
+        p.signal_system = Signalling::Hl;
+        assert!(p.json().contains(r#""signal_system": "hl""#));
+        assert_eq!(Plan::from_json(&p.json()), Ok(p.clone()));
+        assert!(!p.same_tracks(&Plan::test()));
     }
 
     #[test]

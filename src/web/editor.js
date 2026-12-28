@@ -750,6 +750,12 @@ class Editor {
       if (this.tool === "select") {
         d.push(this.mistakeList);
         if (this.p.signals.length) checkbox(say("Trains go from section to section, signals are only an addition", "Vlaky jezdí od úseku k úseku, návěstidla jsou jen doplněk", "Züge fahren von Abschnitt zu Abschnitt, Signale sind nur eine Ergänzung"), !!this.p.by_sections, x => this.p.by_sections = x);
+        if (this.p.signals.length || (this.p.distant_signals || []).length) {
+          const system = html("select", {id:"signalling", onchange:() => this.change(() => { if (system.value === "czech") delete this.p.signal_system; else this.p.signal_system = system.value; })},
+            ...Object.entries(SIGNALLING).map(([value, {name}]) => html("option", {value, textContent:name})));
+          system.value = this.p.signal_system || "czech";
+          d.push(html("label", {}, say("Signalling system", "Návěstní soustava", "Signalsystem"), system));
+        }
         if (state.bridged) checkbox(say("Swap straight and diverging for all switches and signals", "Prohodit přímo a odbočku u všech výhybek a návěstidel", "Gerade und abzweigend für alle Weichen und Signale vertauschen"), this.p.swapped_outputs, x => this.p.swapped_outputs = x);
         d.push(html("button", {type:"button", className:"danger", textContent:say("Start with an empty plan", "Začít s prázdným plánem", "Mit leerem Gleisplan beginnen"),
           onclick:() => { this.change(p => { p.sections = []; p.switches = []; p.labels = []; p.signals = []; p.trains = []; delete p.turntables; delete p.structures; delete p.arrows; delete p.distant_signals; delete p.rules; }); toast(say("The plan is empty. Get it back by the arrow Undo.", "Plán je prázdný. Vrátíte ho šipkou Zpět.", "Der Gleisplan ist leer. Zurück holen Sie ihn mit dem Pfeil Rückgängig.")); }}));
@@ -811,7 +817,8 @@ class Editor {
         if (!(n >= 0 && n <= 60)) return reject(say("The time is 0 to 60 s.", "Čas je 0 až 60 s.", "Die Zeit ist 0 bis 60 s."));
         this.change(() => v.stops_after = Math.round(n * 10) / 10);
       }, {inputMode:"decimal", title:say("Counted from entering the section in front of the signal, for automatic trains", "Počítá se od vjezdu do úseku před návěstidlem, pro automatické vlaky", "Gezählt ab der Einfahrt in den Abschnitt vor dem Signal, für automatische Züge")});
-      if (!v.shunting) checkbox(say("The next signal is nearer than the braking distance (repeats the warning)", "Další návěstidlo je blíž než na zábrzdnou vzdálenost (opakuje předvěstění)", "Das nächste Signal ist näher als der Bremsweg (wiederholt die Vorankündigung)"), !!v.near, x => v.near = x);
+      if (!v.shunting) checkbox(signallingOf(this.p).codes ? say("The next signal is nearer than the braking distance (the one before warns too)", "Další návěstidlo je blíž než na zábrzdnou vzdálenost (předvěstí ho i to předchozí)", "Das nächste Signal ist näher als der Bremsweg (auch das vorherige kündigt es an)")
+        : say("The next signal is nearer than the braking distance (repeats the warning)", "Další návěstidlo je blíž než na zábrzdnou vzdálenost (opakuje předvěstění)", "Das nächste Signal ist näher als der Bremsweg (wiederholt die Vorankündigung)"), !!v.near, x => v.near = x);
       d.push(html("h4", {textContent:say("Commands for aspects", "Povely pro návěsti", "Befehle für Signalbegriffe")}), aspectTable(this.p, v, f => this.change(f), reject),
         html("p", {textContent:v.shunting ? say("Without an address the signal changes only on the plan.", "Bez adresy se návěstidlo mění jen na plánku.", "Ohne Adresse ändert sich das Signal nur im Gleisplan.")
           : say("Fill in only the aspects the signal has. Instead of a missing one it shows a stricter one. Without addresses it changes only on the plan.", "Vyplňte jen návěsti, které návěstidlo umí. Místo chybějící ukáže přísnější. Bez adres se mění jen na plánku.", "Tragen Sie nur die Begriffe ein, die das Signal hat. Statt eines fehlenden zeigt es einen strengeren. Ohne Adressen ändert es sich nur im Gleisplan.")}));
@@ -842,7 +849,7 @@ class Editor {
         a => { this.change(() => v.address = a); toast(say(`Address ${a} set.`, `Adresa ${a} nastavena.`, `Adresse ${a} eingetragen.`)); }));
       checkbox(say("Wired the other way round (tick it when the switch moves opposite to the plan)", "Obráceně zapojená (zaškrtněte, když se přestavuje opačně než na plánku)", "Umgekehrt verdrahtet (anhaken, wenn die Weiche entgegengesetzt zum Gleisplan stellt)"), !!v.inverted, x => v.inverted = x);
       const speed = html("select", {onchange:() => this.change(() => { if (+speed.value === USUAL_SPEED) delete v.speed; else v.speed = +speed.value; })},
-        ...[...SPEEDS].reverse().map(x => html("option", {value:x, textContent:`${x} km/h`})));
+        ...[...SPEEDS].reverse().filter(x => { const {speeds} = signallingOf(this.p); return !speeds || speeds.includes(x) || x === v.speed; }).map(x => html("option", {value:x, textContent:`${x} km/h`})));
       speed.value = v.speed || USUAL_SPEED;
       d.push(html("label", {title:say("Only for the signals, trains do not go by it", "Jen pro návěstidla, vlaky se podle ní neřídí", "Nur für die Signale, Züge richten sich nicht danach")}, say("Speed over the diverging leg, for the signals", "Rychlost odbočkou, pro návěstidla", "Geschwindigkeit über den abzweigenden Strang, für die Signale"), speed));
       const f = v.feedback || {}, contacts = [f.straight, f.diverging].filter(Boolean).length;

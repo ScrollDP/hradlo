@@ -1,5 +1,6 @@
-//! Aspects of signals: the Czech signalling system for lights (rule book SŽDC D1, chapters II
-//! and IV).
+//! Aspects of signals and the signalling systems that have them: the Czech one for lights (rule
+//! book SŽDC D1, chapters II and IV) and the German Hl (Richtlinie 301, module 301.0103, once
+//! DV 301 of the Deutsche Reichsbahn).
 //!
 //! A main signal says two things: how fast to go now, when a switch asks for less than the
 //! line, and what to expect at the next signal. A white lamp in it repeats a warning, because
@@ -7,9 +8,12 @@
 //! expect. Which lamps shine is the business of the signal decoder, the program only sends the
 //! command for the aspect. Not every signal has a command for every aspect, see
 //! [`Signal::closest`].
+//!
+//! Routes ask for an aspect by its meaning. [`Signalling::fit`] makes of it the aspect that the
+//! system of the plan really has, and only that one is shown and has a command. Commands for
+//! aspects of another system stay in the plan, but nothing uses them.
 
 use std::cmp::{Ordering, Reverse};
-use std::collections::BTreeMap;
 
 use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
 
@@ -87,6 +91,104 @@ pub enum Aspect {
 }
 
 use Aspect::*;
+
+/// The signalling system of a plan.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Signalling {
+    #[default]
+    Czech,
+    /// Speeds 40, 60 and 100 at the signal. The next one is announced only as 100, or as
+    /// "40 (60)", which is one aspect.
+    Hl,
+}
+
+impl Signalling {
+    pub fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// Does a signal repeat the warning when the next one is nearer than the braking distance?
+    /// Otherwise the signal before it has to warn already.
+    pub fn repeats(self) -> bool {
+        self == Signalling::Czech
+    }
+
+    fn fit_next(self, next: Next) -> Next {
+        match (self, next) {
+            (Signalling::Hl, Next::To(s)) => Next::To(Speed(if s.0 >= 100 { 100 } else { 40 })),
+            _ => next,
+        }
+    }
+
+    /// The aspect of this system with the same meaning, or the nearest stricter one. Nothing
+    /// is slower than 40 in Hl.
+    pub fn fit(self, aspect: Aspect) -> Aspect {
+        match (self, aspect) {
+            (Signalling::Czech, _) => aspect,
+            (Signalling::Hl, Ride { limit, next, .. }) => {
+                let limit = match limit {
+                    Limit::None => Limit::None,
+                    Limit::To(Speed(100..)) => Limit::To(Speed(100)),
+                    Limit::To(Speed(60..)) => Limit::To(Speed(60)),
+                    Limit::To(_) => Limit::To(Speed(40)),
+                };
+                Aspect::ride(limit, self.fit_next(next))
+            }
+            (Signalling::Hl, OnSight(_)) => OnSight(Limit::None),
+            (Signalling::Hl, _) => aspect,
+        }
+    }
+
+    /// Does a main or shunting signal of this system have such an aspect?
+    pub fn knows(self, aspect: Aspect) -> bool {
+        self == Signalling::Czech || aspect != TrainAllowed && self.fit(aspect) == aspect
+    }
+
+    /// Does a distant signal of this system have it? The white lamp of a repeating one is
+    /// the same in both.
+    pub fn announces(self, aspect: Aspect) -> bool {
+        matches!(aspect, Ride { limit: Limit::None, next, .. } if self.fit_next(next) == next)
+    }
+
+    /// What the rule book calls the aspect; the Czech one has only names.
+    fn code(self, aspect: Aspect) -> Option<&'static str> {
+        if self == Signalling::Czech {
+            return None;
+        }
+        Some(match aspect {
+            Stop => "Hp 0",
+            CallOn => "Zs 1",
+            OnSight(_) => "Zs 7",
+            Shunting => "Ra 12",
+            TrainAllowed => return None,
+            Ride { limit, next, .. } => {
+                let of_speed = match limit {
+                    Limit::None => 0,
+                    Limit::To(Speed(100..)) => 1,
+                    Limit::To(Speed(60..)) => 3,
+                    Limit::To(_) => 2,
+                };
+                let of_next = match next {
+                    Next::Clear => ["Hl 1", "Hl 2", "Hl 3a", "Hl 3b"],
+                    Next::To(Speed(100..)) => ["Hl 4", "Hl 5", "Hl 6a", "Hl 6b"],
+                    Next::To(_) => ["Hl 7", "Hl 8", "Hl 9a", "Hl 9b"],
+                    Next::Stop => ["Hl 10", "Hl 11", "Hl 12a", "Hl 12b"],
+                };
+                of_next[of_speed]
+            }
+        })
+    }
+
+    /// Name of its aspect for the user.
+    pub fn name(self, aspect: Aspect, shunting_signal: bool) -> String {
+        let name = aspect.name(shunting_signal);
+        match self.code(aspect) {
+            Some(code) => format!("{name} ({code})"),
+            None => name,
+        }
+    }
+}
 
 impl Aspect {
     pub const CLEAR: Aspect = Self::ride(Limit::None, Next::Clear);
@@ -220,8 +322,8 @@ impl Aspect {
         (aspect.id() == id).then_some(aspect)
     }
 
-    /// Name for the user.
-    pub fn name(self, shunting_signal: bool) -> String {
+    /// Its meaning for the user, see also [`Signalling::name`].
+    fn name(self, shunting_signal: bool) -> String {
         let with_limit = |limit, what: String| match limit {
             Limit::None => what,
             Limit::To(s) => tr!(
@@ -305,15 +407,10 @@ impl<'de> Deserialize<'de> for Aspect {
 /// The aspect for a ride that is shown instead of the wanted one, among those with a command.
 /// A stricter one is used, and only when there is none it promises more than it should: a simple
 /// signal has just red and green.
-fn closest_ride(
-    has: &BTreeMap<Aspect, Command>,
-    repeated: bool,
-    limit: Limit,
-    next: Next,
-) -> Option<Aspect> {
+fn closest_ride(has: &[Aspect], repeated: bool, limit: Limit, next: Next) -> Option<Aspect> {
     // a warning is repeated only where the next signal is near, or when there is no other
     let known = |also_repeated: bool| {
-        has.keys().filter_map(move |&a| match a {
+        has.iter().filter_map(move |&a| match a {
             Ride {
                 repeated: r,
                 limit,
@@ -351,8 +448,18 @@ fn meaning(
 }
 
 impl Signal {
+    /// Commands for aspects of the system, without stop.
+    pub fn commands(
+        &self,
+        system: Signalling,
+    ) -> impl Iterator<Item = (Aspect, Command)> + Clone + '_ {
+        let all = self.proceed.iter().map(|p| (*p.0, *p.1));
+        all.filter(move |p| system.knows(p.0))
+    }
+
     /// The aspect that the signal shows when it should show the given one.
-    pub fn closest(&self, wanted: Aspect) -> Aspect {
+    pub fn closest(&self, system: Signalling, wanted: Aspect) -> Aspect {
+        let wanted = system.fit(wanted);
         if wanted == Stop {
             return Stop;
         }
@@ -374,7 +481,8 @@ impl Signal {
             _ => return Stop,
         };
         // white means shunting, it is never used instead of an aspect for trains
-        closest_ride(&self.proceed, repeated, limit, next).unwrap_or(
+        let has: Vec<Aspect> = self.commands(system).map(|p| p.0).collect();
+        closest_ride(&has, repeated, limit, next).unwrap_or(
             match self.proceed.contains_key(&Shunting) {
                 true => Shunting,
                 false => Stop,
@@ -390,19 +498,30 @@ impl Signal {
         }
     }
 
-    pub fn aspect_of(&self, command: Command, asked: Option<Aspect>) -> Option<Aspect> {
+    pub fn aspect_of(
+        &self,
+        system: Signalling,
+        command: Command,
+        asked: Option<Aspect>,
+    ) -> Option<Aspect> {
         let stop = self.stop.map(|c| (Stop, c));
-        let all = stop
-            .into_iter()
-            .chain(self.proceed.iter().map(|p| (*p.0, *p.1)));
+        let all = stop.into_iter().chain(self.commands(system));
         meaning(all, command, asked)
     }
 }
 
 impl DistantSignal {
-    /// What it shows before a main signal with this aspect.
-    pub fn aspect(&self, main: Aspect) -> Aspect {
-        let next = main.announced();
+    pub fn commands(
+        &self,
+        system: Signalling,
+    ) -> impl Iterator<Item = (Aspect, Command)> + Clone + '_ {
+        let all = self.commands.iter().map(|p| (*p.0, *p.1));
+        all.filter(move |p| system.announces(p.0))
+    }
+
+    /// What it shows when the main signal announces this.
+    pub fn aspect(&self, system: Signalling, next: Next) -> Aspect {
+        let next = system.fit_next(next);
         let wanted = Ride {
             repeated: self.repeats,
             limit: Limit::None,
@@ -411,12 +530,17 @@ impl DistantSignal {
         if self.commands.is_empty() || self.commands.contains_key(&wanted) {
             return wanted;
         }
-        closest_ride(&self.commands, self.repeats, Limit::None, next).unwrap_or(wanted)
+        let has: Vec<Aspect> = self.commands(system).map(|p| p.0).collect();
+        closest_ride(&has, self.repeats, Limit::None, next).unwrap_or(wanted)
     }
 
-    pub fn aspect_of(&self, command: Command, asked: Option<Aspect>) -> Option<Aspect> {
-        let all = self.commands.iter().map(|p| (*p.0, *p.1));
-        meaning(all, command, asked)
+    pub fn aspect_of(
+        &self,
+        system: Signalling,
+        command: Command,
+        asked: Option<Aspect>,
+    ) -> Option<Aspect> {
+        meaning(self.commands(system), command, asked)
     }
 
     /// Can it show such an aspect at all?
@@ -427,6 +551,9 @@ impl DistantSignal {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::BTreeMap;
+
+    use super::Signalling::{Czech, Hl};
     use super::*;
 
     fn a(id: &str) -> Aspect {
@@ -509,11 +636,15 @@ mod tests {
                 "40_repeat_caution",
             ),
         ] {
-            assert_eq!(signal(has).closest(a(wanted)), a(shown), "{has}: {wanted}");
+            assert_eq!(
+                signal(has).closest(Czech, a(wanted)),
+                a(shown),
+                "{has}: {wanted}"
+            );
         }
         let mut n = signal("shunting");
         n.shunting = true;
-        assert_eq!(n.closest(Aspect::CLEAR), Shunting);
+        assert_eq!(n.closest(Czech, Aspect::CLEAR), Shunting);
     }
 
     #[test]
@@ -521,10 +652,13 @@ mod tests {
         let mut n = signal("clear caution");
         let (clear, caution) = (Aspect::CLEAR, Aspect::CAUTION);
         n.proceed.insert(caution, (101, true));
-        assert_eq!(n.aspect_of((101, true), Some(caution)), Some(caution));
-        assert_eq!(n.aspect_of((101, true), None), Some(clear));
-        assert_eq!(n.aspect_of((100, true), Some(caution)), Some(Stop));
-        assert_eq!(n.aspect_of((100, false), Some(caution)), None);
+        assert_eq!(
+            n.aspect_of(Czech, (101, true), Some(caution)),
+            Some(caution)
+        );
+        assert_eq!(n.aspect_of(Czech, (101, true), None), Some(clear));
+        assert_eq!(n.aspect_of(Czech, (100, true), Some(caution)), Some(Stop));
+        assert_eq!(n.aspect_of(Czech, (100, false), Some(caution)), None);
     }
 
     #[test]
@@ -643,10 +777,99 @@ mod tests {
             ),
         ] {
             let d = distant(has, repeats);
-            assert_eq!(d.aspect(a(main)), a(shown), "{has}: {main}");
-            assert!(d.allows(d.aspect(a(main))));
+            let aspect = d.aspect(Czech, a(main).announced());
+            assert_eq!(aspect, a(shown), "{has}: {main}");
+            assert!(d.allows(aspect));
         }
         assert!(!distant("", false).allows(a("40_caution")));
         assert!(!distant("", false).allows(a("repeat_caution")));
+    }
+
+    /// Richtlinie 301, module 301.0103: all aspects of main signals by their meaning.
+    #[test]
+    fn hl_aspects() {
+        let mut codes = vec![];
+        for (limit, all) in [
+            ("", "Hl 1, Hl 4, Hl 7, Hl 10"),
+            ("100_", "Hl 2, Hl 5, Hl 8, Hl 11"),
+            ("40_", "Hl 3a, Hl 6a, Hl 9a, Hl 12a"),
+            ("60_", "Hl 3b, Hl 6b, Hl 9b, Hl 12b"),
+        ] {
+            let next = ["clear", "expect_100", "expect_40", "caution"];
+            for (next, code) in next.iter().zip(all.split(", ")) {
+                let aspect = a(&format!("{limit}{next}"));
+                assert!(Hl.knows(aspect), "{code}");
+                assert_eq!(Hl.code(aspect), Some(code));
+                codes.push(code);
+            }
+        }
+        codes.sort();
+        codes.dedup();
+        assert_eq!(codes.len(), 16);
+        assert_eq!(
+            Hl.name(a("60_caution"), false),
+            "speed 60 and caution (Hl 12b)"
+        );
+        assert_eq!(Hl.name(Stop, false), "stop (Hp 0)");
+        assert_eq!(Czech.name(a("60_caution"), false), "speed 60 and caution");
+        for unknown in [
+            "expect_60",
+            "80_clear",
+            "repeat_caution",
+            "train_allowed",
+            "40_on_sight",
+        ] {
+            assert!(!Hl.knows(a(unknown)), "{unknown}");
+        }
+    }
+
+    /// The panel has its own table of the codes, it must say the same.
+    #[test]
+    fn the_panel_knows_the_same_codes() {
+        let page = include_str!("web/signals.js");
+        for next in ["clear", "expect_100", "expect_40", "caution"] {
+            let codes =
+                ["", "100_", "60_", "40_"].map(|limit| Hl.code(a(&format!("{limit}{next}"))));
+            let codes: Vec<String> = codes.iter().map(|c| format!("{:?}", c.unwrap())).collect();
+            let row = format!("{next}:[{}]", codes.join(", "));
+            assert!(page.contains(&row), "{row}");
+        }
+        for id in ["stop", "call_on", "on_sight", "shunting"] {
+            let row = format!("{id}:{:?}", Hl.code(a(id)).unwrap());
+            assert!(page.contains(&row), "{row}");
+        }
+    }
+
+    #[test]
+    fn hl_shows_the_nearest_of_its_aspects() {
+        for (has, wanted, shown) in [
+            ("", "60_expect_60", "60_expect_40"),
+            ("", "expect_80", "expect_40"),
+            ("", "80_clear", "60_clear"),
+            ("", "120_expect_160", "100_expect_100"),
+            ("", "50_caution", "40_caution"),
+            ("", "30_caution", "40_caution"),
+            ("", "repeat_caution", "caution"),
+            // "expect 40 (60)" is one aspect with one command
+            ("clear expect_40 caution", "expect_60", "expect_40"),
+            ("clear 60_clear 40_caution", "60_expect_40", "40_caution"),
+            // commands left from the Czech system are never used
+            ("clear caution expect_60", "expect_60", "caution"),
+            ("clear 80_clear 40_clear", "80_clear", "40_clear"),
+            ("clear repeat_caution 40_caution", "caution", "40_caution"),
+        ] {
+            let aspect = signal(has).closest(Hl, a(wanted));
+            assert_eq!(aspect, a(shown), "{has}: {wanted}");
+            assert!(Hl.knows(aspect));
+        }
+        let n = signal("expect_60 caution");
+        assert_eq!(n.aspect_of(Hl, (101, true), None), None);
+        assert_eq!(n.aspect_of(Hl, (102, true), None), Some(Aspect::CAUTION));
+        let mut d = DistantSignal::default();
+        let next = |v| Next::To(Speed::new(v).unwrap());
+        assert_eq!(d.aspect(Hl, next(60)), a("expect_40"));
+        d.repeats = true;
+        assert_eq!(d.aspect(Hl, next(120)), a("repeat_expect_100"));
+        assert!(Hl.announces(a("repeat_expect_100")) && !Hl.announces(a("expect_60")));
     }
 }

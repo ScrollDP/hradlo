@@ -5,7 +5,7 @@
 const LANGUAGE = document.documentElement.lang, LOCALE = LANGUAGE === "en" ? "en-GB" : LANGUAGE;
 const say = (english, czech, german) => ({cs:czech, de:german})[LANGUAGE] ?? english;
 /// A name in the middle of a sentence; German nouns keep their capital letter
-const inside = name => LANGUAGE === "de" ? name : name.toLowerCase();
+const inside = name => LANGUAGE === "de" ? name : name.charAt(0).toLowerCase() + name.slice(1);
 function translatePage() {
   if (LANGUAGE === "en") return;
   const mark = `data-${LANGUAGE}`;

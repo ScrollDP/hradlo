@@ -46,7 +46,7 @@ návěstidly z verze 0.2.24 a starších jezdí vlaky od návěstidla k návěst
 
 ## Návěsti
 
-Návěstidlo na začátku cesty samo ukáže správnou návěst české návěstní soustavy:
+Návěstidlo na začátku cesty samo ukáže správnou návěst. V soustavě ČSD a SŽ je to:
 
 | Následující návěstidlo | Přímo | Přes výhybku odbočkou |
 |---|---|---|
@@ -104,3 +104,53 @@ Verze 0.2.30 a starší plán neotevřou, když má návěstidlo povel pro někt
 - jiná rychlost než 40 a 60
 - opakovaná návěst
 - jízda podle rozhledových poměrů nebo jízda vlaku dovolena
+
+## Návěstní soustavy
+
+Nový plán má návěstní soustavu „ČSD a SŽ, od roku 1962“. Takhle ji změníte:
+
+1. Otevřete úpravu plánu.
+2. Nic nevybírejte.
+3. V seznamu „Návěstní soustava“ vyberte soustavu.
+4. Vyberte postupně každé návěstidlo a vyplňte povely pro jeho návěsti.
+
+Seznam obsahuje tyto soustavy:
+
+- „ČSD a SŽ, od roku 1962“: světelná návěstidla železnic v Československu a v České republice
+- „DR, návěstidla Hl“: světelná návěstidla Deutsche Reichsbahn
+
+Změna na plánu nic neposune. Koleje, cesty a jízdní řády zůstanou stejné. Povely pro návěsti, které mají obě
+soustavy, Hradlo zachová. Zachová i ostatní povely, ale nepoužívá je. Když se vrátíte k první soustavě,
+najdete je tam znovu.
+
+Tabulka návěstidla obsahuje vždy návěsti zvolené soustavy. Dekodér nastavte na stejnou soustavu. Potom
+vyplňte adresu a polohu, kterou má dekodér pro každou návěst.
+
+Toto jsou hlavní návěsti soustavy Hl. Řádek je rychlost u návěstidla, sloupec je rychlost u dalšího
+návěstidla:
+
+| Rychlost | Plná rychlost | 100 km/h | 40 nebo 60 km/h | Stůj |
+|---|---|---|---|---|
+| Plná rychlost | Hl 1 | Hl 4 | Hl 7 | Hl 10 |
+| 100 km/h | Hl 2 | Hl 5 | Hl 8 | Hl 11 |
+| 60 km/h | Hl 3b | Hl 6b | Hl 9b | Hl 12b |
+| 40 km/h | Hl 3a | Hl 6a | Hl 9a | Hl 12a |
+
+Každé výhybce nastavte rychlost 40, 60 nebo 100 km/h. Nižší rychlost než 40 se ukáže jako 40. Místo jiné
+rychlosti Hradlo použije nejbližší nižší rychlost soustavy. Tyto návěsti nastavíte jen ručně: Zs 1
+(přivolávací návěst) a Zs 7 (jízda podle rozhledových poměrů).
+
+Hlavní návěstidla Hl nemají opakované návěsti. Když je další návěstidlo blíž než na zábrzdnou vzdálenost,
+zaškrtněte to stejně jako v soustavě ČSD a SŽ. Návěstidlo před ním pak předvěstí také.
+
+## Předpisy
+
+Návěsti a jejich světla vycházejí z těchto předpisů:
+
+- soustava ČSD a SŽ: [SŽDC D1](https://profesis.ckait.cz/wp-content/uploads/2020/07/szdc-d1.pdf), Dopravní a návěstní předpis ve znění změn č. 1 až 4 (2018)
+- soustava Hl: [Richtlinie 301](https://www.dbinfrago.com/resource/blob/13699534/f8aa2f00d7c281a066d7846bbeb1e41a/Ril-301-INB-2027-data.pdf) společnosti DB InfraGO, návěstní předpis, modul 301.0103 (převzatý z DV 301 Deutsche Reichsbahn)
+
+Obrázky návěstidel vycházejí z vyobrazení v těchto předpisech. Ukazují pořadí světel, značení stožáru a rychlost
+přerušování.
+
+Hradlo je pro modelovou železnici. Tyto předpisy nenahrazuje.

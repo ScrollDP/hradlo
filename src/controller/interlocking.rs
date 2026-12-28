@@ -636,7 +636,7 @@ impl Controller {
     /// Signals without an address only change on the screen.
     pub(super) fn show_signal(&mut self, now: Instant, signal: usize, aspect: Aspect) {
         let n = &self.plan.signals[signal];
-        let aspect = n.closest(aspect);
+        let aspect = n.closest(self.plan.signal_system, aspect);
         let command = n.command(aspect);
         self.asked_aspects.insert(signal, aspect);
         match command {
@@ -686,10 +686,7 @@ impl Controller {
         let next = match route.end_signal {
             Some(e) if has_distant(e) => Next::Clear,
             // what the signal really shows, not what it was asked for
-            Some(e) if !signals[e].shunting => {
-                let shown = self.aspects.get(&e).copied();
-                shown.unwrap_or(Aspect::Stop).announced()
-            }
+            Some(e) if !signals[e].shunting => self.announced_by(Some(e)),
             // the end of the track, or nobody knows what comes next
             _ => Next::Stop,
         };
@@ -700,8 +697,27 @@ impl Controller {
             .flat_map(|p| &p.switches)
             .filter(|s| !s.1);
         let limits = diverging.map(|s| Limit::To(self.speed_over(s.0)));
-        let near = signals[route.signal].near && route.end_signal.is_some();
-        Aspect::main(limits.max().unwrap_or(Limit::None), next, near)
+        let system = self.plan.signal_system;
+        let near = system.repeats() && signals[route.signal].near && route.end_signal.is_some();
+        system.fit(Aspect::main(
+            limits.max().unwrap_or(Limit::None),
+            next,
+            near,
+        ))
+    }
+
+    /// What has to be said in front of a main signal, by what it shows now.
+    pub(super) fn announced_by(&self, signal: Option<usize>) -> Next {
+        let shown = signal.and_then(|i| self.aspects.get(&i));
+        let shown = shown.copied().unwrap_or(Aspect::Stop);
+        let near = signal.is_some_and(|i| self.plan.signals[i].near);
+        match shown {
+            // it can not repeat the warning, so the train has to brake already before it
+            Aspect::Ride { next, .. } if near && !self.plan.signal_system.repeats() => {
+                shown.announced().max(next)
+            }
+            _ => shown.announced(),
+        }
     }
 
     /// Distant signals follow their main signals, also those put to stop by hand. Nobody can ask
@@ -711,12 +727,9 @@ impl Controller {
             return;
         }
         for i in 0..self.plan.distant_signals.len() {
-            let main = self
-                .tracks
-                .main_signal(i)
-                .and_then(|m| self.aspects.get(&m));
+            let next = self.announced_by(self.tracks.main_signal(i));
             let distant = &self.plan.distant_signals[i];
-            let aspect = distant.aspect(main.copied().unwrap_or(Aspect::Stop));
+            let aspect = distant.aspect(self.plan.signal_system, next);
             let asked = self.asked_distant.get(&i).copied();
             if asked == Some(aspect) {
                 continue;
@@ -756,7 +769,7 @@ impl Controller {
                 continue;
             }
             let n = &self.plan.signals[i];
-            let aspect = n.closest(self.route_aspect(&route));
+            let aspect = n.closest(self.plan.signal_system, self.route_aspect(&route));
             if asked == Some(aspect) {
                 continue;
             }
@@ -1249,9 +1262,12 @@ impl Controller {
             .filter(|l| l.route.signal == signal)
             .collect();
         if own.is_empty() {
+            let system = self.plan.signal_system;
             let aspect = wanted.unwrap_or(Aspect::CLEAR);
-            if n.stop.is_some() && wanted.is_some_and(|a| !n.proceed.contains_key(&a)) {
-                let aspect = aspect.name(n.shunting);
+            if !system.knows(aspect)
+                || n.stop.is_some() && wanted.is_some_and(|a| !n.proceed.contains_key(&a))
+            {
+                let aspect = system.name(aspect, n.shunting);
                 return Err(tr!(
                     "signal {name} has no command for the aspect {aspect}",
                     "návěstidlo {name} nemá povel pro návěst {aspect}",
