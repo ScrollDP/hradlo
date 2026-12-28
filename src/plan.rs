@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::loconet::LAST_FUNCTION;
 use crate::rules::Rule;
-use crate::signals::{Aspect, Command, Signalling, Speed};
+use crate::signals::{Aspect, Command, Limit, Signalling, Speed};
 use crate::stations::{Settings, System};
 use crate::turntables::Turntable;
 
@@ -240,6 +240,12 @@ pub struct Signal {
     /// The next signal is nearer than the braking distance, so this one repeats its warning.
     #[serde(default, skip_serializing_if = "is_false")]
     pub near: bool,
+    /// Has a distant signal for the next main one on its mast, in the systems where these are
+    /// apart. Its commands are not among those of the main one.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub announces: bool,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub distant_commands: BTreeMap<Aspect, Command>,
     /// Seconds from entering the section in front of the signal after which an automatic
     /// train stops there at stop. For a long section with the signal at its end; zero is
     /// almost at once.
@@ -932,7 +938,7 @@ impl Plan {
                     MAX_STOPS_AFTER
                 ));
             }
-            if n.stop.is_none() && !n.proceed.is_empty() {
+            if n.stop.is_none() && !(n.proceed.is_empty() && n.distant_commands.is_empty()) {
                 return Err(tr!(
                     "signal {}: fill in the address for stop",
                     "návěstidlo {}: vyplňte adresu pro stůj",
@@ -942,8 +948,9 @@ impl Plan {
             }
             if let Some(stop) = &n.stop {
                 let same = |c: &Command| c.is_part_of(stop) || stop.is_part_of(c);
-                if let Some((a, _)) = n.commands(system).find(|p| same(p.1)) {
-                    let name = system.name(a, n.shunting);
+                let commands = n.commands(system);
+                if let Some((a, _)) = commands.iter().find(|p| same(&p.1)) {
+                    let name = n.name_of(system, *a);
                     return Err(tr!(
                         "signal {}: stop and {name} have the same command",
                         "návěstidlo {}: stůj a {name} mají stejný povel",
@@ -960,7 +967,36 @@ impl Plan {
                     n.name
                 ));
             }
-            for &(a, _) in n.all_commands(system).flat_map(|p| p.1.outputs()) {
+            let next = |a: &Aspect| {
+                matches!(
+                    a,
+                    Aspect::Ride {
+                        repeated: false,
+                        limit: Limit::None,
+                        ..
+                    }
+                )
+            };
+            if !n.distant_commands.keys().all(next) {
+                return Err(tr!(
+                    "signal {}: its distant signal is wrong",
+                    "návěstidlo {}: předvěst je chybná",
+                    "Signal {}: Das Vorsignal ist falsch",
+                    n.name
+                ));
+            }
+            // otherwise it would go on promising a ride before a signal at stop
+            let mut warns = n.distant_commands.keys().map(|a| a.warns_of_stop());
+            if system.in_two_parts() && n.announces && warns.len() > 0 && !warns.any(|w| w) {
+                return Err(tr!(
+                    "signal {}: fill in the address for caution",
+                    "návěstidlo {}: vyplňte adresu pro výstrahu",
+                    "Signal {}: geben Sie die Adresse für Halt erwarten ein",
+                    n.name
+                ));
+            }
+            let commands = n.all_commands(system);
+            for &(a, _) in commands.iter().flat_map(|p| p.1.outputs()) {
                 if !valid_output(a) {
                     return Err(tr!(
                         "signal {}: the address must be 1 to 2048",
@@ -991,7 +1027,8 @@ impl Plan {
                 return Err(wrong(pick("it is wrong", "je chybná", "es ist falsch")));
             }
             // otherwise it would go on promising a ride before a signal at stop
-            let mut warns = d.commands(system).map(|p| p.0.warns_of_stop()).peekable();
+            let commands = d.commands(system);
+            let mut warns = commands.iter().map(|p| p.0.warns_of_stop()).peekable();
             if warns.peek().is_some() && !warns.any(|w| w) {
                 return Err(wrong(pick(
                     "fill in the address for caution",
@@ -999,7 +1036,7 @@ impl Plan {
                     "geben Sie die Adresse für Halt erwarten ein",
                 )));
             }
-            for &(a, _) in d.commands(system).flat_map(|p| p.1.outputs()) {
+            for &(a, _) in commands.iter().flat_map(|p| p.1.outputs()) {
                 if !valid_output(a) {
                     return Err(wrong(pick(
                         "the address must be 1 to 2048",
@@ -1017,12 +1054,15 @@ impl Plan {
             }
         }
         for n in &self.signals {
-            let all = n.all_commands(system).flat_map(|p| p.1.outputs());
+            let all = n
+                .all_commands(system)
+                .into_iter()
+                .flat_map(|p| p.1.outputs().to_vec());
             addresses.extend(all.map(|o| o.0));
         }
         let distant = self.distant_signals.iter();
         let commands = distant.flat_map(|d| d.commands(system));
-        addresses.extend(commands.flat_map(|p| p.1.outputs()).map(|o| o.0));
+        addresses.extend(commands.flat_map(|p| p.1.outputs().to_vec()).map(|o| o.0));
         Ok(())
     }
 
@@ -1546,14 +1586,17 @@ mod tests {
             Plan::from_json(&p.json()).unwrap_err()
         };
         assert!(attempt(&|n| n.stop = None).contains("fill in the address for stop"));
-        let e = attempt(&|n| n.stop = n.command(Aspect::CAUTION).cloned());
+        let e = attempt(&|n| n.stop = n.command(Signalling::Czech, Aspect::CAUTION));
         assert!(e.contains("stop and caution have the same command"), "{e}");
         let e = attempt(&|n| n.proceed.extend([(Aspect::Stop, (900, true).into())]));
         assert!(e.contains("does not allow a ride"), "{e}");
         // several addresses that never differ from stop, and one that belongs to a switch
         let two = |a, b| Command::new(vec![a, b]);
         let e = attempt(&|n| {
-            let caution = n.command(Aspect::CAUTION).unwrap().outputs()[0];
+            let caution = n
+                .command(Signalling::Czech, Aspect::CAUTION)
+                .unwrap()
+                .outputs()[0];
             n.stop = two(caution, (900, true));
         });
         assert!(e.contains("have the same command"), "{e}");

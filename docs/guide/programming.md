@@ -1,7 +1,7 @@
 # Programming decoders
 
-To open the settings of a decoder, click "Programming" above the list of locomotives. The page
-"Overview" contains the settings that all decoders have:
+To open the settings of a decoder, click "…" in the row of the locomotive and then "Programming". The
+page "Overview" contains the settings that all decoders have:
 
 - start, acceleration, braking and top speed
 - direction
@@ -38,7 +38,11 @@ You program modules for switches and signals in the same window:
 
 1. Disconnect the locomotives and the track from the output for the programming track.
 2. Connect only the module to this output. Connect the power supply of the module.
-3. In the list of decoders, select "Add a module…" or import the files of the module.
+3. Click "+" above the list of locomotives.
+4. In "Kind", select "Module for switches and signals".
+5. Enter the name and the address of the module, or import its files.
+
+If you do not know the address, click "What is on the programming track?".
 
 Hradlo never writes to modules on the main track. Hradlo does not support modules that need LocoNet
 for their programming.

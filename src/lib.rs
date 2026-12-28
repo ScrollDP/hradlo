@@ -21,6 +21,7 @@ pub mod routes;
 pub mod rules;
 pub mod service;
 pub mod settings;
+pub mod signalling;
 pub mod signals;
 pub mod sim_modules;
 pub mod simulator;

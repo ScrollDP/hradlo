@@ -2,7 +2,7 @@
 
 A rule tells the layout what to do automatically. For example, a light turns on when a train comes,
 a locomotive uses its horn before a tunnel, or one button moves several switches. To make a rule,
-click "Add" in the tab "Rules". A rule has two parts.
+click "+" in the tab "Rules". A rule has two parts.
 
 ![The tab Rules with two rules](../images/en/rules.webp)
 

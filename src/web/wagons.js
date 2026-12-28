@@ -8,7 +8,7 @@ let wagonRows = [];
 function renderWagons() {
   const all = (plan.wagons || []).slice().sort((a, b) => a.name.localeCompare(b.name, LOCALE, {numeric:true}));
   wagonRows = all.map(w => {
-    const a = w.address, r = {w, led:html("span", {className:"led"}), picture:html("img", {className:"loco", alt:"", hidden:true})};
+    const a = w.address, r = {w, picture:html("img", {className:"loco", alt:"", hidden:true})};
     const toggle = (i, textContent, title) => html("button", {textContent, title, className:"ctl", onclick:e => command(`wagon ${a} ${i} ${e.currentTarget.getAttribute("aria-pressed") === "true" ? 0 : 1}`)});
     // the first functions with a name are at hand, the rest is under the row
     r.quick = w.functions.flatMap((n, i) => n ? [[i, toggle(i, n, `F${i} ${n}`)]] : []).slice(0, 3);
@@ -20,7 +20,7 @@ function renderWagons() {
       r.more.hidden = !openFunctions.has(a); all.setAttribute("aria-expanded", !r.more.hidden);
     }});
     all.setAttribute("aria-expanded", !r.more.hidden);
-    const others = [all, html("button", {textContent:say("Edit the wagon", "Upravit vagon", "Wagen bearbeiten"), className:"open-wagon", onclick:() => editWagon(a)})];
+    const others = [all, html("button", {textContent:say("Edit the wagon", "Upravit vagon", "Wagen bearbeiten"), className:"open-wagon", onclick:() => editWagon(a)}), ...(isDemo ? [] : [html("button", {textContent:say("Programming", "Programování", "Programmierung"), className:"open-decoder", onclick:() => openDecoder(a)})])];
     const open = html("button", {title:say("Other choices", "Další volby", "Weitere Optionen"), ariaLabel:`${say("Other choices", "Další volby", "Weitere Optionen")}: ${w.name}`, className:"open", onclick:() => {
       const m = $("#rowMenu"), again = popup && popup.button === open;
       closePopup();
@@ -28,8 +28,8 @@ function renderWagons() {
       m.replaceChildren(...others); openPopup(m, open);
     }}, icon("dots", "dots"));
     open.setAttribute("aria-haspopup", "true"); open.setAttribute("aria-expanded", "false");
-    r.tr = html("tr", {className:"wagon", ondblclick:e => { if (!e.target.closest("button")) editWagon(a); }}, html("td", {}, r.led), html("td", {className:"num", textContent:a}),
-      html("td", {className:"name", title:say("Double click: edit the wagon", "Dvojklik: upravit vagon", "Doppelklick: Wagen bearbeiten")}, r.picture, html("b", {textContent:w.name})), html("td", {className:"num"}),
+    r.tr = html("tr", {className:"wagon", ondblclick:e => { if (!e.target.closest("button")) editWagon(a); }}, html("td", {}, r.picture), html("td", {className:"num", textContent:a}),
+      html("td", {className:"name", title:say("Double click: edit the wagon", "Dvojklik: upravit vagon", "Doppelklick: Wagen bearbeiten")}, html("b", {textContent:w.name})), html("td", {className:"num"}),
       html("td", {className:"what"}, html("span", {className:"quiet", textContent:w.locomotive === undefined ? say("Wagon", "Vagon", "Wagen") : say(`Wagon, goes with ${locoName(w.locomotive)}`, `Vagon, jede s ${locoName(w.locomotive)}`, `Wagen, fährt mit ${locoName(w.locomotive)}`)})),
       html("td", {}, html("div", {className:"buttons"}, ...r.quick.map(q => q[1]), open)));
     return r;
@@ -39,18 +39,18 @@ function renderWagons() {
 function refreshWagons() {
   for (const r of wagonRows) {
     const on = state.wagons[r.w.address] || 0;
-    r.led.className = "led" + (on ? " lit" : "");
-    showPicture(r.picture, r.w.address);
+    showPicture(r.picture, r.w.address, "coach");
     r.f.forEach((b, i) => setPressed(b, !!(on >>> i & 1)));
     for (const [i, b] of r.quick) setPressed(b, !!(on >>> i & 1));
   }
 }
 
 /// What a new vehicle is; the other form keeps the name and the address
-const vehicleKind = (wagon, name, address) => html("label", {}, say("Kind", "Druh", "Art"), html("select", {onchange:() => {
+const vehicleKind = (wagon, name, address) => html("label", {}, say("Kind", "Druh", "Art"), html("select", {onchange:e => {
   const draft = {name:name.value, address:address.value};
-  if (wagon) editLoco(null, draft); else editWagon(null, draft);
-}}, ...[say("Locomotive", "Lokomotiva", "Lok"), say("Wagon with a decoder", "Vagon s dekodérem", "Wagen mit Decoder")].map((textContent, i) => html("option", {textContent, selected:wagon === !!i}))));
+  if (e.target.selectedIndex === 2) { $("#dialog").close(); openDecoder(null, draft); }
+  else if (wagon) editLoco(null, draft); else editWagon(null, draft);
+}}, ...[say("Locomotive", "Lokomotiva", "Lok"), say("Wagon with a decoder", "Vagon s dekodérem", "Wagen mit Decoder"), ...(isDemo ? [] : [say("Module for switches and signals", "Modul výhybek a návěstidel", "Modul für Weichen und Signale")])].map((textContent, i) => html("option", {textContent, selected:wagon === !!i}))));
 
 /// Adds (address null) or edits a wagon
 function editWagon(address, draft = {}) {
@@ -91,7 +91,7 @@ function editWagon(address, draft = {}) {
       if (i < 0) p.wagons.push(n); else p.wagons[i] = n;
       for (const s of (p.rules || []).flatMap(r => r.steps)) if (address !== null && s.kind === "function" && s.address === address) s.address = n.address;
     }, n.address);
-  }}, html("h3", {textContent:w ? say(`Edit: ${w.name}`, `Upravit: ${w.name}`, `Bearbeiten: ${w.name}`) : say("New wagon", "Nový vagon", "Neuer Wagen")}), ...(w ? [] : [vehicleKind(true, name, addr)]), nameLabel, addressLabel, picture.box,
+  }}, html("h3", {textContent:w ? say(`Edit: ${w.name}`, `Upravit: ${w.name}`, `Bearbeiten: ${w.name}`) : say("New wagon", "Nový vagon", "Neuer Wagen")}), ...(w ? [] : [vehicleKind(true, name, addr)]), nameLabel, addressLabel, ...(w || isDemo ? [] : [decoderReader(addr)]), picture.box,
     html("p", {textContent:say("Names of functions, empty ones stay as F1, F2…", "Popisky funkcí, prázdné zůstanou jen jako F1, F2…", "Namen der Funktionen, leere bleiben F1, F2…")}), names,
     html("label", {}, say("Goes with the locomotive", "Jede s lokomotivou", "Fährt mit der Lok"), pulls), follow,
     html("div", {className:"actions"}, error,

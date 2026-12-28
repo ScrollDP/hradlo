@@ -19,6 +19,8 @@ use crate::plan::{Stop, Train};
 use crate::trips::Node;
 
 const DAY: f64 = 24.0 * 3600.0;
+/// A train that leaves within this time blinks on the board, in seconds of the model time.
+const SOON: f64 = 120.0;
 /// Rows of one train on the board with departures by the clock.
 const ROWS: usize = 4;
 /// Seconds in one section, for a ride that has not been measured yet.
@@ -41,7 +43,7 @@ impl Default for Clock {
     fn default() -> Self {
         Clock {
             time: 6.0 * 3600.0,
-            rate: 10,
+            rate: 6,
             running: true,
         }
     }
@@ -411,10 +413,13 @@ impl Controller {
             let shown = (0..t.stops.len()).filter(|&k| self.on_board(t, k));
             stations.extend(shown.map(|k| self.station(t.stops[k].tracks[0].sensor)));
         }
+        // nobody leaves while the time stands
+        let runs = self.clock.running && !self.time_held();
         let rows = self.departures().into_iter().map(|d| {
+            let left = d.time + f64::from(d.delay) * 60.0 - self.clock.time;
             format!(
                 "{{\"station\":{},\"time\":{},\"train\":{},\"to\":{},\"via\":[{}],\"track\":{},\
-                 \"delay\":{},\"here\":{},\"about\":{}}}",
+                 \"delay\":{},\"here\":{},\"about\":{},\"soon\":{}}}",
                 text_json(&d.station),
                 minute(d.time),
                 text_json(&self.plan.train_label(d.address)),
@@ -423,7 +428,8 @@ impl Controller {
                 d.track.as_deref().map_or("null".into(), text_json),
                 d.delay,
                 d.here,
-                d.about
+                d.about,
+                runs && left <= SOON
             )
         });
         format!(
@@ -533,6 +539,24 @@ mod tests {
             assert_eq!(z.train()["delay"], 0);
         }
         z.no_accident();
+    }
+
+    #[test]
+    fn blinks_before_it_leaves() {
+        let mut z = train_11(390);
+        z.run(2.0);
+        let soon = |z: &Bench| z.board()["rows"][0]["soon"] == true;
+        assert!(!soon(&z), "five minutes are left");
+        while !soon(&z) {
+            assert!(z.r.clock.time < at(6, 4));
+            z.run(0.05);
+        }
+        assert_eq!(minute(z.r.clock.time), 363);
+        assert!(!z.moving());
+        z.command("clock-run 0").unwrap();
+        assert!(!soon(&z), "nobody leaves while the time stands");
+        z.command("clock-run 1").unwrap();
+        assert!(soon(&z));
     }
 
     #[test]

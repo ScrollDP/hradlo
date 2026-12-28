@@ -2,7 +2,7 @@
 
 Pravidlo určuje, co má kolejiště udělat samo. Například se rozsvítí světlo, když přijede vlak,
 lokomotiva zahouká před tunelem nebo jedno tlačítko přestaví několik výhybek. Pravidlo založíte v
-záložce „Pravidla“ tlačítkem „Přidat“. Má dvě části.
+záložce „Pravidla“ tlačítkem „+“. Má dvě části.
 
 ![Záložka Pravidla se dvěma pravidly](../../images/cs/rules.webp)
 

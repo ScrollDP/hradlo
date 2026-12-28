@@ -11,6 +11,45 @@ function editOnPlan(list, i) {
   if (editor) editor.select(list, i);
 }
 
+/// Slopes of the connections between two tracks that a switch with more symbols makes: 1 = down
+/// to the right, -1 = up to the right. Both of them are a scissors crossing.
+const crossovers = v => new Set(v.symbols.flatMap(a => v.symbols.filter(b => !a.slanted && !b.slanted && a.right && !b.right && b.x > a.x && a.down !== b.down && (b.y > a.y) === a.down).map(() => a.down ? 1 : -1)));
+/// What a picture of a switch consists of: lines to ride on when it is straight and when it
+/// diverges, and the rest of the other ones, with a gap where they are cut off
+function switchLines(v) {
+  const slopes = [...crossovers(v)];
+  if (slopes.length) {
+    const wide = slopes.length > 1, from = wide ? 8 : 9, to = 26 - from, rail = y => [[1, y], [25, y]];
+    // the ends of a slope: at the top and at the bottom for one down to the right
+    const ends = s => s > 0 ? [3, 17] : [17, 3], cut = ([a, b], k) => [[from + (to - from) * k, a + (b - a) * k], [to - (to - from) * k, b - (b - a) * k]];
+    return {straight:[rail(3), rail(17)], branch:slopes.map(ends).map(([a, b]) => [[1, a], [from, a], [to, b], [25, b]]),
+      offBranch:slopes.map(s => cut(ends(s), wide ? .23 : .28)),
+      offStraight:wide ? [] : ends(slopes[0]).map((y, i) => i ? [[1, y], [to - 5, y]] : [[from + 5, y], [25, y]])};
+  }
+  const {right, down, slanted} = v.symbols[0] || {right:true, down:false}, sx = right ? 1 : -1, sy = down ? 1 : -1;
+  const [knee, points, ahead, branch] = (slanted ? [[0, 0], [-7, 8], [7, -8], [11, 0]] : [[-3, 0], [-11, 0], [11, 0], [7, 14]]).map(([x, y]) => [13 + x * sx, (slanted ? 10 : 10 - 7 * sy) + y * sy]);
+  const off = leg => [[leg.map((c, i) => (c + knee[i]) / 2), leg]];
+  return {straight:[[points, knee, ahead]], branch:[[points, knee, branch]], offStraight:off(ahead), offBranch:off(branch)};
+}
+/// Small picture of a switch lying as on the plan: a gap marks the leg to which it is not set.
+/// `straight` undefined = the position is not known, all legs are then the same.
+function switchPicture(v, straight, className = "") {
+  const lines = switchLines(v), d = list => list.map(c => `M${c.map(k => k.join(" ")).join("L")}`).join("");
+  const e = svg("svg", {viewBox:"0 0 26 20", width:26, height:20, class:`turnout ${className}`.trim(), "aria-hidden":true});
+  svg("path", {d:straight === undefined ? d(lines.straight) + d(lines.branch) : d(straight ? lines.offBranch : lines.offStraight), class:"idle"}, e);
+  if (straight !== undefined) svg("path", {d:d(straight ? lines.straight : lines.branch), class:"active"}, e);
+  return e;
+}
+
+/// A bulb: white with rays when it is on, only its outline when it is off, dim when nobody knows
+function bulbPicture(on) {
+  const e = svg("svg", {viewBox:"0 0 24 24", width:22, height:22, class:`bulb${on === undefined ? " unknown" : on ? " lit" : ""}`, "aria-hidden":true});
+  svg("path", {class:"glass", d:"M9.5 16.5c0-2-2.5-3-2.5-6.2a5 5 0 0 1 10 0c0 3.2-2.5 4.2-2.5 6.2Z"}, e);
+  svg("path", {d:"M9.8 19h4.4M10.8 21.3h2.4"}, e);
+  if (on) svg("path", {d:"M12 3V1.2M5.8 5.2L4.5 3.9M18.2 5.2L19.5 3.9M4 10.8H2.2M20 10.8H21.8"}, e);
+  return e;
+}
+
 /// Contacts of switches among the sensors
 const contactRows = () => plan.switches.flatMap((v, i) => [["straight", say("straight", "přímo", "gerade")], ["diverging", say("diverging", "odbočkou", "abzweigend")]].filter(([k]) => v.feedback && v.feedback[k]).map(([k, side]) => ({
   number:v.feedback[k], name:`${v.name || say("Switch", "Výhybka", "Weiche")}, ${side}`, contact:true, buttons:[], edit:() => editOnPlan("switches", i),
@@ -32,10 +71,10 @@ const LISTS = {
         ...(state && state.simulator && v.feedback ? [[say("Fault", "Porucha", "Störung"), () => command(`sim-stick ${v.address}`)]] : [])],
       look:() => {
         const p = outputState(v.address), [, failed] = state.contacts[v.address] || [];
-        if (failed) return {lamp:"warn", words:say("has not moved", "nepřestavila se", "hat sich nicht gestellt")};
-        if (p === undefined) return {words:say("unknown position", "neznámá poloha", "unbekannte Stellung")};
+        if (failed) return {lamps:switchPicture(v, undefined, "failed"), words:say("has not moved", "nepřestavila se", "hat sich nicht gestellt")};
+        if (p === undefined) return {lamps:switchPicture(v), words:say("unknown position", "neznámá poloha", "unbekannte Stellung")};
         const locked = state.routes.some(l => routes[l.route] && routes[l.route].parts.some((part, k) => !l.released[k] && part.switches.some(s => s[0] === v.address)));
-        return {words:(p ? say("straight", "přímo", "gerade") : say("diverging", "odbočkou", "abzweigend")) + lastKnown(v.address) + (locked ? say(", locked by a route", ", zamčená jízdní cestou", ", durch eine Fahrstraße verschlossen") : ""), pressed:p ? 0 : 1, held:locked};
+        return {lamps:switchPicture(v, p, locked ? "locked" : ""), words:(p ? say("straight", "přímo", "gerade") : say("diverging", "odbočkou", "abzweigend")) + lastKnown(v.address) + (locked ? say(", locked by a route", ", zamčená jízdní cestou", ", durch eine Fahrstraße verschlossen") : ""), pressed:p ? 0 : 1, held:locked};
       }}))},
   sensors:{
     empty:say("There are no sensors on the plan.", "Na plánku nejsou žádné snímače.", "Im Gleisplan sind keine Melder."),
@@ -62,7 +101,7 @@ const LISTS = {
       number:(outputsOf(Object.values(d.commands)[0])[0] || [""])[0], name:distantName(i), edit:() => editOnPlan("distant_signals", i), buttons:[],
       look:() => {
         const [aspect] = state.distant[i] || [], wired = Object.keys(d.commands).length > 0;
-        return {lamps:signalPicture(d, aspect), words:aspectName({}, aspect), more:wired ? "" : say("only on the plan, no address", "jen na plánku, nemá adresu", "nur im Gleisplan, keine Adresse")};
+        return {lamps:signalPicture(d, aspect), words:aspectName(d, aspect), more:wired ? "" : say("only on the plan, no address", "jen na plánku, nemá adresu", "nur im Gleisplan, keine Adresse")};
       }})))},
   lights:{
     empty:say("There are no lights. \"Add\" makes one from an output of an accessory module.", "Žádná světla tu nejsou. „Přidat“ založí světlo na výstupu modulu příslušenství.", "Es gibt keine Lichter. „Hinzufügen“ macht eines aus einem Ausgang eines Zubehörmoduls."),
@@ -72,8 +111,8 @@ const LISTS = {
       look:() => {
         const on = outputState(l.address);
         const more = l.on === undefined ? "" : say(`by model time ${clockText(l.on)}–${clockText(l.off)}`, `podle času ${clockText(l.on)}–${clockText(l.off)}`, `nach Modellzeit ${clockText(l.on)}–${clockText(l.off)}`);
-        if (on === undefined) return {words:say("unknown state", "neznámý stav", "unbekannter Zustand"), more};
-        return {more, lamp:on ? "lit" : "", words:(on ? say("on", "svítí", "ein") : say("off", "nesvítí", "aus")) + lastKnown(l.address), pressed:on ? 1 : 0};
+        if (on === undefined) return {lamps:bulbPicture(), words:say("unknown state", "neznámý stav", "unbekannter Zustand"), more};
+        return {more, lamps:bulbPicture(on), words:(on ? say("on", "svítí", "ein") : say("off", "nesvítí", "aus")) + lastKnown(l.address), pressed:on ? 1 : 0};
       }}))}};
 
 let shownList = "trains", listRows = [];

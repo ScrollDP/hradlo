@@ -35,6 +35,9 @@ tbody tr:nth-child(odd){background:#0a2141}
 .here .track{background:#ffd84a;color:#071a33;border-radius:.35em}
 p{margin:0;padding:calc(var(--unit)*3) calc(var(--unit)*1.4);color:#cfe0ff;line-height:1.5}
 [hidden]{display:none!important}
+/* a train that leaves soon blinks, all rows together also after they are drawn again */
+@media(prefers-reduced-motion:no-preference){.soon td{animation:soon 1s steps(1) var(--beat) infinite}}
+@keyframes soon{50%{opacity:.12}}
 </style>
 </head>
 <body>
@@ -83,7 +86,9 @@ function show(text) {
     const tr = document.createElement("tr");
     tr.classList.toggle("here", r.here);
     tr.classList.toggle("about", r.about);
-    tr.title = [r.here && say("The train is already on the track", "Vlak už stojí na koleji", "Der Zug steht bereits auf dem Gleis"),
+    tr.classList.toggle("soon", r.soon);
+    tr.style.setProperty("--beat", `-${Date.now() % 1000}ms`);
+    tr.title = [r.soon && say("It leaves soon", "Brzy odjede", "Fährt gleich ab"), r.here && say("The train is already on the track", "Vlak už stojí na koleji", "Der Zug steht bereits auf dem Gleis"),
       r.about && say("The time is estimated from the last ride", "Čas je odhad podle poslední jízdy", "Die Zeit ist nach der letzten Fahrt geschätzt")].filter(Boolean).join(". ");
     tr.append(cell(time(r.time), "time"), cell(r.train, "train"), cell(r.to, "to"), cell(r.via.join(", "), "via"), cell(r.track || "", "track"), cell(r.delay ? `${r.delay} min` : "", "delay"));
     return tr;

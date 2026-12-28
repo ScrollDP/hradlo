@@ -15,9 +15,9 @@ tlačítkem „…“:
 
 ![Seznam lokomotiv s tlačítky a ovladač](../../images/cs/locomotives.webp)
 
-Lokomotiva může mít ikonu. Ukazuje ji seznam i ovladač. Ikonu vyberete v nastavení lokomotivy
-tlačítkem „Ikona“. Na výběr je 26 druhů vozidel. Ikona ukazuje druh vozidla, ne přesný model. Její
-dvě barvy můžete kdykoli změnit.
+Lokomotiva může mít ikonu. Ukazuje ji seznam i ovladač. Bez ikony je v seznamu šedá lokomotiva.
+Ikonu vyberete v nastavení lokomotivy tlačítkem „Ikona“. Na výběr je 26 druhů vozidel. Ikona ukazuje
+druh vozidla, ne přesný model. Její dvě barvy můžete kdykoli změnit.
 
 Vlak spustíte tak, že ho postavíte na výchozí kolej a kliknete na „Spustit řád“. Vlak si sám staví
 cesty a svůj řád opakuje. Když kliknete na „Ukončit řád“, vlak ještě dojede domů. Plánek ukazuje
@@ -121,8 +121,9 @@ Vlak zkontrolujte. Potom klikněte na „Uvolnit úseky“.
 ## Odjezdy podle hodin
 
 Hodiny kolejiště otevřete v záhlaví tlačítkem „Modelový čas“. Ukazují modelový čas a jeho rychlost,
-od 1× do 10× skutečného času. Hodiny můžete také zastavit. Modelový čas stojí i tehdy, když je
-pozastavený automatický provoz nebo vypnuté napájení kolejí. Vlaky kvůli tomu nemají zpoždění.
+od 1× do 10× skutečného času. Na začátku je nastaveno 6×. Hodiny můžete také
+zastavit. Modelový čas stojí i tehdy, když je pozastavený automatický provoz nebo vypnuté napájení
+kolejí. Vlaky kvůli tomu nemají zpoždění.
 
 ![Nastavení modelového času](../../images/cs/clock.webp)
 
@@ -131,11 +132,13 @@ Zpožděný vlak odjede, jakmile může, a Hradlo ukáže jeho zpoždění. Jíz
 například každých 60 minut. Odjezd v 6:20 je pak také odjezd v 7:20 a 8:20. Na zastávce bez času
 odjezdu vlak čeká zadaný počet sekund.
 
-Odjezdová tabule ukazuje pět nejbližších odjezdů z jedné stanice. U každého je čas, vlak, cíl, kolej
-a zpoždění. Otevřete ji nahoře tlačítkem „Odjezdová tabule“. Můžete ji otevřít i z okna hodin.
+Odjezdová tabule ukazuje nejbližší odjezdy z jedné stanice. U každého je čas, vlak, cíl, kolej
+a zpoždění. Najdete ji v záložce „Odjezdová tabule“ vedle „Ovladače“. V samostatném okně ji otevřete
+tlačítkem se šipkou přímo na tabuli. Toto okno můžete otevřít i z okna hodin.
 
 Tabule ukazuje vlaky, které mají aspoň jeden odjezd podle hodin. Ukazuje i jejich ostatní zastávky.
 U zastávky bez času odjezdu Hradlo čas odhadne podle poslední jízdy. Odhadnutý čas má značku `~`.
+Dvě minuty modelového času před odjezdem začne řádek blikat.
 
 Když chcete tabuli na jiném zařízení, zapněte „Povolit ovládání z dalších zařízení“. Potom otevřete
 adresu s `/board` na konci. Tabule jen ukazuje odjezdy. Otevřený panel nenahrazuje, viz

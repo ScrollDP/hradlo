@@ -33,6 +33,8 @@ const RIDE: &str = include_str!("web/ride.js");
 const JOURNEY: &str = include_str!("web/journey.js");
 const CLOCK: &str = include_str!("web/clock.js");
 const SIGNALS: &str = include_str!("web/signals.js");
+const SIGNAL_PICTURES: &str = include_str!("web/signal-pictures.js");
+const GROUP: &str = include_str!("web/group.js");
 const TABLET: &str = include_str!("web/tablet.js");
 pub const ABOUT: &str = include_str!("web/about.js");
 /// What a device sees before it enters the code.
@@ -489,6 +491,10 @@ fn serve(
         ("GET", "/journey.js") => respond(&mut s, "200 OK", "text/javascript", JOURNEY),
         ("GET", "/clock.js") => respond(&mut s, "200 OK", "text/javascript", CLOCK),
         ("GET", "/signals.js") => respond(&mut s, "200 OK", "text/javascript", SIGNALS),
+        ("GET", "/signal-pictures.js") => {
+            respond(&mut s, "200 OK", "text/javascript", SIGNAL_PICTURES)
+        }
+        ("GET", "/group.js") => respond(&mut s, "200 OK", "text/javascript", GROUP),
         ("GET", "/panels.js") => respond(&mut s, "200 OK", "text/javascript", PANELS),
         ("GET", "/lists.js") => respond(&mut s, "200 OK", "text/javascript", LISTS),
         ("GET", "/rules.js") => respond(&mut s, "200 OK", "text/javascript", RULES),

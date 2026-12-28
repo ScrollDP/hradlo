@@ -2,7 +2,7 @@
 
 Eine Regel bestimmt, was die Anlage von selbst tut. Zum Beispiel geht ein Licht an, wenn ein Zug
 kommt, eine Lok hupt vor einem Tunnel, oder eine Schaltfläche stellt mehrere Weichen. Klicken Sie
-auf der Registerkarte „Regeln“ auf „Hinzufügen“, um eine Regel anzulegen. Eine Regel hat zwei Teile.
+auf der Registerkarte „Regeln“ auf „+“, um eine Regel anzulegen. Eine Regel hat zwei Teile.
 
 ![Die Registerkarte Regeln mit zwei Regeln](../../images/de/rules.webp)
 

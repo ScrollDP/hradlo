@@ -1,5 +1,20 @@
 # Loks und Wagen
 
+## Eine Lok hinzufügen
+
+1. Klicken Sie über der Liste der Loks auf „+“.
+2. Geben Sie den Namen und die DCC-Adresse ein.
+3. Klicken Sie auf „Speichern“.
+
+Kennen Sie die Adresse nicht, lassen Sie sie von Hradlo auslesen:
+
+1. Halten Sie alle Züge an.
+2. Stellen Sie nur die neue Lok auf das Programmiergleis.
+3. Klicken Sie auf „Decoder auslesen“. Hradlo trägt die Adresse ein.
+
+Hat eine Lok in der Liste dieselbe Adresse, nennt Hradlo ihren Namen. Diese Funktion braucht eine
+Zentrale, die die gelesenen Werte zurückgibt.
+
 ## Zugnummer
 
 Eine Lok kann die Nummer ihres Zuges haben, zum Beispiel „Os 3712“:
@@ -58,7 +73,8 @@ mit jeder Zentrale.
 
 ## Wagen mit Decoder
 
-Klicken Sie über der Liste auf „Hinzufügen“, um einen Wagen anzulegen, zum Beispiel einen mit Licht.
+Klicken Sie über der Liste auf „+“, um einen Wagen anzulegen, zum Beispiel einen mit Licht. Wählen
+Sie bei „Art“ „Wagen mit Decoder“.
 Ein Wagen hat einen Namen, eine Adresse, ein Icon und Namen von Funktionen. Sie können einen
 Wagen nicht fahren. Seine Zeile steht unter den Loks. Sie hat Schaltflächen für höchstens drei
 Funktionen mit einem Namen. Klicken Sie auf „…“ und dann auf „Funktionen“, um alle zu sehen. Auch
@@ -108,8 +124,8 @@ Geben Sie für diese Funktion beim Bearbeiten des Gleisplans die Längen der Gle
 
 ## Betriebsstunden und Reinigung
 
-„Wartung“ steht über der Liste der Loks. Sie zeigt die Betriebsstunden jeder Lok, insgesamt und seit
-der letzten Reinigung der Räder. Nach der gewählten Zahl von Stunden wird die Schaltfläche gelb. Sie
-zeigt dann, wie viele Loks eine Wartung brauchen. Am Anfang sind 10 Stunden eingestellt, 0 bedeutet
-nie. Klicken Sie nach der Reinigung der Räder auf „Gereinigt“. Der Simulator zählt seine eigenen
+Klicken Sie in der Zeile der Lok auf „…“ und dann auf „Lok bearbeiten“. Der Teil „Wartung“ zeigt die
+Betriebsstunden, insgesamt und seit der letzten Reinigung der Räder. Nach der gewählten Zahl von
+Stunden steht in der Liste neben dem Namen „Räder reinigen“. Am Anfang sind für alle Loks 10 Stunden
+eingestellt, 0 bedeutet nie. Klicken Sie nach der Reinigung der Räder auf „Gereinigt“. Der Simulator zählt seine eigenen
 Stunden.

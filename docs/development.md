@@ -78,7 +78,8 @@ If a sensor changes 10 times or more in one minute, Hradlo reports that it flick
 | `src/catalogue.rs`, `data/decoders/` | catalogue of decoder models |
 | `src/routes.rs` | finds the possible train routes in the plan |
 | `src/mistakes.rs` | finds what keeps trains from riding on a drawn plan, for the list in the editor |
-| `src/signals.rs` | signalling systems (ČSD and SŽ by the rule book [SŽDC D1](https://profesis.ckait.cz/wp-content/uploads/2020/07/szdc-d1.pdf), Hl by [Richtlinie 301](https://www.dbinfrago.com/resource/blob/13699534/f8aa2f00d7c281a066d7846bbeb1e41a/Ril-301-INB-2027-data.pdf), module 301.0103), aspects of main and distant signals, and the choice of the nearest one |
+| `src/signalling.rs` | signalling systems by their rule books, see "Rule books" in the [guide](guide/train-routes.md#rule-books): which aspects each of them has and what it calls them |
+| `src/signals.rs` | aspects of main and distant signals, their commands and the choice of the nearest aspect |
 | `src/trips.rs` | turns a timetable into a sequence of routes and stops |
 | `src/journey.rs` | finds the way of a train sent to a track |
 | `src/deadlock.rs` | keeps automatic trains from blocking each other |
@@ -95,6 +96,8 @@ If a sensor changes 10 times or more in one minute, Hradlo reports that it flick
 | `src/web/editor.js`, `src/web/trains.js` | plan editor; list of trains and timetable editor |
 | `src/web/journey.js` | form for sending a train to a track |
 | `src/web/signals.js` | aspects and distant signals on the panel, table of commands in the plan editor |
+| `src/web/signal-pictures.js` | pictures of signals, a class for each signalling system |
+| `src/web/group.js` | several things of the plan chosen together in the editor and moved as one |
 | `src/web/drawings.js` | drawings of vehicles, the pictures of locomotives and wagons |
 | `src/web/service.js` | choice of a drawing, speed, stopping and service of locomotives |
 | `src/web/guide.js`, `src/web/chapters.js` | guide in the application; its chapters and steps |

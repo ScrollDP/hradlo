@@ -144,8 +144,8 @@ pub struct Controller {
     distant_aspects: BTreeMap<usize, Aspect>,
     asked_distant: BTreeMap<usize, Aspect>,
     /// Last known positions of outputs, and signals that have not got all of theirs yet.
-    outputs: BTreeMap<u16, bool>,
-    unsettled: BTreeMap<aspects::Lamps, (Instant, signals::Output)>,
+    outputs: signals::Heard,
+    unsettled: BTreeMap<aspects::Lamps, Instant>,
     /// Routes possible on the current plan, and those that are set.
     tracks: Tracks,
     locks: Vec<interlocking::Lock>,
@@ -241,7 +241,7 @@ impl Controller {
             aspects: BTreeMap::new(),
             asked_aspects: BTreeMap::new(),
             distant_aspects: BTreeMap::new(),
-            outputs: BTreeMap::new(),
+            outputs: signals::Heard::default(),
             unsettled: BTreeMap::new(),
             asked_distant: BTreeMap::new(),
             tracks: Tracks::default(),
@@ -2677,7 +2677,8 @@ mod tests {
                 .collect();
         }
         let command = |plan: &Plan, i: usize, id: &str| {
-            let command = plan.signals[i].command(Aspect::from_id(id).unwrap());
+            let aspect = Aspect::from_id(id).unwrap();
+            let command = plan.signals[i].command(plan.signal_system, aspect);
             command.unwrap().outputs()[0]
         };
         for (speed, near, shown, before) in [
@@ -2706,6 +2707,56 @@ mod tests {
                 assert!(z.sent.contains(&own), "{id}");
             }
         }
+    }
+
+    /// In H/V the main signal and the distant one on its mast have decoders of their own.
+    #[test]
+    fn commands_of_two_signals_on_one_mast() {
+        use crate::signals::Signalling;
+        let mut plan = Plan::test();
+        plan.signal_system = Signalling::Hv;
+        for n in &mut plan.signals {
+            (n.stop, n.proceed) = (None, BTreeMap::new());
+        }
+        let commands = |all: &[(&str, u16, bool)]| {
+            let all = all.iter();
+            all.map(|&(id, a, p)| (Aspect::from_id(id).unwrap(), (a, p).into()))
+                .collect()
+        };
+        let find = |name: &str| plan.signals.iter().position(|n| n.name == name).unwrap();
+        let (entry, departure) = (find("Sig-3-F"), find("Sig-2-H"));
+        let n = &mut plan.signals[entry];
+        n.stop = Some((1100, false).into());
+        n.proceed = commands(&[("clear", 1100, true), ("40_clear", 1101, false)]);
+        n.announces = true;
+        n.distant_commands = commands(&[
+            ("caution", 1102, false),
+            ("clear", 1102, true),
+            ("expect_40", 1103, false),
+        ]);
+        let n = &mut plan.signals[departure];
+        n.stop = Some((1200, false).into());
+        n.proceed = commands(&[("clear", 1200, true), ("40_clear", 1201, false)]);
+
+        let mut z = Bench::on(plan, None);
+        z.settle();
+        let mut z = emptied(z);
+        z.ready("Sig-3-F", 5);
+        assert_eq!(z.aspect("Sig-3-F"), "caution");
+        z.sent.clear();
+        z.ready("Sig-2-H", 23);
+        assert_eq!(z.aspect("Sig-2-H"), "40_clear");
+        assert_eq!(z.aspect("Sig-3-F"), "expect_40");
+        for (address, straight) in [(1201, false), (1100, true), (1103, false)] {
+            let own = z.r.switch_command(address, straight, true);
+            assert!(z.sent.contains(&own), "{address}");
+        }
+        // another throttle puts only the main one to stop, its distant one stays as it was
+        let stop = z.r.switch_command(1100, false, true);
+        z.r.output_heard(z.t, (1100, false));
+        assert!(!z.sent.contains(&stop));
+        z.settle();
+        assert_eq!(z.aspect("Sig-3-F"), "stop");
     }
 
     /// Hl has no repeated aspects, so the warning has to come one signal earlier.

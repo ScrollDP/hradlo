@@ -16,7 +16,8 @@ verwenden. Die Schaltfläche „…“ enthält weitere Funktionen:
 
 ![Die Liste der Loks mit ihren Schaltflächen und ein Fahrregler](../../images/de/locomotives.webp)
 
-Eine Lok kann ein Icon haben. Die Liste und der Fahrregler zeigen dieses Icon. Klicken Sie in den
+Eine Lok kann ein Icon haben. Die Liste und der Fahrregler zeigen dieses Icon. Ohne Icon zeigt die
+Liste eine graue Lok. Klicken Sie in den
 Einstellungen der Lok auf „Icon“. Es gibt 26 Arten von Fahrzeugen. Ein Icon zeigt die Art des
 Fahrzeugs, nicht das genaue Modell. Sie können seine zwei Farben jederzeit ändern.
 
@@ -132,7 +133,8 @@ Prüfen Sie den Zug. Klicken Sie dann auf „Abschnitte freigeben“.
 ## Abfahrten nach der Uhr
 
 Klicken Sie in der Kopfzeile auf „Modellzeit“, um die Uhr der Anlage zu öffnen. Die Uhr zeigt die
-Modellzeit und ihre Geschwindigkeit, von 1× bis 10× der echten Zeit. Sie können die Uhr auch
+Modellzeit und ihre Geschwindigkeit, von 1× bis 10× der echten Zeit. Am Anfang
+sind 6× eingestellt. Sie können die Uhr auch
 anhalten. Die Modellzeit steht, solange der Automatikbetrieb angehalten oder die Gleisspannung aus
 ist. Die Züge bekommen dadurch keine Verspätung.
 
@@ -144,13 +146,15 @@ Der Fahrplan wiederholt sich regelmäßig, zum Beispiel alle 60 Minuten. Eine Ab
 auch eine Abfahrt um 7:20 und 8:20. An einem Halt ohne Abfahrtszeit wartet der Zug die eingegebene
 Zahl von Sekunden.
 
-Die Abfahrtstafel zeigt die nächsten fünf Abfahrten eines Bahnhofs. Sie zeigt Zeit, Zug, Ziel, Gleis
-und Verspätung. Klicken Sie oben auf „Abfahrtstafel“. Sie können die Tafel auch aus dem Fenster der
-Uhr öffnen.
+Die Abfahrtstafel zeigt die nächsten Abfahrten eines Bahnhofs. Sie zeigt Zeit, Zug, Ziel, Gleis und
+Verspätung. Sie finden sie auf der Registerkarte „Abfahrtstafel“ neben „Fahrregler“. Die
+Schaltfläche mit dem Pfeil auf der Tafel öffnet sie in einem eigenen Fenster. Dieses Fenster können
+Sie auch aus der Uhr öffnen.
 
 Die Tafel zeigt die Züge mit mindestens einer Abfahrt nach der Uhr. Sie zeigt auch deren andere
 Halte. Bei einem Halt ohne Abfahrtszeit schätzt Hradlo die Zeit nach der letzten Fahrt. Eine
-geschätzte Zeit hat das Zeichen `~`.
+geschätzte Zeit hat das Zeichen `~`. Zwei Minuten der Modellzeit vor der Abfahrt beginnt die
+Zeile zu blinken.
 
 Schalten Sie „Steuerung von weiteren Geräten erlauben“ ein, um die Tafel auf einem anderen Gerät zu
 öffnen. Öffnen Sie dann die Adresse mit `/board` am Ende. Die Tafel zeigt nur die Abfahrten. Sie

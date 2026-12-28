@@ -89,7 +89,7 @@ function html(tag, attrs, ...children) {
   return e;
 }
 /// Thin marks on buttons, drawn like those of the zoom: characters for them look different in every system
-const ICONS = {close:"M6 6l12 12M18 6L6 18", up:"M6 15l6-6 6 6", back:"M15 6l-6 6 6 6", done:"M5 12.5l4.5 4.5L19 7.5", dots:"M5 12h.01M12 12h.01M19 12h.01", way:"M5 4v16l15-8z", undo:"M8.5 5L4 9.5l4.5 4.5M4 9.5h10.5a5 5 0 0 1 0 10H9"};
+const ICONS = {window:"M14 5h5v5M19 5l-8 8M18 14v5H5V6h5", plus:"M12 5v14M5 12h14", close:"M6 6l12 12M18 6L6 18", up:"M6 15l6-6 6 6", back:"M15 6l-6 6 6 6", done:"M5 12.5l4.5 4.5L19 7.5", area:"M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5", dots:"M5 12h.01M12 12h.01M19 12h.01", way:"M5 4v16l15-8z", undo:"M8.5 5L4 9.5l4.5 4.5M4 9.5h10.5a5 5 0 0 1 0 10H9"};
 function icon(name, more = "") {
   const e = svg("svg", {viewBox:"0 0 24 24", class:`icon ${more}`.trim(), "aria-hidden":true});
   svg("path", {d:ICONS[name]}, e);
@@ -363,9 +363,11 @@ function showRouteBar() {
   const phases = {setting:say("being set", "staví se", "wird eingestellt"), ready:say("set", "postavená", "eingestellt"), passing:say("train passing", "projíždí vlak", "Zug fährt durch"), releasing:say("being released", "uvolňuje se", "wird aufgelöst"), broken:say("disturbed", "narušená", "gestört")};
   const leads = shunting => routes.some(r => isFromStart(r) && r.shunting === shunting);
   const targetName = u => u.name || (u.sensor === null ? say("the destination track", "cílovou kolej", "Zielgleis") : trackName(u.sensor));
-  bar.replaceChildren(
+  const aspect = n && state.aspects[start];
+  const close = [say("Close", "Zavřít", "Schließen"), () => selectStart(null)];
+  const parts = [
     html("b", {textContent:n ? say(`Signal ${n.name}`, `Návěstidlo ${n.name}`, `Signal ${n.name}`) : sectionTitle(plan.sections[startTrack])}),
-    ...(n && state.aspects[start] ? [html("span", {className:"aspect"}, signalPicture(n, state.aspects[start], true), aspectName(n, state.aspects[start]))] : []),
+    ...(aspect ? [html("span", {textContent:aspectName(n, aspect)})] : []),
     html("span", {textContent:asked ? say("which way?", "kterým směrem?", "in welche Richtung?") : waiting ? "" : shunts ? say("click the section where the train changes direction", "klikněte na úsek, kde vlak změní směr", "klicken Sie auf den Abschnitt, in dem der Zug die Richtung wechselt") : leads(false) ? say("click the destination track", "klikněte na cílovou kolej", "klicken Sie auf das Zielgleis") : say("no route leads from it", "nevede od něj žádná cesta", "von hier führt keine Fahrstraße")}),
     ...(asked ? asked.signals.map(s => button(capital((plan.signals[s].left ? SIDES[0] : SIDES[1])[1]), () => setRoute(asked.section, s))) : []),
     ...own.flatMap(l => [
@@ -377,7 +379,10 @@ function showRouteBar() {
       ? button(say("Set to stop", "Dát na stůj", "Auf Halt stellen"), () => command(`signal ${start} 0`))
       : button(waiting ? say("Allow a ride", "Povolit jízdu", "Fahrt erlauben") : say("Allow by hand", "Povolit ručně", "Von Hand erlauben"), () => command(`signal ${start} 1`)),
       ...(own.length ? [] : aspectChoice(n, start))] : []),
-    button(say("Close", "Zavřít", "Schließen"), () => selectStart(null)));
+    ...(n ? [] : [button(...close)])];
+  if (n) parts.splice(1, 0, iconButton("close", ...close));
+  // a signal has a narrow card with its picture beside the texts, so that it hides less of the plan
+  bar.replaceChildren(...(n ? [...(aspect ? [html("span", {className:"aspect"}, signalPicture(n, aspect, true))] : []), html("div", {className:"beside"}, ...parts)] : parts));
 }
 /// A timetable holds for every ride, so what stands or rides on the layout now would only be
 /// confused with its way. A journey starts at once and needs to show it.
@@ -488,7 +493,7 @@ function makeCard(l) {
   // the one just asked for is shown, also when there are more of them than fit in
   // and on a small screen the page itself has to move to it
   if (wanted === a) {
-    wanted = null; all.scrollLeft = k.el.offsetLeft - all.offsetLeft;
+    wanted = null; showCards(true); all.scrollLeft = k.el.offsetLeft - all.offsetLeft;
     requestAnimationFrame(() => $(".throttles").scrollIntoView({block:"nearest", behavior:"smooth"}));
   }
   return cards[a] = k;
@@ -712,7 +717,6 @@ function openPopup(menu, button, top) {
 // under the header, so that it never covers "Stop all trains"
 $("#more").append(icon("dots", "dots"));
 $("#more").onclick = () => popup && popup.menu === $("#moreMenu") ? closePopup() : openPopup($("#moreMenu"), $("#more"), Math.max(0, $("header").getBoundingClientRect().bottom) + 4);
-$("#board").onclick = () => openBoard();
 for (const m of document.querySelectorAll(".popup")) m.addEventListener("click", e => { if (e.target.closest("button")) closePopup(); });
 addEventListener("pointerdown", e => { if (popup && !popup.menu.contains(e.target) && !popup.button.contains(e.target)) closePopup(); }, true);
 for (const e of ["resize", "scroll"]) addEventListener(e, closePopup, true);
@@ -751,6 +755,7 @@ function stopAll() {
 }
 $("#stop").onclick = stopAll;
 $("#power").onclick = () => command(`power ${state.power ? 0 : 1}`);
+for (const id of ["#add", "#addLight", "#addRule"]) $(id).append(icon("plus"));
 $("#add").onclick = () => editLoco(null);
 $("#home").onclick = () => command("sim-home");
 // Esc goes one step back: first from an open box with choices and from a question, then from a route that is being chosen, then to the start screen

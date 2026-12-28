@@ -34,6 +34,9 @@ pub struct Ecos {
     /// Those the user has already been told about.
     told: BTreeSet<u16>,
     task: Option<(u16, Option<u8>)>,
+    /// Locomotives to be stopped as soon as the list tells their objects: after a lost
+    /// connection the command may come before the list.
+    to_stop: BTreeMap<u16, Request>,
 }
 
 /// `name[value]` in a line, for example `1000 speed[50]`.
@@ -166,6 +169,34 @@ impl Ecos {
         }
     }
 
+    /// Only a stop waits for the list, nothing may start a train later.
+    fn drive(&mut self, r: Request) {
+        let Request::Drive {
+            loco,
+            speed,
+            forward,
+        } = r
+        else {
+            return;
+        };
+        let Some(&id) = self.locos.get(&loco) else {
+            if speed <= 1 {
+                self.to_stop.insert(loco, r);
+            }
+            return;
+        };
+        if !self.controlled.contains(&id) {
+            // the program has decided to take it over
+            self.send(format!("request({id}, control, force)"));
+        }
+        if speed == 1 {
+            return self.send(format!("set({id}, stop)"));
+        }
+        let direction = if forward { 0 } else { 1 };
+        let speed = speed.saturating_sub(1);
+        self.send(format!("set({id}, dir[{direction}], speed[{speed}])"));
+    }
+
     fn block(&mut self, lines: Vec<String>, out: &mut Vec<Report>) {
         let head = lines[0].clone();
         let end = lines.last().cloned().unwrap_or_default();
@@ -217,6 +248,11 @@ impl Ecos {
                         self.locos.insert(address, id);
                     }
                 }
+                for (loco, stop) in std::mem::take(&mut self.to_stop) {
+                    if self.locos.contains_key(&loco) {
+                        self.drive(stop);
+                    }
+                }
                 return;
             }
         }
@@ -245,6 +281,7 @@ impl Station for Ecos {
         self.locos.clear();
         self.switches.clear();
         self.controlled.clear();
+        self.to_stop.clear();
         self.task = None;
         self.asked = Some(now);
         self.send(format!("get({STATION}, info)"));
@@ -274,25 +311,7 @@ impl Station for Ecos {
                 let stop = format!("set({STATION}, stop)\n");
                 self.outbox.urgent(stop.into_bytes());
             }
-            Request::Drive {
-                loco,
-                speed,
-                forward,
-            } => {
-                let Some(&id) = self.locos.get(&loco) else {
-                    return;
-                };
-                if !self.controlled.contains(&id) {
-                    // the program has decided to take it over
-                    self.send(format!("request({id}, control, force)"));
-                }
-                if speed == 1 {
-                    return self.send(format!("set({id}, stop)"));
-                }
-                let direction = if forward { 0 } else { 1 };
-                let speed = speed.saturating_sub(1);
-                self.send(format!("set({id}, dir[{direction}], speed[{speed}])"));
-            }
+            Request::Drive { .. } => self.drive(r),
             Request::Functions { loco, on, changed } => {
                 let Some(&id) = self.locos.get(&loco) else {
                     return;
@@ -403,5 +422,39 @@ impl Station for Ecos {
 
     fn is_text(&self) -> bool {
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stop_waits_for_the_list_of_locomotives() {
+        let now = Instant::now();
+        let mut e = Ecos::default();
+        let mut out = Vec::new();
+        e.start(now);
+        for (loco, speed) in [(11, 0), (12, 40)] {
+            let drive = Request::Drive {
+                loco,
+                speed,
+                forward: true,
+            };
+            e.request(now, drive, &mut out);
+        }
+        let sent = |e: &mut Ecos| {
+            let mut all = String::new();
+            while let Some(p) = e.outbox.next(now) {
+                all += std::str::from_utf8(&p.bytes).unwrap();
+                e.outbox.answered();
+            }
+            all
+        };
+        assert!(!sent(&mut e).contains("speed"));
+        let list = "<REPLY queryObjects(10, addr)>\n1000 addr[11]\n1001 addr[12]\n<END 0 (OK)>\n";
+        e.receive(now, list.as_bytes(), &mut out);
+        let wanted = "request(1000, control, force)\nset(1000, dir[0], speed[0])\n";
+        assert_eq!(sent(&mut e), wanted, "and no late start of the other one");
     }
 }

@@ -427,10 +427,39 @@ function followDecoder() {
   if (now !== null && decoderName(now) !== undefined) { openDecoder(now); decoderDialog.taskId = null; }
   else if (module) openDecoder();
 }
+/// In the form of a new vehicle: the decoder on the programming track tells its address
+let reading = null;                                  // waits for the answer
+function decoderReader(address) {
+  const out = html("p", {role:"status"}), open = (textContent, onclick) => html("button", {type:"button", textContent, onclick:() => { $("#dialog").close(); onclick(); }});
+  const show = t => {
+    const {module, maker, version} = t.found, found = t.found.address, owner = module ? "m" + found : found;
+    out.className = t.error ? "error" : "";
+    if (t.error) return out.replaceChildren(capital(t.error) + ".");
+    if (module) return out.replaceChildren(say(`A module with the address ${found} is on the track. `, `Na koleji je modul s adresou ${found}. `, `Auf dem Gleis ist ein Modul mit der Adresse ${found}. `),
+      decoderName(owner) ? open(say("Programming…", "Programování…", "Programmierung…"), () => openDecoder(owner)) : open(say("Add the module…", "Přidat modul…", "Modul hinzufügen…"), () => openDecoder(null, {name:"", address:found})));
+    if (vehicle(found)) return out.replaceChildren(say(`${decoderName(found)} already has the address ${found}. `, `Adresu ${found} už má ${decoderName(found)}. `, `${decoderName(found)} hat bereits die Adresse ${found}. `),
+      open(say("Edit", "Upravit", "Bearbeiten"), () => wagonOf(found) ? editWagon(found) : editLoco(found)));
+    address.value = found;
+    out.textContent = [say(`Address ${found}`, `Adresa ${found}`, `Adresse ${found}`), maker !== null && `${say("manufacturer", "výrobce", "Hersteller")} ${MAKERS[maker] || say(`no. ${maker}`, `č. ${maker}`, `Nr. ${maker}`)}`, version !== null && `${say("version", "verze", "Version")} ${version}`].filter(Boolean).join(", ") + ".";
+  };
+  const button = html("button", {type:"button", className:"ctl", textContent:say("Read the decoder", "Přečíst dekodér", "Decoder auslesen"), onclick:async () => {
+    if (reading) return;
+    const last = state.programming.task?.id;
+    out.className = ""; out.textContent = say("Reading…", "Čtu…", "Wird gelesen…");
+    reading = () => {
+      const t = state.programming.task;
+      if (!out.isConnected) reading = null;
+      else if (t && t.id !== last && !t.running) { reading = null; show(t); }
+    };
+    const error = await program({action:"identify"});
+    if (error) { reading = null; out.className = "error"; out.textContent = capital(error) + "."; }
+  }});
+  return html("div", {className:"reader"}, button, html("span", {className:"quiet", textContent:say("Only this vehicle may be on the programming track.", "Na programovací koleji smí být jen toto vozidlo.", "Auf dem Programmiergleis darf nur dieses Fahrzeug stehen.")}), out);
+}
 let loadingDecoders = false;
 function refreshDecoders() {
   if (decoderDialog && (editor || timetable)) decoderDialog.close();
-  $("#decoders").hidden = !!editor || !!timetable;
+  if (reading) reading();
   if (typeof decoderDialog?.owner === "number") followDecoder();
   if (decodersVersion !== state.programming.stored && !loadingDecoders) {
     loadingDecoders = true;
@@ -472,6 +501,5 @@ async function importJmri(files) {
   if (fresh.length && decoderDialog?.owner === null) openWhenKnown = fresh[0];
   toast(`${added.length ? `${say("Backups from JMRI", "Zálohy z JMRI mají", "Sicherungen aus JMRI")}: ${added.join(", ")}.` : say("No file belongs to a locomotive in the list or to a module.", "Žádný soubor neodpovídá lokomotivě v seznamu ani modulu.", "Keine Datei gehört zu einer Lok in der Liste oder zu einem Modul.")}${other.length ? ` ${say("Left out", "Vynecháno", "Ausgelassen")}: ${other.join(", ")}.` : ""}`);
 }
-$("#decoders").onclick = () => openDecoder();
 // closed by Esc; the dialog may already be open again for another locomotive
 $("#decoder").onclose = () => { if (!$("#decoder").open) decoderDialog = null; };

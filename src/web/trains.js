@@ -39,7 +39,7 @@ function renderTrains() {
   rowsKey = String(extraTrains());
   trainRows = [...all].sort((a, b) => locoName(a).localeCompare(locoName(b), LOCALE)).map(a => {
     const loco = plan.locomotives.find(l => l.address === a), t = plan.trains.find(t => t.address === a) || {address:a};
-    const r = {t, led:html("span", {className:"led"}), way:icon("way", "full way"), percent:html("span"), picture:html("img", {className:"loco", alt:"", hidden:true}), text:html("span"), tune:html("span", {className:"tune", hidden:true})};
+    const r = {t, way:icon("way", "full way"), percent:html("span"), picture:html("img", {className:"loco", alt:"", hidden:true}), due:html("span", {className:"due", hidden:true, textContent:say("clean the wheels", "vyčistit kola", "Räder reinigen")}), text:html("span"), tune:html("span", {className:"tune", hidden:true})};
     r.speed = html("td", {className:"num"}, r.way, r.percent);
     r.drive = button("", "", () => {
       if (state.throttles.some(l => l.address === a)) return command(`release ${a}`);
@@ -60,7 +60,7 @@ function renderTrains() {
     // what is not needed every minute is under one button
     r.functions.className = "open-functions";
     r.place = loco && leaderOf(a) === null ? button(say("Where it stands…", "Kde stojí…", "Wo sie steht…"), say("Shows its name on the track that you click", "Ukáže její jméno na koleji, na kterou kliknete", "Zeigt ihren Namen auf dem angeklickten Gleis"), () => placing.begin(a), "open-place") : null;
-    const others = [r.functions, ...(r.place ? [r.place] : []), button(say("Timetable", "Jízdní řád", "Fahrplan"), "", () => openTimetable(a), "open-timetable"), ...(loco ? [button(say("Speed and stopping", "Rychlost a zastavování", "Geschwindigkeit und Anhalten"), "", () => openSpeeds(a), "open-speeds"), button(say("Edit the locomotive", "Upravit lokomotivu", "Lok bearbeiten"), "", () => editLoco(a), "open-loco")] : [])];
+    const others = [r.functions, ...(r.place ? [r.place] : []), button(say("Timetable", "Jízdní řád", "Fahrplan"), "", () => openTimetable(a), "open-timetable"), ...(loco ? [button(say("Speed and stopping", "Rychlost a zastavování", "Geschwindigkeit und Anhalten"), "", () => openSpeeds(a), "open-speeds"), button(say("Edit the locomotive", "Upravit lokomotivu", "Lok bearbeiten"), "", () => editLoco(a), "open-loco"), ...(isDemo ? [] : [button(say("Programming", "Programování", "Programmierung"), "", () => openDecoder(a), "open-decoder")])] : [])];
     const open = button("", say("Other choices", "Další volby", "Weitere Optionen"), () => {
       const m = $("#rowMenu"), again = popup && popup.button === open;
       closePopup();
@@ -72,8 +72,8 @@ function renderTrains() {
     const functions = html("div", {className:"fns"});
     r.f = functionButtons(functions, a, loco ? loco.functions : NO_FUNCTIONS, "ctl");
     r.more = html("tr", {className:"more", hidden:true}, html("td"), html("td", {colSpan:5}, functions));
-    r.tr = html("tr", {ondblclick:e => { if (loco && !e.target.closest("button")) editLoco(a); }}, html("td", {}, r.led), html("td", {className:"num", textContent:a}),
-      html("td", {className:"name", title:loco ? say("Double click: edit the locomotive", "Dvojklik: upravit lokomotivu", "Doppelklick: Lok bearbeiten") : ""}, r.picture, html("b", {textContent:[locoName(a), ...coupledNames(a)].join(" + ")}), ...(trainNumber(a) ? [html("span", {className:"quiet number", title:say("Train number", "Číslo vlaku", "Zugnummer"), textContent:trainNumber(a)})] : [])), r.speed,
+    r.tr = html("tr", {ondblclick:e => { if (loco && !e.target.closest("button")) editLoco(a); }}, html("td", {}, r.picture), html("td", {className:"num", textContent:a}),
+      html("td", {className:"name", title:loco ? say("Double click: edit the locomotive", "Dvojklik: upravit lokomotivu", "Doppelklick: Lok bearbeiten") : ""}, html("b", {textContent:[locoName(a), ...coupledNames(a)].join(" + ")}), ...(trainNumber(a) ? [html("span", {className:"quiet number", title:say("Train number", "Číslo vlaku", "Zugnummer"), textContent:trainNumber(a)})] : []), r.due), r.speed,
       html("td", {className:"what", title:t.stops ? route(t) : ""}, r.text, r.tune),
       // these are always there and have their places, so that the same buttons are under each other
       html("td", {}, html("div", {className:"buttons"}, r.clear, r.moveUp, r.cancel, html("span", {}, r.drive, r.take), html("span", {}, r.send), html("span", {className:"run"}, r.toggle), open)));
@@ -174,11 +174,10 @@ function refreshTrains(alive) {
     const guest = home !== null && trains.find(t => t.address !== a && plan.sections[t.section] && plan.sections[t.section].sensor === home && t.ahead === null);
     r.on = active && s.on;
     r.tr.className = manual ? "own" : "";
-    r.led.className = "led" + (s && s.stage === "faulty" || foreign ? " red" : active ? s.on || journey ? " green" : " idle" : l ? l.speed ? " green" : " idle" : "");
     text(r.percent, l ? percent(l.speed) : "");
     r.way.toggleAttribute("hidden", !l); r.way.classList.toggle("reverse", !!l && !l.forward);
     r.speed.title = l ? realSpeed(a, l.speed) : "";
-    showPicture(r.picture, a);
+    showPicture(r.picture, a, "tank");
     text(r.text, capital(leader !== null ? say(`coupled to ${locoName(leader)}`, `přivěšená k ${locoName(leader)}`, `an ${locoName(leader)} gekuppelt`) : mistake && !journey ? say(`The timetable is not possible: ${mistake}`, `Jízdní řád nejde projet: ${mistake}`, `Der Fahrplan ist nicht möglich: ${mistake}`)
       : s && s.stage === "faulty" ? s.text
       : s && s.lost ? say(`${s.text}. The sensor does not see it, the track stays locked`, `${s.text}. Snímač ho nevidí, kolej zůstává zamčená`, `${s.text}. Der Melder sieht den Zug nicht, das Gleis bleibt verschlossen`)

@@ -636,8 +636,9 @@ impl Controller {
     /// Signals without an address only change on the screen.
     pub(super) fn show_signal(&mut self, now: Instant, signal: usize, aspect: Aspect) {
         let n = &self.plan.signals[signal];
-        let aspect = n.closest(self.plan.signal_system, aspect);
-        let command = n.command(aspect).cloned();
+        let system = self.plan.signal_system;
+        let aspect = n.closest(system, aspect);
+        let command = n.command(system, aspect);
         self.asked_aspects.insert(signal, aspect);
         match command {
             Some(c) => self.send_aspect(now, &c),
@@ -768,12 +769,12 @@ impl Controller {
             if shown == Aspect::Stop || asked == Some(Aspect::Stop) {
                 continue;
             }
-            let n = &self.plan.signals[i];
-            let aspect = n.closest(self.plan.signal_system, self.route_aspect(&route));
+            let (n, system) = (&self.plan.signals[i], self.plan.signal_system);
+            let aspect = n.closest(system, self.route_aspect(&route));
             if asked == Some(aspect) {
                 continue;
             }
-            if asked.and_then(|a| n.command(a)) == n.command(aspect) {
+            if asked.and_then(|a| n.command(system, a)) == n.command(system, aspect) {
                 // the signal can not tell them apart, there is nothing to send
                 self.asked_aspects.insert(i, aspect);
                 self.aspects.insert(i, aspect);
@@ -1264,10 +1265,11 @@ impl Controller {
         if own.is_empty() {
             let system = self.plan.signal_system;
             let aspect = wanted.unwrap_or(Aspect::CLEAR);
-            if !system.knows(aspect)
-                || n.stop.is_some() && wanted.is_some_and(|a| !n.proceed.contains_key(&a))
+            let has = |a: Aspect| n.command(system, a).is_some();
+            if !n.shunting && !n.can_show(system, aspect)
+                || n.stop.is_some() && wanted.is_some_and(|a| !has(a))
             {
-                let aspect = system.name(aspect, n.shunting);
+                let aspect = n.name_of(system, aspect);
                 return Err(tr!(
                     "signal {name} has no command for the aspect {aspect}",
                     "návěstidlo {name} nemá povel pro návěst {aspect}",

@@ -37,6 +37,17 @@ A new switch divides the track under it into two parts. Both parts keep the numb
 each part has its own sensor, enter the second number. Hradlo divides the length in cm as the parts
 are drawn. Correct it if you know the real lengths.
 
+To draw a crossover between two parallel tracks:
+
+1. Draw the tracks 4 points of the grid apart.
+2. Click "+ Switch" and then the first track.
+3. Click "+ Switch" and then the second track, 2 points to the side.
+4. Turn both switches with the key `R` until the diverging legs touch.
+5. If both switches move together, enter the same address for both and click "Join them".
+
+For a scissors crossing, add two more switches in the opposite direction. The list of switches shows
+such switches as one, with one icon. If each switch has its own command, keep the different addresses.
+
 Tracks can cross. The editor refuses these things and tells you the reason:
 
 - a track across a switch
@@ -46,6 +57,21 @@ Tracks can cross. The editor refuses these things and tells you the reason:
 - a signal on a switch
 
 If you move something to such a place, Hradlo puts it back.
+
+## Move a part of the plan
+
+You can move many things together, for example a whole station:
+
+1. Click the button with the corners of a square next to "Select and move".
+2. Drag a rectangle over the station.
+3. Drag one of the selected things to the new place.
+
+You can also hold the key `Shift` and drag the rectangle. To add one thing to the selection or remove
+it, hold `Shift` and click it. The key `Delete` deletes the selection.
+
+The tracks that lead out of the selection stay connected. Hradlo extends them or makes a bend in
+them. If there is no room for the bend, Hradlo puts the selection back. Then select a larger part or
+move it to a different place. The routes and the timetables do not change.
 
 If you put a signal near a track, Hradlo moves it exactly onto the track. The same applies when you
 drag a signal or a switch. To drag without this, hold the key `Alt`.
@@ -115,6 +141,9 @@ shows the state and the buttons. To open a switch, a sensor or a signal in the e
 or double-click the row. For a sensor, the row also shows the number of changes and short contact
 losses since the start.
 
+For a switch, an icon shows the position as on the plan. A gap marks the leg to which the switch is not
+set. The icon is green when a route locks the switch, and orange when the switch has not moved.
+
 If a sensor loses contact, set a delay for its section in the editor. The setting is "Believe free
 after". Its maximum is 60 s. The section then stays occupied until the sensor reports free for this
 time. A delay of up to 4 s does not slow the trains, because a route always waits for 4 s before its
@@ -126,7 +155,7 @@ The tab "Sensors" also counts the contact losses that the delay hides. There is 
 ## Lights
 
 The tab "Lights" shows the lights of the layout, for example street lamps. To add a light, click
-"Add". Enter a name and the address of an output on an accessory module. Lights and switches use the
+"+". Enter a name and the address of an output on an accessory module. Lights and switches use the
 same range of addresses. Hradlo shows the last known state until the command station reports a
 different state. After the start, Hradlo sends no command to the light.
 

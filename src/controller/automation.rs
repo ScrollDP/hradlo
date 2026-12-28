@@ -2624,6 +2624,8 @@ mod tests {
                 }
             }
             z.r.set_plan(plan);
+            // the times below count with waiting for half an hour of the fastest model time
+            z.r.clock.rate = super::super::clock::MAX_RATE;
         }
         // the clock makes trains wait, all of them at the worst, and real lines are long
         let measured = plan.sections.iter().any(|s| s.length.is_some());

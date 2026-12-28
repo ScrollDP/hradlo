@@ -38,6 +38,18 @@ Eine neue Weiche teilt das Gleis darunter in zwei Teile. Beide Teile behalten di
 jeder Teil einen eigenen Melder, geben Sie die zweite Nummer ein. Die Länge in cm teilt Hradlo nach
 der Zeichnung auf. Korrigieren Sie sie, wenn Sie die echten Längen kennen.
 
+So zeichnen Sie eine Verbindung zwischen zwei parallelen Gleisen:
+
+1. Zeichnen Sie die Gleise 4 Rasterpunkte voneinander entfernt.
+2. Klicken Sie auf „+ Weiche“ und dann auf das erste Gleis.
+3. Klicken Sie auf „+ Weiche“ und dann auf das zweite Gleis, 2 Punkte daneben.
+4. Drehen Sie beide Weichen mit der Taste `R`, bis sich die abzweigenden Stränge berühren.
+5. Stellen sich beide Weichen zusammen, geben Sie die gleiche Adresse ein und klicken Sie auf „Verbinden“.
+
+Für eine doppelte Gleisverbindung fügen Sie zwei weitere Weichen in der anderen Richtung hinzu. Die
+Liste der Weichen zeigt solche Weichen als eine, mit einem Symbol. Hat jede Weiche ihren eigenen
+Befehl, lassen Sie die Adressen verschieden.
+
 Gleise dürfen sich kreuzen. Diese Dinge lehnt Hradlo beim Bearbeiten ab und nennt den Grund:
 
 - ein Gleis quer über eine Weiche
@@ -47,6 +59,22 @@ Gleise dürfen sich kreuzen. Diese Dinge lehnt Hradlo beim Bearbeiten ab und nen
 - ein Signal auf einer Weiche
 
 Verschieben Sie etwas an eine solche Stelle, setzt Hradlo es zurück.
+
+## Einen Teil des Gleisplans verschieben
+
+Sie können mehrere Dinge zusammen verschieben, zum Beispiel einen ganzen Bahnhof:
+
+1. Klicken Sie auf die Schaltfläche mit den Ecken eines Quadrats neben „Auswählen und verschieben“.
+2. Ziehen Sie ein Rechteck über den Bahnhof.
+3. Ziehen Sie eines der ausgewählten Dinge an die neue Stelle.
+
+Das Rechteck können Sie auch mit der Taste `Shift` ziehen. Mit `Shift` und einem Klick fügen Sie ein
+Ding zur Auswahl hinzu oder entfernen es. Die Taste `Delete` löscht die Auswahl.
+
+Die Gleise, die aus der Auswahl hinausführen, bleiben verbunden. Hradlo verlängert sie oder legt einen
+Bogen hinein. Fehlt der Platz für den Bogen, stellt Hradlo die Auswahl zurück. Wählen Sie dann einen
+größeren Teil, oder verschieben Sie ihn an eine andere Stelle. Die Fahrstraßen und Fahrpläne ändern
+sich nicht.
 
 Setzen Sie ein Signal nahe an ein Gleis, rückt Hradlo es genau auf das Gleis. Das gilt auch, wenn Sie
 ein Signal oder eine Weiche ziehen. Mit der Taste `Alt` rastet es nicht ein.
@@ -118,6 +146,10 @@ Zeile zeigt den Zustand und die Schaltflächen. Klicken Sie auf „Bearbeiten“
 Zeile, um eine Weiche, einen Melder oder ein Signal im Gleisplan zu bearbeiten. Bei einem Melder
 zeigt die Zeile auch die Zahl der Änderungen und der kurzen Kontaktverluste seit dem Start.
 
+Bei einer Weiche zeigt ein Symbol die Stellung wie im Gleisplan. Eine Lücke steht an dem Strang, auf
+den die Weiche nicht gestellt ist. Das Symbol ist grün, wenn eine Fahrstraße die Weiche verschließt.
+Es ist orange, wenn die Weiche sich nicht gestellt hat.
+
 Verliert ein Melder den Kontakt, stellen Sie für seinen Abschnitt eine Verzögerung ein. Die
 Einstellung heißt „Freimeldung verzögern um“. Der höchste Wert ist 60 s. Der Abschnitt bleibt dann
 besetzt, bis der Melder so lange frei meldet. Eine Verzögerung bis 4 s hält keinen Zug auf, weil
@@ -129,7 +161,7 @@ Die Registerkarte „Melder“ zählt auch die Kontaktverluste, die die Verzöge
 ## Lichter
 
 Die Registerkarte „Lichter“ zeigt die Lichter der Anlage, zum Beispiel Straßenlampen. Klicken Sie
-auf „Hinzufügen“, um ein Licht anzulegen. Geben Sie einen Namen und die Adresse eines Ausgangs an
+auf „+“, um ein Licht anzulegen. Geben Sie einen Namen und die Adresse eines Ausgangs an
 einem Zubehörmodul ein. Lichter und Weichen verwenden denselben Adressbereich. Hradlo zeigt den
 letzten bekannten Zustand, bis die Zentrale einen anderen meldet. Nach dem Start sendet Hradlo dem
 Licht keinen Befehl.

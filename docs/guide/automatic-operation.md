@@ -18,7 +18,8 @@ These three buttons are always in the row. If a button is gray, you cannot use i
 
 ![The list of locomotives with their buttons and a throttle](../images/en/locomotives.webp)
 
-A locomotive can have an icon. The list and the throttle show this icon. To select it, open the
+A locomotive can have an icon. The list and the throttle show this icon. Without an icon, the list shows
+a gray locomotive. To select it, open the
 settings of the locomotive and click "Icon". There are 26 kinds of vehicles. An icon shows the kind
 of vehicle, not the exact model. You can change its two colors at any time.
 
@@ -133,7 +134,8 @@ Examine the train. Then click "Release sections".
 ## Departures by the clock
 
 To open the clock of the layout, click "Model time" in the header. The clock shows the model time
-and its speed, from 1× to 10× the real time. You can also stop the clock. The model time stops
+and its speed, from 1× to 10× the real time. The initial speed
+is 6×. You can also stop the clock. The model time stops
 while automatic operation is paused or while the track power is off. Thus this does not delay the
 trains.
 
@@ -144,13 +146,15 @@ this time. A late train leaves as soon as possible, and Hradlo shows its delay. 
 repeats regularly, for example every 60 minutes. A departure at 6:20 is then also a departure at
 7:20 and 8:20. At a stop without a departure time, the train waits for its number of seconds.
 
-The departure board shows the next five departures from one station. It shows the time, the train,
-the destination, the track and the delay. To open it, click "Departure board" at the top. You can
-also open it from the window of the clock.
+The departure board shows the next departures from one station. It shows the time, the train, the
+destination, the track and the delay. To see it, click the tab "Departure board" next to
+"Throttles". To open it in its own window, click the button with the arrow on the board. You can
+also open this window from the clock.
 
 The board shows the trains that have a minimum of one departure by the clock. It also shows their
 other stops. For a stop without a departure time, Hradlo estimates the time from the last ride. An
-estimated time has the mark `~`.
+estimated time has the mark `~`. Two minutes of the model time before the departure, the row starts to
+blink.
 
 To open the board on a different device, turn on "Allow control from other devices". Then open the
 address with `/board` at its end. The board only shows the departures. It does not replace an open

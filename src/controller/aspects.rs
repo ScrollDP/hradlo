@@ -18,11 +18,11 @@ pub(super) enum Lamps {
 
 impl Controller {
     /// Aspects of a signal with their commands.
-    fn commands_of(&self, lamps: Lamps) -> Vec<(Aspect, &Command)> {
+    fn commands_of(&self, lamps: Lamps) -> Vec<(Aspect, Command)> {
         let system = self.plan.signal_system;
         match lamps {
-            Lamps::Main(i) => self.plan.signals[i].all_commands(system).collect(),
-            Lamps::Distant(i) => self.plan.distant_signals[i].commands(system).collect(),
+            Lamps::Main(i) => self.plan.signals[i].all_commands(system),
+            Lamps::Distant(i) => self.plan.distant_signals[i].commands(system),
         }
     }
 
@@ -50,7 +50,7 @@ impl Controller {
     }
 
     pub(super) fn output_heard(&mut self, now: Instant, output: Output) {
-        self.outputs.insert(output.0, output.1);
+        self.outputs.hear(output);
         for lamps in self.all_lamps() {
             let all = self.commands_of(lamps);
             if !all.iter().any(|(_, c)| c.has_address(output.0)) {
@@ -58,13 +58,13 @@ impl Controller {
             }
             let asked = self.asked_of(lamps);
             let several = all.iter().any(|(_, c)| c.outputs().len() > 1);
-            let aspect = signals::meaning(&all, &self.outputs, output, asked);
+            let aspect = signals::meaning(&all, &self.outputs, asked);
             match aspect {
                 Some(a) if !several || asked == Some(a) => {
                     self.unsettled.remove(&lamps);
                     self.set_shown(lamps, Some(a));
                 }
-                _ if several => drop(self.unsettled.insert(lamps, (now, output))),
+                _ if several => drop(self.unsettled.insert(lamps, now)),
                 _ => (),
             }
         }
@@ -72,17 +72,17 @@ impl Controller {
 
     /// Signals with positions that nobody here has asked for, for example from another throttle.
     pub(super) fn settle_aspects(&mut self, now: Instant) {
-        for (lamps, (since, output)) in std::mem::take(&mut self.unsettled) {
+        for (lamps, since) in std::mem::take(&mut self.unsettled) {
             let all = self.commands_of(lamps);
             let mut outputs = all.iter().flat_map(|(_, c)| c.outputs());
             if outputs.any(|&(a, p)| self.command_waits(a, p)) {
                 // our own command is still on its way
-                self.unsettled.insert(lamps, (now, output));
+                self.unsettled.insert(lamps, now);
             } else if now.saturating_duration_since(since) < SETTLED {
-                self.unsettled.insert(lamps, (since, output));
+                self.unsettled.insert(lamps, since);
             } else {
                 let asked = self.asked_of(lamps);
-                let aspect = signals::meaning(&all, &self.outputs, output, asked);
+                let aspect = signals::meaning(&all, &self.outputs, asked);
                 // a combination without a meaning: nobody knows what the decoder does with it
                 self.set_shown(lamps, aspect);
             }

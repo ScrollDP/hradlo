@@ -296,20 +296,19 @@ impl Controller {
         };
         let signal = self.owner_of((address, straight)).map(|(lamps, aspect)| {
             let system = self.plan.signal_system;
-            let (command, shunting) = match (lamps, aspect) {
-                (_, None) => (None, false),
-                (Lamps::Main(i), Some(a)) => {
+            let mut what: Vec<String> = vec![];
+            let command = aspect.and_then(|a| match lamps {
+                Lamps::Main(i) => {
                     let n = &self.plan.signals[i];
-                    (n.command(a), n.shunting)
+                    what.push(n.name_of(system, a));
+                    n.command(system, a)
                 }
-                (Lamps::Distant(i), Some(a)) => {
-                    (self.plan.distant_signals[i].commands.get(&a), false)
+                Lamps::Distant(i) => {
+                    let d = &self.plan.distant_signals[i];
+                    what.push(d.name_of(system, a));
+                    d.commands.get(&a).cloned()
                 }
-            };
-            let mut what: Vec<String> = aspect
-                .map(|a| system.name(a, shunting))
-                .into_iter()
-                .collect();
+            });
             if command.is_none_or(|c| c.outputs().len() > 1) {
                 what.push(format!("{address} {}", straight_or_not(straight)));
             }

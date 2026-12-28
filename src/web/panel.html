@@ -40,7 +40,6 @@ if (location.hash) history.replaceState(null, "", location.pathname);
   <h1><img src="/icon.svg" alt="">Hradlo</h1>
   <span id="connection" role="status" data-cs="připojuji…" data-de="Verbindung wird aufgebaut…">connecting…</span>
   <button id="modelTime" title="Set the model time" data-cs-title="Nastavit modelový čas" data-de-title="Modellzeit stellen" hidden><span data-cs="Modelový čas" data-de="Modellzeit">Model time</span> <b></b></button>
-  <button id="board" data-cs="Odjezdová tabule" data-de="Abfahrtstafel">Departure board</button>
   <button id="tablet" data-cs="Další zařízení" data-de="Weitere Geräte" hidden>Other devices</button>
   <button id="more" class="only" title="More" data-cs-title="Více" data-de-title="Mehr" aria-label="More" data-cs-aria-label="Více" data-de-aria-label="Mehr" aria-haspopup="true" aria-expanded="false" aria-controls="moreMenu"></button>
   <button id="power" class="ctl"><span class="led"></span><span data-cs="Napájení ?" data-de="Gleisspannung ?">Track power ?</span></button>
@@ -91,12 +90,16 @@ if (location.hash) history.replaceState(null, "", location.pathname);
           <button id="tab-rules" role="tab" aria-selected="false" aria-controls="list" data-cs="Pravidla" data-de="Regeln">Rules</button>
         </div>
         <span id="running"></span>
-        <span class="buttons"><button id="pause" class="ctl" data-cs="Pozastavit provoz" data-de="Betrieb anhalten">Pause operation</button><button id="allHome" class="ctl" data-cs="Všechny poslat domů" data-de="Alle nach Hause schicken">Send all home</button><button id="service" data-cs="Servis" data-de="Wartung">Service</button><button id="decoders" data-cs="Programování" data-de="Programmierung">Programming</button><button id="add" data-cs="Přidat" data-de="Hinzufügen">Add</button><button id="addLight" data-cs="Přidat" data-de="Hinzufügen" hidden>Add</button><button id="addRule" data-cs="Přidat" data-de="Hinzufügen" hidden>Add</button></span></div>
+        <span class="buttons"><button id="pause" class="ctl" data-cs="Pozastavit provoz" data-de="Betrieb anhalten">Pause operation</button><button id="allHome" class="ctl" data-cs="Všechny poslat domů" data-de="Alle nach Hause schicken">Send all home</button><button id="add" class="only" title="Add a locomotive or a wagon" data-cs-title="Přidat lokomotivu nebo vagon" data-de-title="Lok oder Wagen hinzufügen" aria-label="Add a locomotive or a wagon" data-cs-aria-label="Přidat lokomotivu nebo vagon" data-de-aria-label="Lok oder Wagen hinzufügen"></button><button id="addLight" class="only" title="Add a light" data-cs-title="Přidat světlo" data-de-title="Licht hinzufügen" aria-label="Add a light" data-cs-aria-label="Přidat světlo" data-de-aria-label="Licht hinzufügen" hidden></button><button id="addRule" class="only" title="Add a rule" data-cs-title="Přidat pravidlo" data-de-title="Regel hinzufügen" aria-label="Add a rule" data-cs-aria-label="Přidat pravidlo" data-de-aria-label="Regel hinzufügen" hidden></button></span></div>
       <div id="trains" class="scroll" role="tabpanel" aria-labelledby="tab-trains"><table id="roster"><thead><tr><th></th><th class="num" data-cs="Adresa" data-de="Adresse">Address</th><th data-cs="Jméno" data-de="Name">Name</th><th class="num" data-cs="Rychlost" data-de="Tempo">Speed</th><th data-cs="Stav" data-de="Zustand">State</th><th></th></tr></thead><tbody></tbody></table></div>
       <div id="list" class="scroll" role="tabpanel" aria-labelledby="tab-switches" hidden><table><thead><tr><th></th><th class="num" data-cs="Adresa" data-de="Adresse">Address</th><th data-cs="Název" data-de="Name">Name</th><th data-cs="Stav" data-de="Zustand">State</th><th></th></tr></thead><tbody id="listRows"></tbody></table></div>
     </section>
     <div id="size-left" class="gap" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Width of the throttles" data-cs-aria-label="Šířka ovladačů" data-de-aria-label="Breite der Fahrregler" title="Drag to resize, double click returns the usual size" data-cs-title="Tažením změníte velikost, dvojklik vrátí obvyklou" data-de-title="Ziehen ändert die Größe, Doppelklick stellt die übliche wieder her"></div>
-    <section class="throttles"><div class="bar"><h2 data-cs="Ovladače" data-de="Fahrregler">Throttles</h2></div><div id="cards"></div></section>
+    <section class="throttles">
+      <div class="tabs" role="tablist"><button id="tab-cards" role="tab" aria-selected="true" aria-controls="cards" data-cs="Ovladače" data-de="Fahrregler">Throttles</button><button id="tab-departures" role="tab" aria-selected="false" aria-controls="departures" data-cs="Odjezdová tabule" data-de="Abfahrtstafel">Departure board</button></div>
+      <div id="cards" role="tabpanel" aria-labelledby="tab-cards"></div>
+      <div id="departures" class="scroll" role="tabpanel" aria-labelledby="tab-departures" hidden></div>
+    </section>
     <div id="size-right" class="gap" role="separator" aria-orientation="vertical" tabindex="0" aria-label="Width of the notices" data-cs-aria-label="Šířka hlášení" data-de-aria-label="Breite der Meldungen" title="Drag to resize, double click returns the usual size" data-cs-title="Tažením změníte velikost, dvojklik vrátí obvyklou" data-de-title="Ziehen ändert die Größe, Doppelklick stellt die übliche wieder her"></div>
     <div class="side">
       <button id="openNotices" title="Show all notices" data-cs-title="Ukázat všechna hlášení" data-de-title="Alle Meldungen zeigen"><b id="fault" hidden></b><span id="lastNotice"></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button>
@@ -143,6 +146,8 @@ if (location.hash) history.replaceState(null, "", location.pathname);
 <script src="/tablet.js"></script>
 <script src="/about.js"></script>
 <script src="/signals.js"></script>
+<script src="/signal-pictures.js"></script>
+<script src="/group.js"></script>
 <script src="/definitions.js"></script>
 <script src="/decoders.js"></script>
 <script src="/chapters.js"></script>

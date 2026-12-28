@@ -1,5 +1,20 @@
 # Lokomotivy a vagony
 
+## Přidání lokomotivy
+
+1. Klikněte na „+“ nad seznamem lokomotiv.
+2. Vyplňte jméno a DCC adresu.
+3. Klikněte na „Uložit“.
+
+Když adresu neznáte, nechte ji Hradlo přečíst:
+
+1. Zastavte všechny vlaky.
+2. Na programovací kolej postavte jen novou lokomotivu.
+3. Klikněte na „Přečíst dekodér“. Hradlo adresu vyplní.
+
+Když má stejnou adresu lokomotiva v seznamu, Hradlo napíše její jméno. Tato funkce potřebuje
+centrálu, která vrací přečtené hodnoty.
+
 ## Číslo vlaku
 
 Lokomotiva může mít číslo svého vlaku, například „Os 3712“:
@@ -54,7 +69,8 @@ Dekodéry Hradlo nemění. Přivěšení proto funguje s každou centrálou.
 
 ## Vagony s dekodérem
 
-Vagon, například s osvětlením, přidáte tlačítkem „Přidat“ nad seznamem. Vagon má jméno, adresu,
+Vagon, například s osvětlením, přidáte tlačítkem „+“ nad seznamem. V poli „Druh“ vyberte „Vagon
+s dekodérem“. Vagon má jméno, adresu,
 ikonu a popisky funkcí. Řídit ho nemůžete. Jeho řádek je pod lokomotivami. Má tlačítka nejvíc pro
 tři funkce s popiskem. Všechny funkce uvidíte přes „…“ a „Funkce“. Používat je může i
 [pravidlo](rules.md). Dekodér vagonu můžete také programovat.
@@ -98,7 +114,7 @@ Pro tuto funkci zadejte v úpravě plánu délky kolejí.
 
 ## Najeté hodiny a čištění
 
-„Servis“ je nad seznamem lokomotiv. U každé lokomotivy ukazuje najeté hodiny, celkem a od posledního
-čištění kol. Po vybraném počtu hodin tlačítko zežloutne. Ukáže pak, kolik lokomotiv potřebuje
-servis. Na začátku je nastaveno 10 hodin, 0 znamená nikdy. Po čištění kol klikněte na „Vyčištěno“.
+Najeté hodiny uvidíte v řádku lokomotivy přes „…“ a „Upravit lokomotivu“. Část „Servis“ je ukazuje
+celkem a od posledního čištění kol. Po vybraném počtu hodin je v seznamu vedle jména „vyčistit
+kola“. Na začátku je pro všechny lokomotivy nastaveno 10 hodin, 0 znamená nikdy. Po čištění kol klikněte na „Vyčištěno“.
 Simulátor počítá vlastní hodiny.

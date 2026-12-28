@@ -5,7 +5,8 @@ const GRID = 10, SNAP = 14;
 /// So near the end of a track is joined to a leg of a switch, as in routes.rs
 const MEET = 6;
 const HINTS = {
-  select: say("Click a track, switch, signal or label. Drag to move it. The key R turns a track, a switch or a signal. Drag an empty place to move the plan.", "Klikněte na kolej, výhybku, návěstidlo nebo nápis. Tažením je posunete. Klávesa R otočí kolej, výhybku nebo návěstidlo. Tažením za prázdné místo posunete plán.", "Klicken Sie auf ein Gleis, eine Weiche, ein Signal oder eine Beschriftung. Zum Verschieben ziehen. Die Taste R dreht ein Gleis, eine Weiche oder ein Signal. Ziehen Sie eine leere Stelle, um den Plan zu verschieben."),
+  select: say("Click a track, switch, signal or label. Drag to move it. The key R turns a track, a switch or a signal. Drag an empty place to move the plan, or to select more things with the key Shift.", "Klikněte na kolej, výhybku, návěstidlo nebo text. Tažením je posunete. Klávesa R otočí kolej, výhybku nebo návěstidlo. Tažením za prázdné místo posunete plán, s klávesou Shift vyberete více položek.", "Klicken Sie auf ein Gleis, eine Weiche, ein Signal oder eine Beschriftung. Zum Verschieben ziehen. Die Taste R dreht ein Gleis, eine Weiche oder ein Signal. Ziehen Sie eine leere Stelle, um den Plan zu verschieben, oder mit der Umschalttaste, um Mehreres auszuwählen."),
+  area: say("Drag a rectangle over everything that you want to move together, such as a whole station.", "Táhněte obdélník přes všechno, co chcete přesunout najednou, třeba celou stanici.", "Ziehen Sie ein Rechteck über alles, was Sie zusammen verschieben wollen, zum Beispiel einen ganzen Bahnhof."),
   track: say("Click to draw a track point by point. Its end catches on switches and other tracks, with the key Alt it does not. Finish it by a double click or Enter, cancel it by Esc. Then you can draw another one.", "Klikáním kreslete kolej bod po bodu. Konec se přichytí k výhybce i k jiné koleji, s klávesou Alt ne. Kolej dokončíte dvojklikem nebo klávesou Enter, zrušíte Esc. Potom můžete kreslit další.", "Zeichnen Sie das Gleis mit Klicks Punkt für Punkt. Das Ende rastet an Weichen und anderen Gleisen ein, mit der Taste Alt nicht. Doppelklick oder Enter beendet es, Esc bricht ab. Danach können Sie das nächste zeichnen."),
   switch: say("Click the place on the plan for the switch.", "Klikněte do plánku, kam výhybku umístit.", "Klicken Sie auf die Stelle im Gleisplan für die Weiche."),
   label: say("Click the place on the plan for the text.", "Klikněte do plánku, kam napsat text.", "Klicken Sie auf die Stelle im Gleisplan für den Text."),
@@ -197,7 +198,7 @@ class Editor {
     this.p = JSON.parse(JSON.stringify(plan));
     this.p.signals = drawnSignals(this.p);
     this.undoStack = []; this.redoStack = [];
-    this.tool = "select"; this.sel = null; this.drawing = null; this.learning = null;
+    this.tool = "select"; this.sel = this.group = null; this.drawing = null; this.learning = null;
     this.mistakes = []; this.checked = null; this.at = null;
     this.view = bounds(this.p, 90);
     document.body.classList.add("editing");
@@ -213,7 +214,7 @@ class Editor {
       return this.buttons[id];
     };
     $("#tools").replaceChildren(
-      n("select", say("Select and move", "Vybrat a posunout", "Auswählen und verschieben")), n("track", say("+ Track", "+ Kolej", "+ Gleis")), n("switch", say("+ Switch", "+ Výhybka", "+ Weiche")), n("signal", say("+ Signal", "+ Návěstidlo", "+ Signal")), n("distant", say("+ Distant signal", "+ Předvěst", "+ Vorsignal")), n("turntable", say("+ Turntable", "+ Točna", "+ Drehscheibe")), n("structure", say("+ Platform", "+ Nástupiště", "+ Bahnsteig")), n("arrow", say("+ Arrow", "+ Šipka", "+ Pfeil")), n("crossing", say("+ Crossing", "+ Přejezd", "+ Bahnübergang")), n("label", say("+ Label", "+ Nápis", "+ Beschriftung")),
+      n("select", say("Select and move", "Vybrat a posunout", "Auswählen und verschieben")), this.buttons.area = iconButton("area", say("Select more things (Shift and drag)", "Vybrat více položek (Shift a tažení)", "Mehreres auswählen (Umschalt und Ziehen)"), () => this.setTool("area")), n("track", say("+ Track", "+ Kolej", "+ Gleis")), n("switch", say("+ Switch", "+ Výhybka", "+ Weiche")), n("signal", say("+ Signal", "+ Návěstidlo", "+ Signal")), n("distant", say("+ Distant signal", "+ Předvěst", "+ Vorsignal")), n("turntable", say("+ Turntable", "+ Točna", "+ Drehscheibe")), n("structure", say("+ Platform", "+ Nástupiště", "+ Bahnsteig")), n("arrow", say("+ Arrow", "+ Šipka", "+ Pfeil")), n("crossing", say("+ Crossing", "+ Přejezd", "+ Bahnübergang")), n("label", say("+ Label", "+ Text", "+ Beschriftung")),
       arrow("undo", say("Undo", "Zpět", "Rückgängig"), "Z", () => this.step(this.undoStack, this.redoStack)), arrow("redo", say("Redo", "Znovu", "Wiederholen"), say("Shift+Z", "Shift+Z", "Umschalt+Z"), () => this.step(this.redoStack, this.undoStack)),
       html("span", {className:"spacer"}),
       b("check", say("Check of the plan", "Kontrola plánu", "Prüfung des Gleisplans"), () => { this.setTool("select"); this.at = this.sel = null; this.render(); }),
@@ -276,12 +277,12 @@ class Editor {
     if (!z.length) return;
     to.push(JSON.stringify(this.p));
     this.p = JSON.parse(z.pop());
-    this.sel = this.drawing = this.learning = null;
+    this.sel = this.group = this.drawing = this.learning = null;
     this.render();
   }
   setTool(n) {
     this.finish();
-    this.tool = n; this.addTo = this.at = null;
+    this.tool = n; this.addTo = this.at = this.group = null;
     if (n !== "select") this.sel = null;
     this.render();
   }
@@ -309,11 +310,15 @@ class Editor {
     refresh();
     toast(say("The plan is saved.", "Plán je uložený.", "Der Gleisplan ist gespeichert."));
   }
-  isSelected(g) { return !!this.sel && g.dataset.list === this.sel.list && +g.dataset.i === this.sel.i; }
+  isSelected(g) {
+    const {list, i, z} = g.dataset;
+    if (this.group) return !!list && keysOf(this.p, {list, i, z}).every(k => this.group.has(k));
+    return !!this.sel && list === this.sel.list && +i === this.sel.i;
+  }
   get selected() { return this.sel && this.p[this.sel.list][this.sel.i]; }
 
   // --- drawing
-  render() { this.grow(); this.drawCanvas(); this.showProperties(); if (state) refresh(); this.check(); }
+  render() { if (this.sel || this.group && !this.group.size) this.group = null; this.grow(); this.drawCanvas(); this.showProperties(); if (state) refresh(); this.check(); }
   /// "Whole plan" has to show also what was drawn beside the plan
   grow() {
     const [x, y, w, h] = this.view, [px, py, pw, ph] = bounds(this.p, 90), left = Math.min(x, px), top = Math.min(y, py);
@@ -421,6 +426,7 @@ class Editor {
     s.querySelectorAll("text[data-list]").forEach(t => t.classList.toggle("selected", this.isSelected(t)));
     if (this.tool === "select" && this.sel && this.selected.lines) this.selected.lines.forEach((c, ci) => c.forEach(([x, y], bi) =>
       svg("circle", {cx:x, cy:y, r:7, class:"handle", "data-c":ci, "data-b":bi}, s)));
+    if (this.group) for (const c of partsOf(this.p, this.group)) svg("path", {d:linesPath([c]), class:"picked"}, s);
     for (const [x, y] of freeLegs(this.p)) svg("circle", {cx:x, cy:y, r:5, class:"loose"}, s);
     if (this.at) svg("circle", {cx:this.at[0], cy:this.at[1], r:16, class:"loose"}, s);
     this.preview = svg("path", {class:"sketch", d:this.drawing ? linesPath([this.drawing]) : ""}, s);
@@ -496,6 +502,7 @@ class Editor {
     if (!this.isSecond(e)) toastBox.hidden = true;
     // what is written in the form counts, although the form is about to disappear
     this.takeField();
+    if (this.tool === "area" || this.tool === "select" && e.shiftKey) return this.downInGroup(e);
     const b = this.point(e, this.tool === "track" && !e.altKey);
     if (this.tool === "track") {
       // the second press of a double click is not another point
@@ -552,21 +559,69 @@ class Editor {
       this.change(p => (p.structures ||= []).push({lines:[[[x - dx, y - dy], [x + dx, y + dy]]], road:true}));
       this.select("structures", this.p.structures.length - 1);
     } else if (this.tool === "label") {
-      this.change(p => p.labels.push({x:b[0], y:b[1], text:say("Label", "Nápis", "Beschriftung"), kind:"station"}));
+      this.change(p => p.labels.push({x:b[0], y:b[1], text:say("Label", "Text", "Beschriftung"), kind:"station"}));
       this.select("labels", this.p.labels.length - 1);
     } else {
       const u = e.target.closest(".handle"), g = e.target.closest("[data-list]");
       if (u) this.drag = {from:b, original:JSON.stringify(this.p), c:+u.dataset.c, b:+u.dataset.b};
+      else if (g && this.group && keysOf(this.p, g.dataset).some(k => this.group.has(k))) this.drag = {from:b, original:JSON.stringify(this.p), group:this.group, hit:{list:g.dataset.list, i:+g.dataset.i, z:+g.dataset.z || 0}};
       else if (g) {
+        this.group = null;
         this.sel = {list:g.dataset.list, i:+g.dataset.i, z:+g.dataset.z || 0}; this.at = null;
         this.drag = {from:b, original:JSON.stringify(this.p), z:+g.dataset.z};
         this.render();
-      } else { this.sel = this.at = null; this.render(); return; }
+      } else { this.sel = this.at = this.group = null; this.render(); return; }
       // capture on the canvas, which survives redrawing only until the next move
       canvas.setPointerCapture(e.pointerId); this.pointer = e.pointerId;
     }
   }
+  /// Shift adds the clicked thing to the group or takes it out, on an empty place it draws a rectangle
+  downInGroup(e) {
+    const g = this.tool === "select" && e.target.closest("[data-list]"), old = this.group || new Set(this.sel ? keysOf(this.p, this.sel) : []);
+    if (g) {
+      const keys = keysOf(this.p, g.dataset), all = keys.every(k => old.has(k)), group = new Set(old);
+      for (const k of keys) if (all) group.delete(k); else group.add(k);
+      this.sel = this.at = null; this.group = group;
+      return this.render();
+    }
+    const {x, y} = planPoint(e.clientX, e.clientY);
+    this.drag = {corner:[x, y], to:[x, y], old:e.shiftKey ? old : new Set()};
+    this.drag.frame = svg("path", {class:"frame"}, canvas);
+    canvas.setPointerCapture(e.pointerId); this.pointer = e.pointerId;
+  }
+  moveGroup(e) {
+    const t = this.drag;
+    if (t.corner) {
+      const {x, y} = planPoint(e.clientX, e.clientY), [ax, ay] = t.corner;
+      t.to = [x, y];
+      return t.frame.setAttribute("d", `M${ax} ${ay}H${x}V${y}H${ax}Z`);
+    }
+    const b = this.point(e), dx = b[0] - t.from[0], dy = b[1] - t.from[1];
+    if (t.by && t.by[0] === dx && t.by[1] === dy || !t.by && !dx && !dy) return;
+    t.by = [dx, dy];
+    const before = JSON.parse(t.original), after = dx || dy ? moveGroup(before, t.group, dx, dy) : {p:before, group:t.group};
+    this.p = after.p; this.group = after.group; t.moved = !!(dx || dy);
+    this.drawCanvas(); canvas.setPointerCapture(this.pointer);
+    t.before ||= collisions(before);
+    t.wrong = after.wrong || newCollision(t.before, this.p);
+    canvas.classList.toggle("wrong", !!t.wrong);
+    refresh();
+  }
+  upGroup(t) {
+    if (t.corner) {
+      this.tool = "select"; this.sel = this.at = null;
+      this.group = new Set([...t.old, ...groupIn(this.p, t.corner, t.to)]);
+    } else if (!t.moved) { this.group = null; this.sel = t.hit; }         // only a click: this one alone
+    else if (t.wrong) { this.p = JSON.parse(t.original); this.group = t.group; toast(t.wrong); }
+    else {
+      for (const [i, k] of (this.p.turntables || []).entries()) if (t.group.has(`turntables.${i}`)) fitTracks(this.p, k);
+      fitSensors(JSON.parse(t.original), this.p);
+      this.undoStack.push(t.original); this.redoStack = [];
+    }
+    this.render();
+  }
   move(e) {
+    if (this.drag && (this.drag.group || this.drag.corner)) return this.moveGroup(e);
     if (this.tool === "track") {
       const b = this.point(e, !e.altKey);
       if (this.drawing) this.preview.setAttribute("d", linesPath([this.extended(b)]));
@@ -599,6 +654,7 @@ class Editor {
   up() {
     const t = this.drag;
     this.drag = null;
+    if (t && (t.group || t.corner)) return this.upGroup(t);
     if (t && t.moved && t.wrong) {
       // it goes back to where it was
       this.p = JSON.parse(t.original);
@@ -642,6 +698,32 @@ class Editor {
         html("button", {type:"button", textContent:say("From section to section", "Od úseku k úseku", "Von Abschnitt zu Abschnitt"), onclick:answer(true)}),
         html("button", {type:"button", textContent:say("From signal to signal", "Od návěstidla k návěstidlu", "Von Signal zu Signal"), onclick:answer(false)}))));
     o.showModal();
+  }
+  /// Two switches of the plan never have the same address. Those that move together, as in a crossover,
+  /// are one switch with more symbols, so it asks whether to make that out of them. True = set at once.
+  setAddress(v, address) {
+    const other = this.p.switches.find(o => o !== v && o.address === address);
+    if (!other) { this.change(() => v.address = address); return true; }
+    const o = $("#dialog"), name = other.name || say("Another switch", "Jiná výhybka", "Eine andere Weiche");
+    const join = () => {
+      const z = other.symbols.length + (this.sel.z || 0);
+      this.change(p => {
+        other.symbols.push(...v.symbols);
+        other.sensors = [...new Set([...other.sensors, ...v.sensors])];
+        p.switches.splice(p.switches.indexOf(v), 1);
+        this.sel = {list:"switches", i:p.switches.indexOf(other), z};
+      });
+      o.close();
+    };
+    o.replaceChildren(html("form", {onsubmit:e => { e.preventDefault(); join(); }}, html("h3", {textContent:say(`Address ${address} belongs to: ${name}`, `Adresu ${address} už má: ${name}`, `Adresse ${address} gehört zu: ${name}`)}),
+      html("p", {textContent:say("Do both switches always move together, as in a crossover? Hradlo then makes one switch with more symbols out of them. The name and settings of the first one stay.", "Přestavují se obě výhybky vždy najednou, jako v kolejové spojce? Hradlo z nich pak udělá jednu výhybku s více značkami. Zůstane jméno a nastavení té první.", "Stellen sich beide Weichen immer zusammen, wie in einer Gleisverbindung? Hradlo macht dann daraus eine Weiche mit mehreren Symbolen. Name und Einstellungen der ersten bleiben.")}),
+      html("div", {className:"actions"},
+        html("button", {type:"button", textContent:say("Cancel", "Zrušit", "Abbrechen"), onclick:() => o.close()}),
+        html("button", {className:"primary", textContent:say("Join them", "Spojit je", "Verbinden")}))));
+    // also after the key Esc the field shows the address that the switch really has
+    o.addEventListener("close", () => this.showProperties(), {once:true});
+    o.showModal();
+    return false;
   }
   /// Height of the nearest horizontal track, so that a symbol sits exactly on it
   trackY([x, y], except) {
@@ -700,6 +782,8 @@ class Editor {
     }
   }
   deleteSelected() {
+    const group = this.group;
+    if (group && !this.drag) { this.group = null; return this.change(p => deleteGroup(p, group)); }
     if (!this.sel) return;
     const {list, i} = this.sel;
     this.sel = null;
@@ -745,7 +829,13 @@ class Editor {
     const deleteButton = () => d.push(html("button", {type:"button", className:"danger", textContent:say("Delete", "Smazat", "Löschen"), onclick:() => this.deleteSelected()}));
     const freeSignal = () => freeAddress(this.p, [...this.p.signals, ...(this.p.distant_signals || [])].flatMap(commandsOf).flatMap(outputsOf).map(o => ({address:o[0]})));
     this.mistakeList = html("div", {className:"mistakes"});
-    if (!v) {
+    if (this.group) {
+      const count = new Set([...this.group].map(k => k.split(".").slice(0, 2).join("."))).size;
+      heading(say(`Selected things: ${count}`, `Vybráno položek: ${count}`, `Ausgewählt: ${count}`));
+      d.push(html("p", {textContent:say("Drag any of them, all of them move together. Tracks that lead out stretch and bend.", "Přetáhněte kteroukoli z nich a přesunou se všechny. Koleje, které vedou ven, se natáhnou a ohnou.", "Ziehen Sie an einem davon, dann bewegen sich alle zusammen. Hinausführende Gleise werden gedehnt und gebogen.")}),
+        html("p", {textContent:say("A click with the key Shift adds a thing or takes it out.", "Kliknutí s klávesou Shift položku přidá nebo odebere.", "Ein Klick mit der Umschalttaste fügt etwas hinzu oder nimmt es weg.")}));
+      deleteButton();
+    } else if (!v) {
       heading(say("Layout plan", "Plán kolejiště", "Gleisplan"));
       d.push(html("p", {textContent:HINTS[this.tool]}));
       if (this.tool === "select") {
@@ -818,9 +908,9 @@ class Editor {
         if (!(n >= 0 && n <= 60)) return reject(say("The time is 0 to 60 s.", "Čas je 0 až 60 s.", "Die Zeit ist 0 bis 60 s."));
         this.change(() => v.stops_after = Math.round(n * 10) / 10);
       }, {inputMode:"decimal", title:say("Counted from entering the section in front of the signal, for automatic trains", "Počítá se od vjezdu do úseku před návěstidlem, pro automatické vlaky", "Gezählt ab der Einfahrt in den Abschnitt vor dem Signal, für automatische Züge")});
-      if (!v.shunting) checkbox(signallingOf(this.p).codes ? say("The next signal is nearer than the braking distance (the one before warns too)", "Další návěstidlo je blíž než na zábrzdnou vzdálenost (předvěstí ho i to předchozí)", "Das nächste Signal ist näher als der Bremsweg (auch das vorherige kündigt es an)")
+      if (!v.shunting) checkbox(!signallingOf(this.p).repeats ? say("The next signal is nearer than the braking distance (the one before warns too)", "Další návěstidlo je blíž než na zábrzdnou vzdálenost (předvěstí ho i to předchozí)", "Das nächste Signal ist näher als der Bremsweg (auch das vorherige kündigt es an)")
         : say("The next signal is nearer than the braking distance (repeats the warning)", "Další návěstidlo je blíž než na zábrzdnou vzdálenost (opakuje předvěstění)", "Das nächste Signal ist näher als der Bremsweg (wiederholt die Vorankündigung)"), !!v.near, x => v.near = x);
-      d.push(html("h4", {textContent:say("Commands for aspects", "Povely pro návěsti", "Befehle für Signalbegriffe")}), ...commandFields(this.p, v, freeSignal, f => this.change(f), reject),
+      d.push(html("h4", {textContent:say("Commands for aspects", "Povely pro návěsti", "Befehle für Signalbegriffe")}), ...signalFields(this.p, v, freeSignal, f => this.change(f), reject),
         html("p", {textContent:v.shunting ? say("Without an address the signal changes only on the plan.", "Bez adresy se návěstidlo mění jen na plánku.", "Ohne Adresse ändert sich das Signal nur im Gleisplan.")
           : say("Fill in only the aspects the signal has. Instead of a missing one it shows a stricter one. Without addresses it changes only on the plan.", "Vyplňte jen návěsti, které návěstidlo umí. Místo chybějící ukáže přísnější. Bez adres se mění jen na plánku.", "Tragen Sie nur die Begriffe ein, die das Signal hat. Statt eines fehlenden zeigt es einen strengeren. Ohne Adressen ändert es sich nur im Gleisplan.")}));
       deleteButton();
@@ -828,11 +918,11 @@ class Editor {
       heading(say("Distant signal", "Předvěst", "Vorsignal"));
       d.push(html("p", {textContent:say("Belongs to the next main signal on the track and says in advance what it shows. Trains do not stop at it.", "Patří k nejbližšímu hlavnímu návěstidlu na koleji a předem říká, co ukazuje. Vlaky u ní nezastavují.", "Gehört zum nächsten Hauptsignal auf dem Gleis und sagt im Voraus, was es zeigt. Züge halten dort nicht.")}));
       checkbox(say("For trains going left", "Platí pro jízdu doleva", "Für Züge nach links"), v.left, x => v.left = x);
-      checkbox(say("Repeats another distant signal, nearer than the braking distance", "Opakovací, blíž než na zábrzdnou vzdálenost", "Wiederholer, näher als der Bremsweg"), !!v.repeats, x => {
+      if (v.repeats || !["csd1954", "mechanical"].includes(this.p.signal_system)) checkbox(say("Repeats another distant signal, nearer than the braking distance", "Opakovací, blíž než na zábrzdnou vzdálenost", "Wiederholer, näher als der Bremsweg"), !!v.repeats, x => {
         v.repeats = x;
         v.commands = Object.fromEntries(Object.entries(v.commands).map(([id, c]) => [x ? `repeat_${id}` : id.replace("repeat_", ""), c]));
       });
-      d.push(html("h4", {textContent:say("Commands for aspects", "Povely pro návěsti", "Befehle für Signalbegriffe")}), ...commandFields(this.p, v, freeSignal, f => this.change(f), reject),
+      d.push(html("h4", {textContent:say("Commands for aspects", "Povely pro návěsti", "Befehle für Signalbegriffe")}), ...signalFields(this.p, v, freeSignal, f => this.change(f), reject),
         html("p", {textContent:say("Fill in only the aspects the signal has. Instead of a missing one it shows a stricter one. Without addresses it changes only on the plan.", "Vyplňte jen návěsti, které předvěst umí. Místo chybějící ukáže přísnější. Bez adres se mění jen na plánku.", "Tragen Sie nur die Begriffe ein, die das Signal hat. Statt eines fehlenden zeigt es einen strengeren. Ohne Adressen ändert es sich nur im Gleisplan.")}));
       deleteButton();
     } else if (this.sel.list === "switches") {
@@ -844,10 +934,10 @@ class Editor {
       input(say("Address", "Adresa", "Adresse"), v.address, t => {
         const n = toNumber(t, 2048);
         if (n === null) return reject(say("The address of a switch is 1 to 2048.", "Adresa výhybky je 1 až 2048.", "Die Adresse einer Weiche ist 1 bis 2048."));
-        this.change(() => v.address = n);
+        this.setAddress(v, n);
       }, {inputMode:"numeric"});
       d.push(this.learnButton(say("Find the address by moving it", "Zjistit adresu přestavením", "Adresse durch Stellen finden"), say("Move the switch by another throttle, the address is filled in by itself…", "Přestavte výhybku jiným ovladačem, adresa se doplní sama…", "Stellen Sie die Weiche mit einem anderen Fahrregler, die Adresse wird von selbst eingetragen…"), "switches",
-        a => { this.change(() => v.address = a); toast(say(`Address ${a} set.`, `Adresa ${a} nastavena.`, `Adresse ${a} eingetragen.`)); }));
+        a => { if (this.setAddress(v, a)) toast(say(`Address ${a} set.`, `Adresa ${a} nastavena.`, `Adresse ${a} eingetragen.`)); }));
       checkbox(say("Wired the other way round (tick it when the switch moves opposite to the plan)", "Obráceně zapojená (zaškrtněte, když se přestavuje opačně než na plánku)", "Umgekehrt verdrahtet (anhaken, wenn die Weiche entgegengesetzt zum Gleisplan stellt)"), !!v.inverted, x => v.inverted = x);
       const speed = html("select", {onchange:() => this.change(() => { if (+speed.value === USUAL_SPEED) delete v.speed; else v.speed = +speed.value; })},
         ...[...SPEEDS].reverse().filter(x => { const {speeds} = signallingOf(this.p); return !speeds || speeds.includes(x) || x === v.speed; }).map(x => html("option", {value:x, textContent:`${x} km/h`})));
@@ -886,7 +976,7 @@ class Editor {
         onclick:() => { const i = this.sel.i; this.setTool("switch"); this.addTo = i; }}));
       deleteButton();
     } else {
-      heading(say("Label", "Nápis", "Beschriftung"));
+      heading(say("Label", "Text", "Beschriftung"));
       input(say("Text", "Text", "Text"), v.text, t => t ? this.change(() => v.text = t) : reject(say("Fill in the text.", "Vyplňte text.", "Geben Sie den Text ein.")), {maxLength:60});
       const c = html("select", {onchange:e => this.change(() => v.kind = e.target.value)},
         ...[["station", say("Name of a station", "Název stanice", "Name eines Bahnhofs")], ["track", say("Number of a track (in its axis)", "Číslo koleje (v ose koleje)", "Gleisnummer (in der Gleisachse)")], ["direction", say("Direction, small letters", "Směr, malé písmo", "Richtung, kleine Schrift")]].map(([value, textContent]) => html("option", {value, textContent, selected:v.kind === value})));
@@ -973,9 +1063,9 @@ function editLoco(address, draft = {}) {
         for (const s of r.steps) if (s.kind === "function" && s.address === address) s.address = n.address;
       }
     }, n.address);
-  }}, html("h3", {textContent:v ? say(`Edit: ${v.name}`, `Upravit: ${v.name}`, `Bearbeiten: ${v.name}`) : say("New locomotive", "Nová lokomotiva", "Neue Lok")}), ...(v ? [] : [vehicleKind(false, name, addr)]), nameLabel, addressLabel, numberLabel, picture.box,
+  }}, html("h3", {textContent:v ? say(`Edit: ${v.name}`, `Upravit: ${v.name}`, `Bearbeiten: ${v.name}`) : say("New locomotive", "Nová lokomotiva", "Neue Lok")}), ...(v ? [] : [vehicleKind(false, name, addr)]), nameLabel, addressLabel, ...(v || isDemo ? [] : [decoderReader(addr)]), numberLabel, picture.box,
     html("p", {textContent:say("Names of functions, empty ones stay as F1, F2…", "Popisky funkcí, prázdné zůstanou jen jako F1, F2…", "Namen der Funktionen, leere bleiben F1, F2…")}),
-    names, coupling.box,
+    names, coupling.box, ...(v ? [serviceBox(address)] : []),
     html("div", {className:"actions"}, error,
       ...(v ? [html("button", {type:"button", className:"danger", textContent:say("Delete from the list", "Smazat ze seznamu", "Aus der Liste löschen"), onclick:async () => {
         await command(`release ${address}`, true);

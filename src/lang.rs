@@ -236,6 +236,8 @@ mod tests {
             ("pair.html", include_str!("web/pair.html")),
             ("clock.js", include_str!("web/clock.js")),
             ("signals.js", include_str!("web/signals.js")),
+            ("signal-pictures.js", include_str!("web/signal-pictures.js")),
+            ("group.js", include_str!("web/group.js")),
             ("decoders.js", include_str!("web/decoders.js")),
             ("definitions.js", include_str!("web/definitions.js")),
         ] {

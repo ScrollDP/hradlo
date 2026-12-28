@@ -6,8 +6,12 @@ const recordOf = address => (state && state.upkeep.locomotives[address]) || null
 
 // --- pictures
 const pictureOf = address => { const n = state && state.upkeep.pictures[address]; return !n ? "" : isDemo ? window.hradloDemo.pictures[address] : `/picture/${address}/${n}`; };
-function showPicture(img, address) {
-  const src = pictureOf(address);
+/// Gray vehicles for those without an icon, so that no row of the list is empty
+const NO_PICTURE = {}, noPicture = kind => NO_PICTURE[kind] ??= URL.createObjectURL(drawingFile(kind, ["#8a8a8a", "#8a8a8a"]));
+/// `usual` is the kind shown when there is no icon; without it nothing is
+function showPicture(img, address, usual = null) {
+  const own = pictureOf(address), src = own || (usual ? noPicture(usual) : "");
+  img.classList.toggle("none", !own);
   if (img.dataset.src === src) return;
   img.dataset.src = src; img.hidden = !src;
   if (src) img.src = src; else img.removeAttribute("src");
@@ -189,34 +193,26 @@ function stopParts(v, r, stop, again) {
   return parts;
 }
 
-// --- hours of running
+// --- hours of running and cleaning, a part of the form of a locomotive
 let serviceView = null;
-function openService() {
-  serviceView = {key:null};
+function serviceBox(address) {
+  serviceView = {address, key:null, box:html("div", {className:"upkeep"})};
   refreshService();
-  $("#dialog").showModal();
+  return serviceView.box;
 }
 function refreshService() {
-  const {locomotives, cleanAfter} = state.upkeep, due = plan.locomotives.filter(l => (recordOf(l.address) || {}).due).length;
-  text($("#service"), due ? `${say("Service", "Servis", "Wartung")} (${due})` : say("Service", "Servis", "Wartung"));
-  $("#service").classList.toggle("due", due > 0);
-  $("#service").title = due ? say("Locomotives whose wheels should be cleaned", "Lokomotivy, kterým je potřeba vyčistit kola", "Loks, deren Räder gereinigt werden sollten") : "";
+  for (const r of trainRows) r.due.hidden = !(recordOf(r.t.address) || {}).due;
   refreshSpeeds();
-  const key = JSON.stringify([locomotives, cleanAfter, version]);
-  if (!serviceView || key === serviceView.key || $("#dialog").contains(document.activeElement) && document.activeElement.type === "number") return;
+  if (!serviceView) return;
+  const {address, box} = serviceView, {cleanAfter} = state.upkeep, r = recordOf(address) || {hours:0, since:0, cleaned:0, due:false}, key = JSON.stringify([r, cleanAfter]);
+  if (key === serviceView.key || box.contains(document.activeElement) && document.activeElement.type === "number") return;
   serviceView.key = key;
-  const hours = h => `${h.toLocaleString(LOCALE)} h`, since = l => (recordOf(l.address) || {since:0}).since;
-  const rows = plan.locomotives.slice().sort((a, b) => since(b) - since(a) || a.name.localeCompare(b.name, LOCALE)).map(l => {
-    const r = recordOf(l.address) || {hours:0, since:0, cleaned:0, due:false};
-    return html("tr", {}, html("td", {}, html("b", {textContent:l.name})), html("td", {className:"num", textContent:hours(r.hours)}), html("td", {className:"num" + (r.due ? " due" : ""), textContent:hours(r.since)}),
-      html("td", {textContent:r.cleaned ? new Date(r.cleaned).toLocaleDateString(LOCALE) : "–"}), html("td", {}, html("button", {type:"button", textContent:say("Cleaned", "Vyčištěno", "Gereinigt"), onclick:() => command(`cleaned ${l.address}`)})));
-  });
+  const hours = h => `${h.toLocaleString(LOCALE)} h`, line = (label, textContent, className = "") => html("div", {className:"between"}, label, html("span", {textContent, className}));
   const after = html("input", {type:"number", min:0, max:1000, value:cleanAfter, onchange:e => command(`clean-after ${Math.min(1000, Math.max(0, Math.round(+e.target.value || 0)))}`)});
-  $("#dialog").replaceChildren(html("div", {className:"known"}, html("h3", {textContent:say("Service of locomotives", "Servis lokomotiv", "Wartung der Loks")}),
-    rows.length ? html("table", {className:"service"}, html("thead", {}, html("tr", {}, ...[["", ""], [say("Hours", "Najeto", "Stunden"), "num"], [say("Since cleaning", "Od čištění", "Seit der Reinigung"), "num"], [say("Cleaned", "Vyčištěno", "Gereinigt"), ""], ["", ""]].map(([textContent, className]) => html("th", {textContent, className})))), html("tbody", {}, ...rows)) : html("p", {textContent:say("There is no locomotive yet.", "Zatím tu není žádná lokomotiva.", "Es gibt noch keine Lok.")}),
-    html("label", {className:"inline"}, say("Remind of cleaning the wheels after", "Připomenout čištění kol po", "An die Reinigung der Räder erinnern nach"), after, say("hours (0 = never)", "hodinách (0 = nikdy)", "Stunden (0 = nie)")),
-    html("div", {className:"actions"}, html("button", {type:"button", className:"primary", textContent:say("Close", "Zavřít", "Schließen"), onclick:() => $("#dialog").close()}))));
-  placeMessages();
+  box.replaceChildren(html("h4", {textContent:say("Service", "Servis", "Wartung")}),
+    line(say("Hours", "Najeto", "Betriebsstunden"), hours(r.hours)), line(say("Since cleaning the wheels", "Od čištění kol", "Seit der Reinigung der Räder"), hours(r.since), r.due ? "due" : ""),
+    html("div", {className:"between"}, r.cleaned ? say(`Cleaned on ${new Date(r.cleaned).toLocaleDateString(LOCALE)}`, `Vyčištěno ${new Date(r.cleaned).toLocaleDateString(LOCALE)}`, `Gereinigt am ${new Date(r.cleaned).toLocaleDateString(LOCALE)}`) : say("Not cleaned yet", "Zatím nečištěno", "Noch nicht gereinigt"),
+      html("button", {type:"button", textContent:say("Cleaned", "Vyčištěno", "Gereinigt"), onclick:() => command(`cleaned ${address}`)})),
+    html("label", {className:"inline"}, say("Remind for all locomotives after", "Připomenout u všech lokomotiv po", "Bei allen Loks erinnern nach"), after, say("h (0 = never)", "h (0 = nikdy)", "h (0 = nie)")));
 }
-$("#service").onclick = openService;
 $("#dialog").addEventListener("close", () => serviceView = speedView = null);

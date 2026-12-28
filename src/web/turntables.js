@@ -77,6 +77,19 @@ function refreshTables(alive) {
 }
 
 // --- in the list of switches
+/// Small picture of the table: its bridge stands as on the plan, without a known position it is only dim
+function tablePicture(t, b) {
+  const e = svg("svg", {viewBox:"0 0 26 20", width:26, height:20, class:`turnout${b ? "" : " unknown"}`, "aria-hidden":true}), k = b && t.tracks[b[0]];
+  if (isTraverser(t)) {
+    const y = k ? 10 + Math.max(-1, Math.min(1, (k.y - t.y) / t.travel)) * 5 : 10;
+    svg("path", {class:"idle", d:"M4 1.5H22V18.5H4Z"}, e); svg("path", {class:k ? "active" : "idle", d:`M7 ${y}H19`}, e);
+    return e;
+  }
+  const a = k ? Math.atan2(k.y - t.y, k.x - t.x) + (b[1] ? Math.PI : 0) : 0, x = Math.cos(a) * 6, y = Math.sin(a) * 6;
+  svg("circle", {class:"idle", cx:13, cy:10, r:8.7}, e);
+  svg("path", {class:k ? "active" : "idle", d:`M${13 - x} ${10 - y}L${13 + x} ${10 + y}`}, e);
+  return e;
+}
 const switchRows = LISTS.switches.rows;
 LISTS.switches.rows = () => [...switchRows(), ...(plan.turntables || []).map((t, i) => {
   const choice = html("select", {ariaLabel:`${t.name}: ${say("track", "kolej", "Gleis")}`, onchange:() => { if (choice.value) command(`turntable ${i} ${choice.value} 0`); choice.value = ""; }},
@@ -89,7 +102,7 @@ LISTS.switches.rows = () => [...switchRows(), ...(plan.turntables || []).map((t,
     }]],
     look:() => {
       const b = state.turntables[i], o = t.sensor && (state.sensors[t.sensor] || [])[0];
-      return {words:bridgeText(t, b), more:o ? say("a train is on it", "stojí na ní vlak", "ein Zug steht darauf") : ""};
+      return {lamps:tablePicture(t, b), words:bridgeText(t, b), more:o ? say("a train is on it", "stojí na ní vlak", "ein Zug steht darauf") : ""};
     }};
 })];
 

@@ -1,6 +1,6 @@
 # Plán kolejiště
 
-Koleje, výhybky, návěstidla, nápisy a lokomotivy upravujete přímo v aplikaci. Úpravu plánu otevřete
+Koleje, výhybky, návěstidla, texty a lokomotivy upravujete přímo v aplikaci. Úpravu plánu otevřete
 přes tři tečky („Více“) a „Upravit plán“.
 
 ![Úprava plánu s vybranou výhybkou a jejími vlastnostmi](../../images/cs/editor.webp)
@@ -36,6 +36,17 @@ Nová výhybka rozdělí kolej pod sebou na dvě části. Obě části si nechaj
 část vlastní snímač, zadejte druhé číslo. Délku v cm Hradlo rozdělí podle kresby. Když znáte skutečné
 délky, opravte je.
 
+Takhle nakreslíte spojku mezi dvěma rovnoběžnými kolejemi:
+
+1. Nakreslete koleje 4 body mřížky od sebe.
+2. Klikněte na „+ Výhybka“ a potom na první kolej.
+3. Klikněte na „+ Výhybka“ a potom na druhou kolej, o 2 body vedle.
+4. Obě výhybky otáčejte klávesou `R`, dokud se jejich odbočky nedotknou.
+5. Když se obě výhybky přestavují najednou, zadejte jim stejnou adresu a klikněte na „Spojit je“.
+
+Pro křižovatkovou spojku přidejte další dvě výhybky v opačném směru. Seznam výhybek takové výhybky
+ukazuje jako jednu, s jednou ikonou. Když má každá výhybka svůj povel, nechte jim různé adresy.
+
 Koleje se můžou křížit. Tyto věci úprava plánu odmítne a napíše důvod:
 
 - kolej napříč přes výhybku
@@ -45,6 +56,21 @@ Koleje se můžou křížit. Tyto věci úprava plánu odmítne a napíše důvo
 - návěstidlo na výhybce
 
 Když něco na takové místo přesunete, Hradlo to vrátí zpátky.
+
+## Přesunutí části plánu
+
+Najednou můžete přesunout i víc věcí, například celou stanici:
+
+1. Klikněte na tlačítko s rohy čtverce vedle „Vybrat a posunout“.
+2. Tažením nakreslete obdélník přes stanici.
+3. Přetáhněte jednu z vybraných věcí na nové místo.
+
+Obdélník můžete nakreslit i tažením s klávesou `Shift`. Jednu věc k výběru přidáte nebo z něj uberete
+kliknutím s klávesou `Shift`. Klávesa `Delete` výběr smaže.
+
+Koleje, které vedou z výběru ven, zůstanou připojené. Hradlo je natáhne, nebo na nich udělá ohyb. Když
+na ohyb není místo, Hradlo výběr vrátí zpátky. Vyberte pak větší část, nebo ji přesuňte jinam. Jízdní
+cesty a jízdní řády se nezmění.
 
 Když umístíte návěstidlo blízko koleje, Hradlo ho posune přesně na ni. Stejně to funguje, když
 návěstidlo nebo výhybku táhnete. S klávesou `Alt` se nepřichytí.
@@ -114,6 +140,9 @@ Záložky vedle seznamu lokomotiv ukazují všechny výhybky, snímače, návěs
 „Upravit“ nebo dvojklikem na řádek. U snímače řádek ukazuje i počet změn a krátkých výpadků od
 spuštění.
 
+U výhybky ikona ukazuje polohu jako na plánku. Mezera je u větve, na kterou výhybka není přestavená.
+Zelená ikona znamená výhybku zamčenou jízdní cestou, oranžová výhybku, která se nepřestavila.
+
 Když snímač ztrácí kontakt, nastavte jeho úseku v úpravě plánu zpoždění. Volba se jmenuje „Uvolnění
 brát po“. Nejvíc je 60 s. Úsek pak zůstane obsazený, dokud snímač tak dlouho nehlásí volno. Zpoždění
 do 4 s vlaky nezdrží, protože cesta před uvolněním vždy čeká 4 s.
@@ -124,7 +153,7 @@ protože vlaky by pak zastavovaly pozdě.
 ## Osvětlení
 
 Záložka „Osvětlení“ ukazuje světla kolejiště, například pouliční lampy. Světlo přidáte tlačítkem
-„Přidat“. Zadejte název a adresu výstupu na modulu příslušenství. Světla a výhybky používají stejný
+„+“. Zadejte název a adresu výstupu na modulu příslušenství. Světla a výhybky používají stejný
 rozsah adres. Dokud centrála nenahlásí jiný stav, Hradlo ukazuje poslední známý. Po spuštění
 neposílá Hradlo světlu žádný povel.
 

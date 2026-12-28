@@ -27,6 +27,7 @@ function showAbout(dialog, about) {
     make("div", {className:"name"}, make("img", {src:`data:image/svg+xml,${encodeURIComponent(about.icon)}`, alt:""}), make("div", {}, make("h2", {textContent:"Hradlo"}), make("p", {}, version)), copy),
     make("p", {textContent:`© 2026 ${about.author}`}),
     make("p", {textContent:say("Free software under the GNU General Public License, version 3 or later. It comes without any warranty.", "Svobodný software pod licencí GNU General Public License, verze 3 nebo novější. Je zcela bez záruky.", "Freie Software unter der GNU General Public License, Version 3 oder später. Ohne jede Gewährleistung.")}),
+    make("p", {textContent:say("Hradlo is not connected with any railway company. The names of railways only identify the signalling systems.", "Hradlo není spojené s žádnou železniční společností. Názvy drah slouží jen k označení návěstních soustav.", "Hradlo steht mit keiner Bahngesellschaft in Verbindung. Die Namen der Bahnen bezeichnen nur die Signalsysteme.")}),
     make("p", {className:"links"}, link("website", say("Website and guide", "Web a návod", "Website und Anleitung")), link("source", say("Source code", "Zdrojový kód", "Quellcode")), link("issues", say("Report a problem", "Nahlásit chybu", "Fehler melden"))),
     make("div", {}, whole), license,
     make("div", {className:"actions"}, close)));

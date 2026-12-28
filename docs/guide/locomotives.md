@@ -1,5 +1,20 @@
 # Locomotives and wagons
 
+## Add a locomotive
+
+1. Click "+" above the list of locomotives.
+2. Enter the name and the DCC address.
+3. Click "Save".
+
+If you do not know the address, let Hradlo read it:
+
+1. Stop all trains.
+2. Put only the new locomotive on the programming track.
+3. Click "Read the decoder". Hradlo fills in the address.
+
+If a locomotive in the list has the same address, Hradlo tells you its name. This function needs a
+command station that returns the values.
+
 ## Train number
 
 A locomotive can have the number of its train, for example "Os 3712":
@@ -56,7 +71,8 @@ station.
 
 ## Wagons with a decoder
 
-To add a wagon, for example a wagon with lights, click "Add" above the list. A wagon has a name, an
+To add a wagon, for example a wagon with lights, click "+" above the list. In "Kind", select "Wagon
+with a decoder". A wagon has a name, an
 address, an icon and names of functions. You cannot drive a wagon. Its row is below the
 locomotives. It has buttons for a maximum of three functions with a name. To see all functions,
 click "…" and then "Functions". A [rule](rules.md) can also use these functions. You can also
@@ -104,7 +120,7 @@ For this function, enter the lengths of the tracks in the editor of the plan.
 
 ## Hours and cleaning
 
-"Service" is above the list of locomotives. It shows the hours of each locomotive, in total and
-since you cleaned its wheels. After the selected number of hours, the button becomes yellow. It then
-shows how many locomotives need service. The initial number is 10 hours, and 0 means never. After
-you clean the wheels, click "Cleaned". The simulator counts its own hours.
+To see the hours of a locomotive, click "…" in its row and then "Edit the locomotive". The part
+"Service" shows them in total and since you cleaned the wheels. After the selected number of hours,
+the list shows "clean the wheels" next to the name. The initial number is 10 hours for all
+locomotives, and 0 means never. After you clean the wheels, click "Cleaned". The simulator counts its own hours.

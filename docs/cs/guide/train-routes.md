@@ -123,11 +123,11 @@ Verze 0.2.30 a starší plán neotevřou, když má návěstidlo povel pro někt
 - opakovaná návěst
 - jízda podle rozhledových poměrů nebo jízda vlaku dovolena
 
-Tyto verze neotevřou ani plán, ve kterém má návěst více adres.
+Tyto verze neotevřou ani plán, ve kterém má návěst více adres. Návěstní soustavu neberou v úvahu.
 
 ## Návěstní soustavy
 
-Nový plán má návěstní soustavu „ČSD a SŽ, od roku 1962“. Takhle ji změníte:
+Nový plán má návěstní soustavu „ČSD, SŽ a ŽSR, od roku 1962“. Takhle ji změníte:
 
 1. Otevřete úpravu plánu.
 2. Nic nevybírejte.
@@ -136,8 +136,19 @@ Nový plán má návěstní soustavu „ČSD a SŽ, od roku 1962“. Takhle ji z
 
 Seznam obsahuje tyto soustavy:
 
-- „ČSD a SŽ, od roku 1962“: světelná návěstidla železnic v Československu a v České republice
-- „DR, návěstidla Hl“: světelná návěstidla Deutsche Reichsbahn
+| Soustava | Rychlosti u návěstidla | Co předvěstí |
+|---|---|---|
+| ČSD, SŽ a ŽSR, od roku 1962 | 30 až 160 km/h | stůj a 40 až 160 km/h |
+| ČSD, 1954 až 1962 | 40, 60 a 80 km/h | stůj a 40, 60 nebo 80 km/h |
+| ČSD a SŽ, mechanická návěstidla | 40 km/h | stůj |
+| DB, návěstidla H/V | 30 až 160 km/h | stůj a 30 až 160 km/h |
+| DB, návěstidla Ks | 30 až 160 km/h | stůj a 30 až 160 km/h |
+| DR, návěstidla Hl | 40, 60 a 100 km/h | stůj, společně 40 nebo 60 km/h, 100 km/h |
+| ÖBB | 30 až 160 km/h | stůj a 30 až 160 km/h |
+| PKP | 40, 60 a 100 km/h | stůj, společně 40 nebo 60 km/h, 100 km/h |
+
+Místo rychlosti, kterou soustava nemá, Hradlo použije její nejbližší nižší rychlost. Rychlost nižší než 40 se
+ukáže jako 40, když ji soustava nemá.
 
 Změna na plánu nic neposune. Koleje, cesty a jízdní řády zůstanou stejné. Povely pro návěsti, které mají obě
 soustavy, Hradlo zachová. Zachová i ostatní povely, ale nepoužívá je. Když se vrátíte k první soustavě,
@@ -146,31 +157,63 @@ najdete je tam znovu.
 Tabulka návěstidla obsahuje vždy návěsti zvolené soustavy. Dekodér nastavte na stejnou soustavu. Potom
 vyplňte adresu a polohu, kterou má dekodér pro každou návěst.
 
-Toto jsou hlavní návěsti soustavy Hl. Řádek je rychlost u návěstidla, sloupec je rychlost u dalšího
-návěstidla:
+Tabulka uvádí u návěsti i její označení z předpisu, například Hl 10, Ks 2, Vr 0 nebo S5.
+
+Přivolávací návěst a jízdu podle rozhledových poměrů nastavíte jen ručně. Jízdu podle rozhledových poměrů nemají
+všechny soustavy.
+
+Opakované návěsti mají jen světelná návěstidla ČSD, SŽ a ŽSR. V ostatních soustavách také zaškrtněte „Další
+návěstidlo je blíž než na zábrzdnou vzdálenost“. Návěstidlo před ním pak předvěstí také.
+
+### Hlavní návěstidlo a předvěst na jednom stožáru
+
+V soustavách H/V a ÖBB jsou hlavní návěstidlo a předvěst oddělené, i když stojí na jednom stožáru. Každé má vlastní
+povely:
+
+1. Vyberte hlavní návěstidlo.
+2. Vyplňte povely pro jeho návěsti. Ty říkají jen rychlost u tohoto návěstidla.
+3. Zaškrtněte „Má na stožáru předvěst dalšího návěstidla“.
+4. Do druhé tabulky vyplňte povely pro předvěst.
+
+Když hlavní návěstidlo ukazuje stůj, předvěst na jeho stožáru je zhasnutá. Hradlo pro to neposílá žádný povel.
+Nastavte tak dekodér.
+
+Hlavní návěstidlo bez této předvěsti další návěstidlo nepředvěstí. Pak nakreslete předvěst před další hlavní
+návěstidlo.
+
+### Návěsti soustav Hl a PKP
+
+Řádek je rychlost u návěstidla, sloupec je rychlost u dalšího návěstidla. První označení platí pro Hl, druhé pro
+PKP:
 
 | Rychlost | Plná rychlost | 100 km/h | 40 nebo 60 km/h | Stůj |
 |---|---|---|---|---|
-| Plná rychlost | Hl 1 | Hl 4 | Hl 7 | Hl 10 |
-| 100 km/h | Hl 2 | Hl 5 | Hl 8 | Hl 11 |
-| 60 km/h | Hl 3b | Hl 6b | Hl 9b | Hl 12b |
-| 40 km/h | Hl 3a | Hl 6a | Hl 9a | Hl 12a |
+| Plná rychlost | Hl 1, S2 | Hl 4, S3 | Hl 7, S4 | Hl 10, S5 |
+| 100 km/h | Hl 2, S6 | Hl 5, S7 | Hl 8, S8 | Hl 11, S9 |
+| 60 km/h | Hl 3b, S10a | Hl 6b, S11a | Hl 9b, S12a | Hl 12b, S13a |
+| 40 km/h | Hl 3a, S10 | Hl 6a, S11 | Hl 9a, S12 | Hl 12a, S13 |
 
-Každé výhybce nastavte rychlost 40, 60 nebo 100 km/h. Nižší rychlost než 40 se ukáže jako 40. Místo jiné
-rychlosti Hradlo použije nejbližší nižší rychlost soustavy. Tyto návěsti nastavíte jen ručně: Zs 1
-(přivolávací návěst) a Zs 7 (jízda podle rozhledových poměrů).
+### Starší návěstidla ČSD
 
-Hlavní návěstidla Hl nemají opakované návěsti. Když je další návěstidlo blíž než na zábrzdnou vzdálenost,
-zaškrtněte to stejně jako v soustavě ČSD a SŽ. Návěstidlo před ním pak předvěstí také.
+Mechanická návěstidla ukazují rychlost 40 dvěma rameny. Žluté rameno varuje před návěstidlem na stůj. Návěst pro
+posun nemají.
+
+Světelná návěstidla z let 1954 až 1962 ukazují pro rychlost 40 dvě žlutá světla (vjezd odbočkou). Neříkají, co
+ukazuje další návěstidlo. Dvě zelená světla (průjezd odbočkou) znamenají rychlost 60 nebo 80 a potom volno.
 
 ## Předpisy
 
 Návěsti a jejich světla vycházejí z těchto předpisů:
 
-- soustava ČSD a SŽ: [SŽDC D1](https://profesis.ckait.cz/wp-content/uploads/2020/07/szdc-d1.pdf), Dopravní a návěstní předpis ve znění změn č. 1 až 4 (2018)
-- soustava Hl: [Richtlinie 301](https://www.dbinfrago.com/resource/blob/13699534/f8aa2f00d7c281a066d7846bbeb1e41a/Ril-301-INB-2027-data.pdf) společnosti DB InfraGO, návěstní předpis, modul 301.0103 (převzatý z DV 301 Deutsche Reichsbahn)
+- ČSD, SŽ a ŽSR od roku 1962 a mechanická návěstidla: [SŽDC D1](https://profesis.ckait.cz/wp-content/uploads/2020/07/szdc-d1.pdf), Dopravní a návěstní předpis ve znění změn č. 1 až 4 (2018)
+- stejná soustava na Slovensku: [ŽSR Z 1](https://www.zsr.sk/dopravcovia/legislativa/legislativa/_/attachment/inline/41f0f5dd-77fd-4649-b179-d22c16539172:0e2a5bdc51350a66f4740f87107508528a561a77/zsr-z-1.pdf) (2011). Světla pro 40 až 100 km/h má stejná
+- H/V, Ks a Hl: [Richtlinie 301](https://www.dbinfrago.com/resource/blob/13699534/f8aa2f00d7c281a066d7846bbeb1e41a/Ril-301-INB-2027-data.pdf) společnosti DB InfraGO, návěstní předpis. Moduly 301.0101 a 301.0201 (H/V), 301.0102 (Ks) a 301.0103 (Hl, převzatý z DV 301)
+- ÖBB: [Eisenbahnbau- und -betriebsverordnung](https://www.ris.bka.gv.at/Dokumente/BgblAuth/BGBLA_2014_II_156/BGBLA_2014_II_156.pdf), příloha 5 (BGBl. II č. 156/2014)
+- PKP: instrukce Ie-1 společnosti PKP PLK. Zdrojem byla [PKM-03](https://www.pkm-sa.pl/wp-content/uploads/2025/06/PKM-03-20250618.pdf) (2025), instrukce jiné železnice se stejnými návěstmi
+- ČSD z let 1954 až 1962: předpis D1 z roku 1954. Zdrojem byl [popis jeho návěstidel](https://vlaky.bestsite.cz/zeleznice/vyvoj-navestidel-csd-cast-iii-1946-1962-2-17.htm), ne samotný předpis
 
 Obrázky návěstidel vycházejí z vyobrazení v těchto předpisech. Ukazují pořadí světel, značení stožáru a rychlost
-přerušování.
+přerušování. Tuto rychlost uvádí jen český předpis. V ostatních soustavách světla blikají jeho pomalou rychlostí.
 
 Hradlo je pro modelovou železnici. Tyto předpisy nenahrazuje.
+Hradlo není spojené s žádnou železniční společností. Názvy drah slouží jen k označení návěstních soustav.
