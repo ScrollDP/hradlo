@@ -14,6 +14,7 @@
 //! aspects of another system stay in the plan, but nothing uses them.
 
 use std::cmp::{Ordering, Reverse};
+use std::collections::BTreeMap;
 
 use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
 
@@ -21,8 +22,71 @@ use crate::lang::pick;
 use crate::plan::{DistantSignal, Signal};
 use crate::tr;
 
-/// Command for an accessory: address and position, true = straight.
-pub type Command = (u16, bool);
+/// Output of an accessory decoder: address and position, true = straight.
+pub type Output = (u16, bool);
+
+/// The most addresses that a decoder puts one aspect together from.
+pub const MOST_ADDRESSES: usize = 5;
+
+/// Command for an aspect: usually one output, or positions of several addresses that mean the
+/// aspect only together. One is stored without another list around it, as it always was.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Command(Vec<Output>);
+
+impl From<Output> for Command {
+    fn from(output: Output) -> Self {
+        Command(vec![output])
+    }
+}
+
+impl Command {
+    /// None = without an address, with too many or with one of them twice.
+    pub fn new(outputs: Vec<Output>) -> Option<Self> {
+        let twice = |(i, o): (usize, &Output)| outputs[..i].iter().any(|p| p.0 == o.0);
+        let right =
+            (1..=MOST_ADDRESSES).contains(&outputs.len()) && !outputs.iter().enumerate().any(twice);
+        right.then_some(Command(outputs))
+    }
+
+    pub fn outputs(&self) -> &[Output] {
+        &self.0
+    }
+
+    pub fn has_address(&self, address: u16) -> bool {
+        self.0.iter().any(|o| o.0 == address)
+    }
+
+    /// Does this one always come with the other one?
+    pub fn is_part_of(&self, other: &Command) -> bool {
+        self.0.iter().all(|o| other.0.contains(o))
+    }
+}
+
+impl Serialize for Command {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        match self.0[..] {
+            [one] => one.serialize(s),
+            _ => self.0.serialize(s),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for Command {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Stored {
+            One(Output),
+            Several(Vec<Output>),
+        }
+        let outputs = match Stored::deserialize(d)? {
+            Stored::One(o) => vec![o],
+            Stored::Several(all) => all,
+        };
+        let wrong = || de::Error::custom("a command has 1 to 5 different addresses");
+        Command::new(outputs).ok_or_else(wrong)
+    }
+}
 
 /// Speed on a signal in km/h, whole tens. The faster one is less, as everything here goes from
 /// the most permissive to the strictest.
@@ -435,25 +499,30 @@ fn closest_ride(has: &[Aspect], repeated: bool, limit: Limit, next: Next) -> Opt
         .map(|a| a.0)
 }
 
-/// The aspect a command means. Several can have the same one, then it is the one asked for
-/// last, if it is among them.
-fn meaning(
-    mut all: impl Iterator<Item = (Aspect, Command)> + Clone,
-    command: Command,
+/// The aspect that has come with the output, when the others are as in `known`. Several aspects
+/// can have the same command, then it is the one asked for last, if it is among them.
+pub fn meaning(
+    all: &[(Aspect, &Command)],
+    known: &BTreeMap<u16, bool>,
+    output: Output,
     asked: Option<Aspect>,
 ) -> Option<Aspect> {
-    let fits = |a: &(Aspect, Command)| a.1 == command;
-    let same = all.clone().find(|a| fits(a) && Some(a.0) == asked);
-    same.or_else(|| all.find(fits)).map(|a| a.0)
+    let fits = |c: &Command| {
+        let mut outputs = c.0.iter();
+        c.0.contains(&output)
+            && outputs.all(|&(a, p)| (a, p) == output || known.get(&a) == Some(&p))
+    };
+    let fitting = || all.iter().filter(|(_, c)| fits(c));
+    let same = fitting().find(|(a, _)| Some(*a) == asked);
+    // the more addresses, the more it says; the first of the same ones
+    let most = || fitting().rev().max_by_key(|(_, c)| c.0.len());
+    same.or_else(most).map(|(a, _)| *a)
 }
 
 impl Signal {
     /// Commands for aspects of the system, without stop.
-    pub fn commands(
-        &self,
-        system: Signalling,
-    ) -> impl Iterator<Item = (Aspect, Command)> + Clone + '_ {
-        let all = self.proceed.iter().map(|p| (*p.0, *p.1));
+    pub fn commands(&self, system: Signalling) -> impl Iterator<Item = (Aspect, &Command)> + Clone {
+        let all = self.proceed.iter().map(|p| (*p.0, p.1));
         all.filter(move |p| system.knows(p.0))
     }
 
@@ -491,31 +560,23 @@ impl Signal {
     }
 
     /// Command for an aspect the signal has.
-    pub fn command(&self, aspect: Aspect) -> Option<Command> {
+    pub fn command(&self, aspect: Aspect) -> Option<&Command> {
         match aspect {
-            Stop => self.stop,
-            _ => self.proceed.get(&aspect).copied(),
+            Stop => self.stop.as_ref(),
+            _ => self.proceed.get(&aspect),
         }
     }
 
-    pub fn aspect_of(
-        &self,
-        system: Signalling,
-        command: Command,
-        asked: Option<Aspect>,
-    ) -> Option<Aspect> {
-        let stop = self.stop.map(|c| (Stop, c));
-        let all = stop.into_iter().chain(self.commands(system));
-        meaning(all, command, asked)
+    /// Commands of the system with the one for stop.
+    pub fn all_commands(&self, system: Signalling) -> impl Iterator<Item = (Aspect, &Command)> {
+        let stop = self.stop.iter().map(|c| (Stop, c));
+        stop.chain(self.commands(system))
     }
 }
 
 impl DistantSignal {
-    pub fn commands(
-        &self,
-        system: Signalling,
-    ) -> impl Iterator<Item = (Aspect, Command)> + Clone + '_ {
-        let all = self.commands.iter().map(|p| (*p.0, *p.1));
+    pub fn commands(&self, system: Signalling) -> impl Iterator<Item = (Aspect, &Command)> + Clone {
+        let all = self.commands.iter().map(|p| (*p.0, p.1));
         all.filter(move |p| system.announces(p.0))
     }
 
@@ -534,15 +595,6 @@ impl DistantSignal {
         closest_ride(&has, self.repeats, Limit::None, next).unwrap_or(wanted)
     }
 
-    pub fn aspect_of(
-        &self,
-        system: Signalling,
-        command: Command,
-        asked: Option<Aspect>,
-    ) -> Option<Aspect> {
-        meaning(self.commands(system), command, asked)
-    }
-
     /// Can it show such an aspect at all?
     pub fn allows(&self, aspect: Aspect) -> bool {
         matches!(aspect, Ride { repeated, limit: Limit::None, .. } if repeated == self.repeats)
@@ -551,8 +603,6 @@ impl DistantSignal {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
-
     use super::Signalling::{Czech, Hl};
     use super::*;
 
@@ -562,12 +612,15 @@ mod tests {
 
     fn commands(ids: &str) -> BTreeMap<Aspect, Command> {
         let all = ids.split_whitespace().map(a);
-        (101..).zip(all).map(|(i, a)| (a, (i, true))).collect()
+        (101..)
+            .zip(all)
+            .map(|(i, a)| (a, (i, true).into()))
+            .collect()
     }
 
     fn signal(ids: &str) -> Signal {
         Signal {
-            stop: Some((100, true)),
+            stop: Some((100, true).into()),
             proceed: commands(ids),
             ..Signal::default()
         }
@@ -647,18 +700,60 @@ mod tests {
         assert_eq!(n.closest(Czech, Aspect::CLEAR), Shunting);
     }
 
+    fn shown(
+        n: &Signal,
+        system: Signalling,
+        output: Output,
+        asked: Option<Aspect>,
+    ) -> Option<Aspect> {
+        let all: Vec<_> = n.all_commands(system).collect();
+        meaning(&all, &BTreeMap::new(), output, asked)
+    }
+
+    #[test]
+    fn commands_as_stored() {
+        let read = |t: &str| serde_json::from_str::<Command>(t);
+        for t in ["[200,true]", "[[200,true],[201,false]]"] {
+            assert_eq!(serde_json::to_string(&read(t).unwrap()).unwrap(), t);
+        }
+        assert_eq!(read("[[200,true]]").unwrap(), (200, true).into());
+        let many: Vec<Output> = (1..7).map(|a| (a, true)).collect();
+        let many = serde_json::to_string(&many).unwrap();
+        for wrong in ["[]", "[[200,true],[200,false]]", "[200]", &many] {
+            assert!(read(wrong).is_err(), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn combination_needs_all_its_addresses() {
+        let two = |a, b| Command::new(vec![(1, a), (2, b)]).unwrap();
+        let one = Command::from((1, true));
+        let (stop, clear, slow) = (two(false, false), two(true, false), two(true, true));
+        let all = [
+            (Stop, &stop),
+            (Aspect::CLEAR, &clear),
+            (Aspect::CAUTION, &slow),
+            (Shunting, &one),
+        ];
+        let known = |b: Option<bool>| b.map(|b| (2, b)).into_iter().collect::<BTreeMap<_, _>>();
+        let heard = |a, b| meaning(&all, &known(b), (1, a), None);
+        assert_eq!(heard(false, None), None);
+        assert_eq!(heard(false, Some(false)), Some(Stop));
+        assert_eq!(heard(true, Some(true)), Some(Aspect::CAUTION));
+        assert_eq!(heard(true, Some(false)), Some(Aspect::CLEAR));
+        assert_eq!(heard(true, None), Some(Shunting));
+        assert!(one.is_part_of(&slow) && !slow.is_part_of(&one));
+    }
+
     #[test]
     fn aspects_with_the_same_command() {
         let mut n = signal("clear caution");
         let (clear, caution) = (Aspect::CLEAR, Aspect::CAUTION);
-        n.proceed.insert(caution, (101, true));
-        assert_eq!(
-            n.aspect_of(Czech, (101, true), Some(caution)),
-            Some(caution)
-        );
-        assert_eq!(n.aspect_of(Czech, (101, true), None), Some(clear));
-        assert_eq!(n.aspect_of(Czech, (100, true), Some(caution)), Some(Stop));
-        assert_eq!(n.aspect_of(Czech, (100, false), Some(caution)), None);
+        n.proceed.insert(caution, (101, true).into());
+        assert_eq!(shown(&n, Czech, (101, true), Some(caution)), Some(caution));
+        assert_eq!(shown(&n, Czech, (101, true), None), Some(clear));
+        assert_eq!(shown(&n, Czech, (100, true), Some(caution)), Some(Stop));
+        assert_eq!(shown(&n, Czech, (100, false), Some(caution)), None);
     }
 
     #[test]
@@ -863,8 +958,8 @@ mod tests {
             assert!(Hl.knows(aspect));
         }
         let n = signal("expect_60 caution");
-        assert_eq!(n.aspect_of(Hl, (101, true), None), None);
-        assert_eq!(n.aspect_of(Hl, (102, true), None), Some(Aspect::CAUTION));
+        assert_eq!(shown(&n, Hl, (101, true), None), None);
+        assert_eq!(shown(&n, Hl, (102, true), None), Some(Aspect::CAUTION));
         let mut d = DistantSignal::default();
         let next = |v| Next::To(Speed::new(v).unwrap());
         assert_eq!(d.aspect(Hl, next(60)), a("expect_40"));

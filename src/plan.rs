@@ -229,10 +229,10 @@ pub struct Signal {
     /// Valid for trains going left.
     pub left: bool,
     pub shunting: bool,
-    /// Command (address, straight) for "stop"; None = signal without an output.
-    pub stop: Option<(u16, bool)>,
+    /// Command for "stop"; None = signal without an output.
+    pub stop: Option<Command>,
     /// Commands for the aspects that allow driving; only those the signal can show.
-    pub proceed: BTreeMap<Aspect, (u16, bool)>,
+    pub proceed: BTreeMap<Aspect, Command>,
     /// An entry signal after a long line. It has a distant signal of its own, so the
     /// signal before it does not say what to expect here.
     #[serde(default)]
@@ -940,8 +940,9 @@ impl Plan {
                     n.name
                 ));
             }
-            if let Some(stop) = n.stop {
-                if let Some((a, _)) = n.commands(system).find(|p| p.1 == stop) {
+            if let Some(stop) = &n.stop {
+                let same = |c: &Command| c.is_part_of(stop) || stop.is_part_of(c);
+                if let Some((a, _)) = n.commands(system).find(|p| same(p.1)) {
                     let name = system.name(a, n.shunting);
                     return Err(tr!(
                         "signal {}: stop and {name} have the same command",
@@ -959,7 +960,7 @@ impl Plan {
                     n.name
                 ));
             }
-            for (a, _) in n.stop.into_iter().chain(n.commands(system).map(|p| p.1)) {
+            for &(a, _) in n.all_commands(system).flat_map(|p| p.1.outputs()) {
                 if !valid_output(a) {
                     return Err(tr!(
                         "signal {}: the address must be 1 to 2048",
@@ -998,7 +999,7 @@ impl Plan {
                     "geben Sie die Adresse für Halt erwarten ein",
                 )));
             }
-            for (a, _) in d.commands(system).map(|p| p.1) {
+            for &(a, _) in d.commands(system).flat_map(|p| p.1.outputs()) {
                 if !valid_output(a) {
                     return Err(wrong(pick(
                         "the address must be 1 to 2048",
@@ -1016,11 +1017,12 @@ impl Plan {
             }
         }
         for n in &self.signals {
-            let all = n.stop.into_iter().chain(n.commands(system).map(|p| p.1));
-            addresses.extend(all.map(|c| c.0));
+            let all = n.all_commands(system).flat_map(|p| p.1.outputs());
+            addresses.extend(all.map(|o| o.0));
         }
         let distant = self.distant_signals.iter();
-        addresses.extend(distant.flat_map(|d| d.commands(system)).map(|p| p.1 .0));
+        let commands = distant.flat_map(|d| d.commands(system));
+        addresses.extend(commands.flat_map(|p| p.1.outputs()).map(|o| o.0));
         Ok(())
     }
 
@@ -1510,7 +1512,8 @@ mod tests {
         let mut owners = std::collections::BTreeMap::new();
         for (i, n) in p.signals.iter().enumerate() {
             assert_eq!(n.stop.is_some(), !n.proceed.is_empty(), "{}", n.name);
-            for (address, _) in n.stop.iter().chain(n.proceed.values()) {
+            let all = n.stop.iter().chain(n.proceed.values());
+            for (address, _) in all.flat_map(|c| c.outputs()) {
                 let owner = *owners.entry(*address).or_insert(i);
                 assert_eq!(owner, i, "{address} belongs to {}", p.signals[owner].name);
             }
@@ -1527,10 +1530,10 @@ mod tests {
         }
         // stop is "closed" of an inverted output there, clear is "thrown"
         let n = p.signals.iter().find(|n| n.name == "Sig-1-C").unwrap();
-        assert_eq!(n.stop, Some((104, false)));
-        assert_eq!(n.proceed[&Aspect::CLEAR], (104, true));
+        assert_eq!(n.stop, Some((104, false).into()));
+        assert_eq!(n.proceed[&Aspect::CLEAR], (104, true).into());
         for n in &p.signals {
-            assert!(n.stop.is_none_or(|c| !c.1), "{}", n.name);
+            assert!(n.stop.iter().all(|c| !c.outputs()[0].1), "{}", n.name);
         }
     }
 
@@ -1543,10 +1546,20 @@ mod tests {
             Plan::from_json(&p.json()).unwrap_err()
         };
         assert!(attempt(&|n| n.stop = None).contains("fill in the address for stop"));
-        let e = attempt(&|n| n.stop = n.command(Aspect::CAUTION));
+        let e = attempt(&|n| n.stop = n.command(Aspect::CAUTION).cloned());
         assert!(e.contains("stop and caution have the same command"), "{e}");
-        let e = attempt(&|n| n.proceed.extend([(Aspect::Stop, (900, true))]));
+        let e = attempt(&|n| n.proceed.extend([(Aspect::Stop, (900, true).into())]));
         assert!(e.contains("does not allow a ride"), "{e}");
+        // several addresses that never differ from stop, and one that belongs to a switch
+        let two = |a, b| Command::new(vec![a, b]);
+        let e = attempt(&|n| {
+            let caution = n.command(Aspect::CAUTION).unwrap().outputs()[0];
+            n.stop = two(caution, (900, true));
+        });
+        assert!(e.contains("have the same command"), "{e}");
+        let switch = Plan::test().switches[0].address;
+        let e = attempt(&|n| n.stop = two((900, true), (switch, true)));
+        assert!(e.contains("a switch has the address"), "{e}");
     }
 
     #[test]
@@ -1574,7 +1587,7 @@ mod tests {
         let i = p.signals.iter().position(|n| n.stop.is_some()).unwrap();
         let taken = p.switches[0].address;
         let hidden = Aspect::from_id("expect_60").unwrap();
-        p.signals[i].proceed.insert(hidden, (taken, true));
+        p.signals[i].proceed.insert(hidden, (taken, true).into());
         assert!(Plan::from_json(&p.json())
             .unwrap_err()
             .contains("a switch has"));
@@ -1593,7 +1606,7 @@ mod tests {
             p.distant_signals.push(DistantSignal {
                 repeats,
                 commands: commands
-                    .map(|c| (Aspect::from_id(c.0).unwrap(), (c.1, true)))
+                    .map(|c| (Aspect::from_id(c.0).unwrap(), (c.1, true).into()))
                     .collect(),
                 ..DistantSignal::default()
             });
@@ -1665,7 +1678,7 @@ mod tests {
         attempt(|p| p.switches[0].address = 1018);
         attempt(|p| p.lights[0].address = p.lights[1].address);
         attempt(|p| p.lights[0].address = p.switches[0].address);
-        attempt(|p| p.lights[0].address = p.signals[0].stop.unwrap().0);
+        attempt(|p| p.lights[0].address = p.signals[0].stop.as_ref().unwrap().outputs()[0].0);
         attempt(|p| p.lights[0].address = 1018);
         attempt(|p| p.lights[0].name = "x".repeat(61));
         attempt(|p| p.lights[0].on = Some(60));

@@ -80,6 +80,24 @@ Když je další návěstidlo blíž než na zábrzdnou vzdálenost, zaškrtnět
 zábrzdnou vzdálenost“. Návěstidlo pak předvěstění opakuje, například návěstí opakovaná výstraha.
 Návěstidlo před ním ukazuje výstrahu už předem.
 
+### Dekodéry s více adresami
+
+Některé dekodéry skládají návěst z poloh 2 až 5 adres, například ARD-SCOM-MX. Takové návěstidlo nastavte
+takhle:
+
+1. V úpravě plánu vyberte návěstidlo.
+2. Zaškrtněte „Dekodér skládá návěst z několika adres“.
+3. Vyplňte adresy, například `200-202` nebo `200, 202, 204`. První je nejnižší adresa.
+4. U každé návěsti vyberte kombinaci podle tabulky dekodéru.
+
+Každá kombinace má číslo a polohy svých adres. Znak + je přímo, − je odbočkou. První adresa má v čísle
+hodnotu 1, další 2, 4, 8 a 16.
+
+Když návěstidlo ukazuje špatné návěsti, dekodér může mít polohy obráceně. Pak klikněte na „Prohodit + a −“.
+
+Hradlo pošle povely pro všechny adresy hned po sobě. Dekodér nastavte tak, aby na všechny počkal a teprve
+potom návěst změnil. Předvěst má stejné nastavení.
+
 ## Předvěsti
 
 Předvěst ukazuje předem návěst dalšího hlavního návěstidla na koleji. Vlaky u ní nezastavují. Takhle ji
@@ -104,6 +122,8 @@ Verze 0.2.30 a starší plán neotevřou, když má návěstidlo povel pro někt
 - jiná rychlost než 40 a 60
 - opakovaná návěst
 - jízda podle rozhledových poměrů nebo jízda vlaku dovolena
+
+Tyto verze neotevřou ani plán, ve kterém má návěst více adres.
 
 ## Návěstní soustavy
 

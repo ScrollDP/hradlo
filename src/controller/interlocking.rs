@@ -637,10 +637,10 @@ impl Controller {
     pub(super) fn show_signal(&mut self, now: Instant, signal: usize, aspect: Aspect) {
         let n = &self.plan.signals[signal];
         let aspect = n.closest(self.plan.signal_system, aspect);
-        let command = n.command(aspect);
+        let command = n.command(aspect).cloned();
         self.asked_aspects.insert(signal, aspect);
         match command {
-            Some((address, position)) => self.set_switch(now, address, position),
+            Some(c) => self.send_aspect(now, &c),
             None => drop(self.aspects.insert(signal, aspect)),
         }
     }
@@ -734,13 +734,13 @@ impl Controller {
             if asked == Some(aspect) {
                 continue;
             }
-            let command = distant.commands.get(&aspect).copied();
-            let same = asked.is_some_and(|a| distant.commands.get(&a).copied() == command);
+            let command = distant.commands.get(&aspect).cloned();
+            let same = asked.is_some_and(|a| distant.commands.get(&a) == command.as_ref());
             match command {
                 // the decoder can not tell them apart, there is nothing to send
                 Some(_) if same => drop(self.distant_aspects.insert(i, aspect)),
                 Some(_) if asked.is_none() && self.commands_wait(now) => continue,
-                Some((address, position)) => self.set_switch(now, address, position),
+                Some(c) => self.send_aspect(now, &c),
                 None => drop(self.distant_aspects.insert(i, aspect)),
             }
             self.asked_distant.insert(i, aspect);

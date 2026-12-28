@@ -214,13 +214,41 @@ function signalPicture(n, aspect, mast) {
   return picture;
 }
 
-/// Table of commands in the editor, main signals have it divided by the speed. `get` and `set` work with the command of one aspect,
-/// `change` runs a change of the plan and redraws, `reject` says what is wrong.
+/// A command is one output [address, straight], or a list of those that mean the aspect only
+/// together, see `Command` in signals.rs.
+const outputsOf = c => !c ? [] : Array.isArray(c[0]) ? c : [c];
+const commandsOf = n => n.commands ? Object.values(n.commands) : [n.stop, ...Object.values(n.proceed)].filter(Boolean);
+/// Addresses whose positions together make an aspect; null = every aspect has a command of its own
+function combined(n) {
+  const all = commandsOf(n).map(outputsOf).reduce((a, b) => b.length > a.length ? b : a, []);
+  return all.length > 1 ? all.map(o => o[0]) : null;
+}
+/// Combinations are numbered as in the tables of decoders: straight is 1, the first address 1, the next 2, 4…
+const combination = (addresses, k) => addresses.map((a, i) => [a, !!(k >> i & 1)]);
+const numberOf = c => outputsOf(c).reduce((k, o, i) => k + (o[1] ? 1 << i : 0), 0);
+const signsOf = c => outputsOf(c).map(o => o[1] ? "+" : "−").join(" ");
+const MOST_ADDRESSES = 5;
+/// "200-202" or "200, 202"; null = not 2 to 5 different addresses
+function readAddresses(t) {
+  const all = [];
+  for (const part of t.trim().split(/[\s,;]+/)) {
+    const m = /^(\d+)(?:[-–](\d+))?$/.exec(part);
+    if (!m || +(m[2] || m[1]) - m[1] > MOST_ADDRESSES) return null;
+    for (let a = +m[1]; a <= +(m[2] || m[1]); a++) all.push(a);
+  }
+  return all.length > 1 && all.length <= MOST_ADDRESSES && new Set(all).size === all.length && all.every(a => a >= 1 && a <= 2048) ? all : null;
+}
+const writeAddresses = all => all.every((a, i) => !i || a === all[i - 1] + 1) ? `${all[0]}–${all[all.length - 1]}` : all.join(", ");
+
+/// Table of commands in the editor, main signals have it divided by the speed. `get` and `set`
+/// work with the command of one aspect, `change` runs a change of the plan and redraws, `reject`
+/// says what is wrong. The first aspect is the one that stops or warns.
 function commandTable(n, ids, get, set, change, reject) {
   const groupOf = id => ["call_on", "train_allowed", "shunting"].includes(id) || signalling().codes && id === "on_sight" ? -1 : aspectParts(id).limit, divided = ids.some(groupOf) && !n.shunting;
   const heading = group => html("tr", {}, html("th", {colSpan:4, scope:"rowgroup", textContent:group > 0 ? say(`Speed ${group}`, `Rychlost ${group}`, `Geschwindigkeit ${group}`) : group ? say("Other aspects", "Další návěsti", "Weitere Begriffe") : say("Without a speed limit", "Bez omezení rychlosti", "Ohne Geschwindigkeitsbegrenzung")}));
-  return html("table", {className:"aspects"}, html("tbody", {}, ...ids.flatMap((id, i) => {
-    const c = get(id), name = aspectName(n, id), group = groupOf(id);
+  const addresses = combined(n);
+  const own = (id, name) => {
+    const c = get(id);
     const address = html("input", {value:c ? c[0] : "", inputMode:"numeric", autocomplete:"off", ariaLabel:`${name}: ${say("address", "adresa", "Adresse")}`});
     const position = html("select", {disabled:!c, ariaLabel:`${name}: ${say("position", "poloha", "Stellung")}`},
       html("option", {value:"1", textContent:say("straight", "přímo", "gerade")}), html("option", {value:"0", textContent:say("diverging", "odbočkou", "abzweigend")}));
@@ -231,26 +259,60 @@ function commandTable(n, ids, get, set, change, reject) {
       change(() => set(id, t ? [+t, c ? c[1] : id !== ids[0]] : null));
     };
     position.onchange = () => change(() => set(id, [c[0], position.value === "1"]));
-    const row = html("tr", {}, html("td", {}, signalPicture(n, id)), html("td", {textContent:aspectName(n, id, divided)}), html("td", {}, address), html("td", {}, position));
+    return [html("td", {}, address), html("td", {}, position)];
+  };
+  const together = (id, name) => {
+    const c = get(id), same = c && outputsOf(c).map(o => o[0]).join() === addresses.join();
+    const all = Array.from({length:1 << addresses.length}, (_, k) => combination(addresses, k));
+    const list = html("select", {className:"combination", ariaLabel:`${name}: ${say("combination", "kombinace", "Kombination")}`},
+      ...(id === ids[0] ? [] : [html("option", {value:"", textContent:say("none", "nemá", "keine")})]),
+      // only a plan put together by hand has such a command
+      ...(c && !same ? [html("option", {value:"own", textContent:outputsOf(c).map(o => o[0] + (o[1] ? "+" : "−")).join(" ")})] : []),
+      ...all.map((k, i) => html("option", {value:i, textContent:`${i}: ${signsOf(k)}`})));
+    list.value = !c ? "" : same ? numberOf(c) : "own";
+    list.onchange = () => { if (list.value !== "own") change(() => set(id, list.value === "" ? null : all[list.value])); };
+    return [html("td", {colSpan:2}, list)];
+  };
+  return html("table", {className:"aspects"}, html("tbody", {}, ...ids.flatMap((id, i) => {
+    const name = aspectName(n, id), group = groupOf(id);
+    const row = html("tr", {}, html("td", {}, signalPicture(n, id)), html("td", {textContent:aspectName(n, id, divided)}), ...(addresses ? together : own)(id, name));
     return divided && (!i || group !== groupOf(ids[i - 1])) ? [heading(group), row] : [row];
   })));
 }
-function aspectTable(p, n, change, reject) {
-  return commandTable(n, aspectsOf(p, n), id => id === "stop" ? n.stop : n.proceed[id], (id, c) => {
-    if (id !== "stop") { if (c) n.proceed[id] = c; else delete n.proceed[id]; return; }
+/// The table and above it the choice how the decoder gets its aspects. `free` = an address for a
+/// signal that has none yet.
+function commandFields(p, n, free, change, reject) {
+  const distant = !!n.commands, ids = distant ? distantAspects(p, n) : aspectsOf(p, n), addresses = combined(n);
+  const get = id => distant ? n.commands[id] : id === "stop" ? n.stop : n.proceed[id];
+  const put = (id, c) => { if (!distant && id === "stop") n.stop = c; else { const all = distant ? n.commands : n.proceed; if (c) all[id] = c; else delete all[id]; } };
+  const set = (id, c) => {
     // the simplest signal: one address, two positions
-    if (c && !n.stop && !Object.keys(n.proceed).length) n.proceed[n.shunting ? "shunting" : "clear"] = [c[0], true];
-    n.stop = c;
-    if (!c) n.proceed = {};
-  }, change, reject);
-}
-function distantTable(p, d, change, reject) {
-  const ids = distantAspects(p, d);
-  return commandTable(d, ids, id => d.commands[id], (id, c) => {
-    if (id === ids[0] && c && !Object.keys(d.commands).length) d.commands[ids[ids.length - 1]] = [c[0], true];
-    if (c) d.commands[id] = c; else delete d.commands[id];
-    if (id === ids[0] && !c) d.commands = {};
-  }, change, reject);
+    if (id === ids[0] && c && !commandsOf(n).length) put(distant ? ids[ids.length - 1] : n.shunting ? "shunting" : "clear", [c[0], true]);
+    put(id, c);
+    if (id === ids[0] && !c) { if (distant) n.commands = {}; else n.proceed = {}; }
+  };
+  const turn = on => {
+    let has = ids.filter(get);
+    if (has.length > 1 << MOST_ADDRESSES) return reject(say("Five addresses have 32 combinations. Clear some of the aspects first.", "Pět adres má 32 kombinací. Nejdřív některé návěsti vymažte.", "Fünf Adressen haben 32 Kombinationen. Löschen Sie zuerst einige Begriffe."));
+    if (has.length < 2) has = [ids[0], distant ? ids[ids.length - 1] : n.shunting ? "shunting" : "clear"];
+    const first = Math.min(...commandsOf(n).flatMap(outputsOf).map(o => o[0]), Infinity), start = first === Infinity ? free() : first;
+    const count = Math.max(2, Math.ceil(Math.log2(has.length))), all = Array.from({length:count}, (_, i) => start + i);
+    change(() => has.forEach((id, i) => put(id, on ? combination(all, i) : [start + (i >> 1), !!(i & 1)])));
+  };
+  const table = commandTable(n, ids, get, set, change, reject);
+  const choice = html("label", {className:"inline"}, html("input", {type:"checkbox", id:"combined", checked:!!addresses, onchange:e => turn(e.target.checked)}),
+    say("The decoder puts an aspect together from several addresses", "Dekodér skládá návěst z několika adres", "Der Decoder setzt einen Begriff aus mehreren Adressen zusammen"));
+  if (!addresses) return [choice, table];
+  const list = html("input", {id:"addresses", value:writeAddresses(addresses), autocomplete:"off"});
+  list.onchange = () => {
+    const all = readAddresses(list.value);
+    if (!all) return reject(say("Enter 2 to 5 different addresses from 1 to 2048, for example 200-202.", "Zadejte 2 až 5 různých adres od 1 do 2048, například 200-202.", "Geben Sie 2 bis 5 verschiedene Adressen von 1 bis 2048 ein, zum Beispiel 200-202."));
+    // numbers of the combinations stay; what does not fit into fewer addresses is left out
+    change(() => { for (const id of ids.filter(get)) { const k = numberOf(get(id)); put(id, k < 1 << all.length ? combination(all, k) : id === ids[0] ? combination(all, 0) : null); } });
+  };
+  const swap = html("button", {type:"button", textContent:say("Swap + and −", "Prohodit + a −", "+ und − vertauschen"), onclick:() => change(() => { for (const id of ids.filter(get)) put(id, outputsOf(get(id)).map(([a, on]) => [a, !on])); })});
+  return [choice, html("label", {}, say("Addresses", "Adresy", "Adressen"), list), swap,
+    html("p", {textContent:say("+ is straight, − is diverging, in the order of the addresses. The number is that of the combination in the table of the decoder: the first address counts 1, the next ones 2, 4, 8 and 16.", "+ je přímo, − je odbočkou, v pořadí adres. Číslo je pořadí kombinace v tabulce dekodéru: první adresa má hodnotu 1, další 2, 4, 8 a 16.", "+ ist gerade, − ist abzweigend, in der Reihenfolge der Adressen. Die Zahl ist die Nummer der Kombination in der Tabelle des Decoders: Die erste Adresse zählt 1, die nächsten 2, 4, 8 und 16.")}), table];
 }
 
 // --- distant signals: hollow, they never stop a train

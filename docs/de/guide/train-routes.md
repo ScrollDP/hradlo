@@ -89,6 +89,25 @@ Ist das nächste Signal näher als der Bremsweg, haken Sie „Das nächste Signa
 an. Das Signal wiederholt dann die Vorankündigung, zum Beispiel Halt erwarten wiederholt. Das Signal
 davor zeigt bereits Halt erwarten.
 
+### Decoder mit mehreren Adressen
+
+Manche Decoder setzen einen Begriff aus den Stellungen von 2 bis 5 Adressen zusammen, zum Beispiel
+ARD-SCOM-MX. So stellen Sie ein solches Signal ein:
+
+1. Wählen Sie beim Bearbeiten des Gleisplans das Signal aus.
+2. Haken Sie „Der Decoder setzt einen Begriff aus mehreren Adressen zusammen“ an.
+3. Tragen Sie die Adressen ein, zum Beispiel `200-202` oder `200, 202, 204`. Die erste ist die niedrigste Adresse.
+4. Wählen Sie für jeden Begriff die Kombination aus der Tabelle des Decoders.
+
+Jede Kombination hat eine Nummer und die Stellungen ihrer Adressen. Das Zeichen + ist gerade, − ist
+abzweigend. In der Nummer zählt die erste Adresse 1, die nächsten 2, 4, 8 und 16.
+
+Zeigt das Signal falsche Begriffe, kann der Decoder die Stellungen umgekehrt haben. Klicken Sie dann auf „+
+und − vertauschen“.
+
+Hradlo sendet die Befehle für alle Adressen direkt nacheinander. Stellen Sie den Decoder so ein, dass er auf
+alle wartet und erst dann den Begriff ändert. Ein Vorsignal hat dieselben Einstellungen.
+
 ## Vorsignale
 
 Ein Vorsignal zeigt im Voraus den Begriff des nächsten Hauptsignals auf dem Gleis. Züge halten dort
@@ -115,6 +134,8 @@ dieser Begriffe hat:
 - eine andere Geschwindigkeit als 40 und 60
 - ein wiederholter Begriff
 - Fahrt auf Sicht oder Zugfahrt erlaubt
+
+Diese Versionen öffnen auch keinen Gleisplan, in dem ein Begriff mehrere Adressen hat.
 
 ## Signalsysteme
 

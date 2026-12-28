@@ -5,6 +5,7 @@ use crate::tr;
 use std::collections::VecDeque;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use super::aspects::Lamps;
 use super::{json_list, text_json, Controller};
 use crate::journal::Kind;
 use crate::loconet::{decode, Message, PROGRAMMER};
@@ -152,7 +153,7 @@ impl Controller {
         format!("[{}]", json_list(entries))
     }
 
-    fn describe(&self, b: &[u8]) -> String {
+    pub(super) fn describe(&self, b: &[u8]) -> String {
         let Ok(message) = decode(b) else {
             return tr!(
                 "unreadable message",
@@ -289,34 +290,48 @@ impl Controller {
     }
 
     fn describe_switch(&self, address: u16, straight: bool, active: bool) -> String {
-        let (command, system) = ((address, straight), self.plan.signal_system);
-        let signals = &self.plan.signals;
-        let signal = signals.iter().enumerate().find_map(|(i, n)| {
-            let aspect = n.aspect_of(system, command, self.asked_aspects.get(&i).copied())?;
-            Some(tr!(
-                "signal {}: {}",
-                "návěstidlo {}: {}",
-                "Signal {}: {}",
-                n.name,
-                system.name(aspect, n.shunting)
-            ))
+        let straight_or_not = |straight| match straight {
+            true => pick("straight", "přímo", "gerade"),
+            false => pick("diverging", "odbočkou", "abzweigend"),
+        };
+        let signal = self.owner_of((address, straight)).map(|(lamps, aspect)| {
+            let system = self.plan.signal_system;
+            let (command, shunting) = match (lamps, aspect) {
+                (_, None) => (None, false),
+                (Lamps::Main(i), Some(a)) => {
+                    let n = &self.plan.signals[i];
+                    (n.command(a), n.shunting)
+                }
+                (Lamps::Distant(i), Some(a)) => {
+                    (self.plan.distant_signals[i].commands.get(&a), false)
+                }
+            };
+            let mut what: Vec<String> = aspect
+                .map(|a| system.name(a, shunting))
+                .into_iter()
+                .collect();
+            if command.is_none_or(|c| c.outputs().len() > 1) {
+                what.push(format!("{address} {}", straight_or_not(straight)));
+            }
+            let what = what.join(", ");
+            match lamps {
+                Lamps::Main(i) => tr!(
+                    "signal {}: {what}",
+                    "návěstidlo {}: {what}",
+                    "Signal {}: {what}",
+                    self.plan.signals[i].name
+                ),
+                Lamps::Distant(i) => {
+                    let main = self.tracks.main_signal(i);
+                    tr!(
+                        "distant signal {}: {what}",
+                        "předvěst {}: {what}",
+                        "Vorsignal {}: {what}",
+                        main.map_or("", |m| &self.plan.signals[m].name)
+                    )
+                }
+            }
         });
-        let distant = &self.plan.distant_signals;
-        let distant = distant.iter().enumerate().find_map(|(i, d)| {
-            let aspect = d.aspect_of(system, command, self.asked_distant.get(&i).copied())?;
-            let main = self
-                .tracks
-                .main_signal(i)
-                .map(|m| &self.plan.signals[m].name);
-            Some(tr!(
-                "distant signal {}: {}",
-                "předvěst {}: {}",
-                "Vorsignal {}: {}",
-                main.map_or("", |n| n),
-                system.name(aspect, false)
-            ))
-        });
-        let signal = signal.or(distant);
         let light = self.plan.lights.iter().find(|l| l.address == address);
         let light = light.map(|l| {
             let state = if straight != l.inverted {
@@ -336,14 +351,7 @@ impl Controller {
             let straight = straight != switch.is_some_and(|v| v.inverted);
             let unknown = || pick("switch", "výhybka", "Weiche").into();
             let name = switch.map_or_else(unknown, |v| v.title());
-            format!(
-                "{name}: {}",
-                if straight {
-                    pick("straight", "přímo", "gerade")
-                } else {
-                    pick("diverging", "odbočkou", "abzweigend")
-                }
-            )
+            format!("{name}: {}", straight_or_not(straight))
         });
         let end = if active {
             ""

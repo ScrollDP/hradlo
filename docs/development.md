@@ -61,6 +61,7 @@ If a sensor changes 10 times or more in one minute, Hradlo reports that it flick
 | `src/lang.rs`, `src/web/lang.js` | the three languages: every text has all versions next to each other |
 | `src/controller.rs` | control of locomotives and switches, command queue, safeguards |
 | `src/controller/interlocking.rs` | setting, locking and releasing train routes |
+| `src/controller/aspects.rs` | what signals show, also those put together from several addresses |
 | `src/controller/feedback.rs` | contacts of switches: waiting for the position, the second command, faults |
 | `src/controller/automation.rs` | automatic operation: drives trains by their timetables |
 | `src/controller/journeys.rs` | trains sent to a track by the user: checks, start, calling off |

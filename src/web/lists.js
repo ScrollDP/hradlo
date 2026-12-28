@@ -53,13 +53,13 @@ const LISTS = {
   signals:{
     empty:say("There are no signals on the plan.", "Na plánku nejsou žádná návěstidla.", "Im Gleisplan sind keine Signale."),
     rows:() => drawnSignals(plan).map((n, i) => ({
-      number:n.stop ? n.stop[0] : "", name:n.name, edit:() => editOnPlan("signals", i),
+      number:(outputsOf(n.stop)[0] || [""])[0], name:n.name, edit:() => editOnPlan("signals", i),
       buttons:[[say("Stop", "Stůj", "Halt"), () => command(`signal ${i} 0`)], [say("Allow a ride", "Povolit jízdu", "Fahrt erlauben"), () => command(`signal ${i} 1`)]], choice:aspectChoice(n, i),
       look:() => {
         const aspect = state.aspects[i], own = state.routes.filter(l => routes[l.route] && routes[l.route].signal === i);
         return {lamps:signalPicture(n, aspect), words:aspectName(n, aspect), more:n.stop ? "" : say("only on the plan, no address", "jen na plánku, nemá adresu", "nur im Gleisplan, keine Adresse"), pressed:aspect === undefined ? null : allows(aspect) ? 1 : 0, held:own.some(l => l.train !== null)};
       }})).concat((plan.distant_signals || []).map((d, i) => ({
-      number:(Object.values(d.commands)[0] || [""])[0], name:distantName(i), edit:() => editOnPlan("distant_signals", i), buttons:[],
+      number:(outputsOf(Object.values(d.commands)[0])[0] || [""])[0], name:distantName(i), edit:() => editOnPlan("distant_signals", i), buttons:[],
       look:() => {
         const [aspect] = state.distant[i] || [], wired = Object.keys(d.commands).length > 0;
         return {lamps:signalPicture(d, aspect), words:aspectName({}, aspect), more:wired ? "" : say("only on the plan, no address", "jen na plánku, nemá adresu", "nur im Gleisplan, keine Adresse")};

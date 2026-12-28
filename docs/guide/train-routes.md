@@ -86,6 +86,25 @@ If the next signal is nearer than the braking distance, tick "The next signal is
 distance". The signal then repeats the warning, for example repeated caution (opakovaná výstraha). The
 signal before it already shows caution.
 
+### Decoders with several addresses
+
+Some decoders put an aspect together from the positions of 2 to 5 addresses, for example ARD-SCOM-MX. Set
+such a signal like this:
+
+1. In the editor of the plan, select the signal.
+2. Tick "The decoder puts an aspect together from several addresses".
+3. Enter the addresses, for example `200-202` or `200, 202, 204`. The first one is the lowest address.
+4. For each aspect, choose the combination from the table of the decoder.
+
+Each combination has a number and the positions of its addresses. The sign + is straight, − is diverging. In
+the number, the first address counts 1, the next ones 2, 4, 8 and 16.
+
+If the signal shows wrong aspects, the decoder can have the positions the other way round. Then click "Swap +
+and −".
+
+Hradlo sends the commands for all the addresses one after another. Set the decoder to wait for all of them
+before it changes the aspect. A distant signal has the same settings.
+
 ## Distant signals
 
 A distant signal (předvěst) shows in advance the aspect of the next main signal on the track. Trains do
@@ -111,6 +130,8 @@ Version 0.2.30 and older cannot open the plan if a signal has a command for one 
 - a speed other than 40 and 60
 - a repeated aspect
 - ride on sight or train ride permitted
+
+These versions also cannot open a plan in which an aspect has several addresses.
 
 ## Signalling systems
 

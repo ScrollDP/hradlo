@@ -185,7 +185,7 @@ function freeSensor({sections, switches, turntables = []}) {
 }
 function freeAddress({switches, lights, signals, turntables = [], distant_signals = []}, others) {
   const max = Math.max(0, ...others.map(v => v.address));
-  const used = new Set([...switches, ...lights].map(v => v.address).concat(signals.flatMap(n => [n.stop, ...Object.values(n.proceed)]).concat(distant_signals.flatMap(d => Object.values(d.commands))).concat(turntables.flatMap(t => [t.half_turn, ...t.tracks.flatMap(k => [k.command, k.other_end])])).filter(Boolean).map(c => c[0])));
+  const used = new Set([...switches, ...lights].map(v => v.address).concat([...signals, ...distant_signals].flatMap(commandsOf).flatMap(outputsOf).concat(turntables.flatMap(t => [t.half_turn, ...t.tracks.flatMap(k => [k.command, k.other_end])])).filter(Boolean).map(c => c[0])));
   let a = max < 1016 ? max + 1 : 1;
   while (used.has(a)) a++;
   return a;
@@ -743,6 +743,7 @@ class Editor {
     const checkbox = (label, on, f) => d.push(html("label", {className:"inline"},
       html("input", {type:"checkbox", checked:on, onchange:e => this.change(() => f(e.target.checked))}), label));
     const deleteButton = () => d.push(html("button", {type:"button", className:"danger", textContent:say("Delete", "Smazat", "Löschen"), onclick:() => this.deleteSelected()}));
+    const freeSignal = () => freeAddress(this.p, [...this.p.signals, ...(this.p.distant_signals || [])].flatMap(commandsOf).flatMap(outputsOf).map(o => ({address:o[0]})));
     this.mistakeList = html("div", {className:"mistakes"});
     if (!v) {
       heading(say("Layout plan", "Plán kolejiště", "Gleisplan"));
@@ -819,7 +820,7 @@ class Editor {
       }, {inputMode:"decimal", title:say("Counted from entering the section in front of the signal, for automatic trains", "Počítá se od vjezdu do úseku před návěstidlem, pro automatické vlaky", "Gezählt ab der Einfahrt in den Abschnitt vor dem Signal, für automatische Züge")});
       if (!v.shunting) checkbox(signallingOf(this.p).codes ? say("The next signal is nearer than the braking distance (the one before warns too)", "Další návěstidlo je blíž než na zábrzdnou vzdálenost (předvěstí ho i to předchozí)", "Das nächste Signal ist näher als der Bremsweg (auch das vorherige kündigt es an)")
         : say("The next signal is nearer than the braking distance (repeats the warning)", "Další návěstidlo je blíž než na zábrzdnou vzdálenost (opakuje předvěstění)", "Das nächste Signal ist näher als der Bremsweg (wiederholt die Vorankündigung)"), !!v.near, x => v.near = x);
-      d.push(html("h4", {textContent:say("Commands for aspects", "Povely pro návěsti", "Befehle für Signalbegriffe")}), aspectTable(this.p, v, f => this.change(f), reject),
+      d.push(html("h4", {textContent:say("Commands for aspects", "Povely pro návěsti", "Befehle für Signalbegriffe")}), ...commandFields(this.p, v, freeSignal, f => this.change(f), reject),
         html("p", {textContent:v.shunting ? say("Without an address the signal changes only on the plan.", "Bez adresy se návěstidlo mění jen na plánku.", "Ohne Adresse ändert sich das Signal nur im Gleisplan.")
           : say("Fill in only the aspects the signal has. Instead of a missing one it shows a stricter one. Without addresses it changes only on the plan.", "Vyplňte jen návěsti, které návěstidlo umí. Místo chybějící ukáže přísnější. Bez adres se mění jen na plánku.", "Tragen Sie nur die Begriffe ein, die das Signal hat. Statt eines fehlenden zeigt es einen strengeren. Ohne Adressen ändert es sich nur im Gleisplan.")}));
       deleteButton();
@@ -831,7 +832,7 @@ class Editor {
         v.repeats = x;
         v.commands = Object.fromEntries(Object.entries(v.commands).map(([id, c]) => [x ? `repeat_${id}` : id.replace("repeat_", ""), c]));
       });
-      d.push(html("h4", {textContent:say("Commands for aspects", "Povely pro návěsti", "Befehle für Signalbegriffe")}), distantTable(this.p, v, f => this.change(f), reject),
+      d.push(html("h4", {textContent:say("Commands for aspects", "Povely pro návěsti", "Befehle für Signalbegriffe")}), ...commandFields(this.p, v, freeSignal, f => this.change(f), reject),
         html("p", {textContent:say("Fill in only the aspects the signal has. Instead of a missing one it shows a stricter one. Without addresses it changes only on the plan.", "Vyplňte jen návěsti, které předvěst umí. Místo chybějící ukáže přísnější. Bez adres se mění jen na plánku.", "Tragen Sie nur die Begriffe ein, die das Signal hat. Statt eines fehlenden zeigt es einen strengeren. Ohne Adressen ändert es sich nur im Gleisplan.")}));
       deleteButton();
     } else if (this.sel.list === "switches") {
