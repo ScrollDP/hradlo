@@ -131,6 +131,8 @@ mod tests {
                 ("--broken", "--bed", 3.0),
                 ("--unknown", "--bed", 2.0),
                 ("--missing", "--bed", 7.0),
+                ("--structure", "--plan", 3.0),
+                ("--arrow", "--plan", 3.0),
             ] {
                 let x = contrast(color(l.id, front), color(l.id, back));
                 assert!(x >= least, "{}: {front} on {back} {x:.2}", l.id);

@@ -38,6 +38,7 @@ const PAIR: &str = include_str!("web/pair.html");
 const LISTS: &str = include_str!("web/lists.js");
 const RULES: &str = include_str!("web/rules.js");
 const TURNTABLES: &str = include_str!("web/turntables.js");
+const ARROWS: &str = include_str!("web/arrows.js");
 const WAGONS: &str = include_str!("web/wagons.js");
 const SOUNDS: &str = include_str!("web/sounds.js");
 const DRAWINGS: &str = include_str!("web/drawings.js");
@@ -483,6 +484,7 @@ fn serve(
         ("GET", "/lists.js") => respond(&mut s, "200 OK", "text/javascript", LISTS),
         ("GET", "/rules.js") => respond(&mut s, "200 OK", "text/javascript", RULES),
         ("GET", "/turntables.js") => respond(&mut s, "200 OK", "text/javascript", TURNTABLES),
+        ("GET", "/arrows.js") => respond(&mut s, "200 OK", "text/javascript", ARROWS),
         ("GET", "/wagons.js") => respond(&mut s, "200 OK", "text/javascript", WAGONS),
         ("GET", "/sounds.js") => respond(&mut s, "200 OK", "text/javascript", SOUNDS),
         ("GET", "/drawings.js") => respond(&mut s, "200 OK", "text/javascript", DRAWINGS),
@@ -652,7 +654,7 @@ mod tests {
         let start = include_str!("web/start.html");
         let scripts = [
             SCRIPT, EDITOR, TRAINS, DECODERS, JOURNEY, CLOCK, SIGNALS, LISTS, SERVICE, PANELS,
-            RULES, TURNTABLES, WAGONS, SOUNDS,
+            RULES, TURNTABLES, ARROWS, WAGONS, SOUNDS,
         ];
         let all = format!("{PAGE}{start}{}", scripts.concat());
         for (mark, end) in [("\\\"", "\\\""), ("„", "“")] {

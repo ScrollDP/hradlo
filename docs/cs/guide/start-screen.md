@@ -8,13 +8,17 @@ Vyberte profil. Potom vyberte jeden ze dvou režimů:
 
 ![Úvodní obrazovka s profilem, simulátorem a skutečným kolejištěm](../../images/cs/start.webp)
 
-Když už kolejiště na stejném LocoNetu řídí jiné Hradlo, druhé Hradlo kolejiště jen ukazuje. Nemůžete
-v něm dávat povely a nefunguje v něm ani Stop. To se nezmění, ani když první Hradlo ukončíte. Když
-chcete kolejiště řídit, připojte se znovu.
+Když už kolejiště na stejném LocoNetu řídí jiné Hradlo, druhé Hradlo panel neotevře. Ukáže zprávu
+„Kolejiště řídí jiné Hradlo“ a neposílá žádné povely. Když chcete kolejiště řídit i z druhého
+počítače:
 
-Po připojení druhé Hradlo dostane od prvního stav výhybek, návěstidel a snímačů. Trvá to několik
-sekund. Oba programy musí mít verzi 0.2.29 nebo novější. Se starší verzí má výhybka neznámou polohu,
-dokud se nepřestaví.
+1. Na prvním počítači klikněte na „Další zařízení“. Hradlo ukáže adresu a kód. Když tam tlačítko
+   není, zapněte „Povolit ovládání z dalších zařízení“, viz níže.
+2. Na druhém počítači zadejte adresu a klikněte na „Otevřít panel“. V prohlížeči se otevře panel
+   prvního počítače.
+3. Zadejte kód.
+
+Když je první Hradlo zavřené, klikněte na „Zkusit znovu“. Kolejiště pak řídí druhé Hradlo.
 
 Druhé Hradlo nepozná tyto programy a systémy:
 
@@ -57,9 +61,9 @@ Hradla je kód jiný, ale zařízení zůstanou přihlášená. Po pěti špatn�
 
 Spojení není šifrované. Používejte ho jen v síti, které důvěřujete. Neotvírejte ho do internetu.
 
-Zpět na úvodní obrazovku se vrátíte klávesou Esc na panelu. Můžete také kliknout na „Více“ a potom
-na „Úvodní obrazovka“. Hradlo se vás nejdřív zeptá. Potom zastaví všechny vlaky a zruší všechny
-jízdní cesty. Totéž se stane, když Hradlo ukončíte.
+Zpět na úvodní obrazovku se vrátíte klávesou Esc na panelu. Můžete také kliknout na tři tečky
+(„Více“) a potom na „Úvodní obrazovka“. Hradlo se vás nejdřív zeptá. Potom zastaví všechny vlaky a
+zruší všechny jízdní cesty. Totéž se stane, když Hradlo ukončíte.
 
 V těchto případech dělá Esc něco jiného:
 
@@ -78,14 +82,14 @@ Hradlo vybere svůj jazyk podle jazyků vašeho systému:
 - německy, když je němčina před angličtinou
 - anglicky ve všech ostatních případech
 
-Jazyk můžete změnit na úvodní obrazovce a na panelu pod „Více“. Změna platí pro všechny otevřené
-stránky. Hradlo si ji pamatuje. Názvy ve vašem plánu Hradlo nepřekládá. V němčině zůstávají anglicky
-názvy nastavení, která má jen jeden model dekodéru.
+Jazyk můžete změnit na úvodní obrazovce a na panelu pod třemi tečkami („Více“). Změna platí pro
+všechny otevřené stránky. Hradlo si ji pamatuje. Názvy ve vašem plánu Hradlo nepřekládá. V němčině
+zůstávají anglicky názvy nastavení, která má jen jeden model dekodéru.
 
 ## Vzhled plánku
 
-Plánek může vypadat jako ovládací pult skutečné železnice. Vzhled vyberete na panelu pod „Více“.
-Každé zařízení má svůj vzhled.
+Plánek může vypadat jako ovládací pult skutečné železnice. Vzhled vyberete na panelu pod třemi
+tečkami („Více“). Každé zařízení má svůj vzhled.
 
 | Vzhled | Volná kolej | Vlaková cesta | Posunová cesta | Obsazeno | Blikající snímač, cesta s poruchou |
 |---|---|---|---|---|---|
@@ -114,8 +118,8 @@ směru jízdy. Návěstidlo má tyto žárovky:
 ## Zvuky
 
 Jeden krátký zvuk oznámí, že se přestavila výhybka, návěstidlo nebo točna. Dva tóny oznámí poruchu
-vlaku nebo ztrátu spojení. Zvuky vypnete pod „Více“ volbou „Zvuky“. Každé zařízení má svoje
-nastavení. Prohlížeč přehrává zvuky až po vašem prvním kliknutí na stránku.
+vlaku nebo ztrátu spojení. Zvuky vypnete pod třemi tečkami („Více“) volbou „Zvuky“. Každé zařízení
+má svoje nastavení. Prohlížeč přehrává zvuky až po vašem prvním kliknutí na stránku.
 
 ## Okno
 

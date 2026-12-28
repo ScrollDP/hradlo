@@ -263,21 +263,26 @@ fn quitting_stops_trains() {
     assert!(stat < text.find("RECEIVE B5 01").unwrap());
 }
 
-/// Two programs at one command station: the second one only shows the layout.
+/// Two programs at one command station: the second one does nothing until the first one ends.
 #[test]
-fn second_program_only_watches() {
+fn second_program_stands_aside() {
     let (_sim, address) = simulated_station();
     let first = Program::new(&[&address, "--control"]);
     first.wait_for("\"control\":\"own\"", 5, true);
     let second = Program::new(&[&address, "--control"]);
-    second.wait_for("\"control\":\"watch\"", 5, true);
+    second.wait_for("\"control\":\"other\"", 5, true);
     second.wait_for("\"power\":true", 5, true);
     for request in ["stop", "acquire 11", "switch 200 0 1"] {
         let o = second.command(request);
         assert!(o.contains("another Hradlo controls"), "{request}: {o}");
     }
+    second.ok("look-again");
+    second.wait_for("\"control\":\"other\"", 5, true);
     first.ok("switch 200 0 1");
-    second.wait_for("\"switches\":{\"200\":false", 5, true);
+    drop(first);
+    second.ok("look-again");
+    second.wait_for("\"control\":\"own\"", 5, true);
+    second.ok("switch 200 1 1");
 }
 
 /// A program that acts as the command station, and one that controls it and drives

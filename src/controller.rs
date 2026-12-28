@@ -23,6 +23,7 @@ mod automation;
 pub mod clock;
 mod coupling;
 mod detectors;
+mod feedback;
 mod interlocking;
 mod journeys;
 mod measuring;
@@ -108,6 +109,8 @@ pub struct Controller {
     /// Ends of pulses that did not go out before the connection was lost.
     unfinished: Vec<Vec<u8>>,
     awaiting_ack: Option<(Instant, Vec<u8>)>,
+    /// Switches whose contacts have not confirmed our command yet.
+    awaited: BTreeMap<u16, feedback::Awaited>,
     /// The next answer to a packet for a decoder belongs to repeated functions.
     repeating: bool,
     /// The last repeated group, how many in a row were refused and when the next may go.
@@ -211,6 +214,7 @@ impl Controller {
             queue: VecDeque::new(),
             unfinished: vec![],
             awaiting_ack: None,
+            awaited: BTreeMap::new(),
             repeating: false,
             last_repeat: (0, 0),
             refusals: 0,
@@ -400,7 +404,7 @@ impl Controller {
         let p = loop {
             let i = self.queue.iter().position(|p| p.not_before <= now)?;
             let p = self.queue.remove(i)?;
-            if self.may_send(now, &p.data) {
+            if self.may_send(&p.data) {
                 break p;
             }
         };
@@ -508,6 +512,7 @@ impl Controller {
                 self.connection_lost();
                 self.trains_lost(now);
                 self.awaiting_ack = None;
+                self.awaited.clear();
                 if let Some(t) = text {
                     self.notify(t);
                 }
@@ -729,7 +734,7 @@ impl Controller {
     /// What has to be sent at once when the program can not go on: stops all trains and
     /// ends the pulses of switches.
     pub fn last_messages(&self) -> Vec<Vec<u8>> {
-        if self.watches() {
+        if self.is_aside() {
             return vec![];
         }
         let own = self.throttles.values().filter_map(|l| l.slot);
@@ -784,6 +789,7 @@ impl Controller {
         self.watch_silence(now);
         self.peers_step(now);
         self.ask_step(now);
+        self.contacts_step(now);
         self.supervise(now);
         self.couple_step(now);
         self.bridges_step(now);
@@ -914,6 +920,10 @@ impl Controller {
                 "není spojení s centrálou",
                 "keine Verbindung zur Zentrale"
             ));
+        }
+        if *kind == "look-again" {
+            self.look_again(now);
+            return Ok(());
         }
         self.may_control()?;
         let c: Vec<u16> = values
@@ -1194,6 +1204,11 @@ impl Controller {
     }
 
     fn set_switch(&mut self, now: Instant, lt: u16, straight: bool) {
+        self.await_switch(now, lt, straight);
+        self.send_switch(now, lt, straight);
+    }
+
+    fn send_switch(&mut self, now: Instant, lt: u16, straight: bool) {
         // the end of the pulse is sent again
         self.replace_output(now, self.switch_command(lt, straight, true));
         let end = self.switch_command(lt, straight, false);
@@ -1309,6 +1324,7 @@ impl Controller {
         }));
         let switches = json_list(s.switches.iter().map(|(a, p)| format!("\"{a}\":{p}")));
         let last_switches = json_list(self.last_switches().map(|(a, p)| format!("\"{a}\":{p}")));
+        let contacts = self.contacts_json();
         let aspects = json_list(
             self.aspects
                 .iter()
@@ -1331,7 +1347,7 @@ impl Controller {
         format!(
             "{{\"language\":\"{}\",\"control\":\"{}\",\"version\":{},\"connected\":{},\"error\":{},\"address\":{},\"station\":{},\"system\":{},\"sensorNumbers\":{},\"bridged\":{},\"simulator\":{},\
              \"power\":{},\"unresponsive\":{},\"received\":{},\"invalid\":{},\"disconnects\":{},\"stops\":{},\
-             \"sensors\":{{{blocks}}},\"switches\":{{{switches}}},\"lastSwitches\":{{{last_switches}}},\"aspects\":{{{aspects}}},\"routes\":[{}],\"throttles\":[{throttles}],\"foreign\":[{}],\
+             \"sensors\":{{{blocks}}},\"switches\":{{{switches}}},\"lastSwitches\":{{{last_switches}}},\"contacts\":{{{contacts}}},\"aspects\":{{{aspects}}},\"routes\":[{}],\"throttles\":[{throttles}],\"foreign\":[{}],\
              \"automation\":{},\"upkeep\":{},\"positions\":{},\"detectors\":{},\"clock\":{},\"programming\":{},\"rules\":[{}],\"turntables\":[{}],\"whereabouts\":[{}],\"wagons\":{{{}}},\"notices\":[{notices}]}}",
             crate::lang::get().id(),
             self.control_json(),

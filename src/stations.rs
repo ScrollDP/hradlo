@@ -1022,7 +1022,7 @@ fn confirm(message: &[u8], o: &mut Out) {
     o.lines.push("SENT OK".into());
 }
 
-fn sensor(address: u16, occupied: bool) -> Vec<u8> {
+pub(crate) fn sensor(address: u16, occupied: bool) -> Vec<u8> {
     let n = address - 1;
     let high = (n >> 8) as u8 & 0x0F | if n & 1 != 0 { 0x20 } else { 0 };
     with_checksum(&[

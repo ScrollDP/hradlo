@@ -13,25 +13,32 @@ const planPoint = (x, y) => new DOMPoint(x, y).matrixTransform(canvas.getScreenC
 function setView(base) { zoom.base = base; showView(); }
 /// The plan has become bigger in the editor. What is visible stays where it is.
 function growView(base) {
+  if (goal) land();
   const r = canvas.getBoundingClientRect(), fit = ([, , w, h]) => Math.min(r.width / w, r.height / h);
   zoom.k *= fit(zoom.base) / fit(base);
   zoom.base = base;
 }
-function showView() {
-  if (!canvas) return;
-  const [bx, by, bw, bh] = zoom.base, k = zoom.k = limitZoom(zoom.k), w = bw / k, h = bh / k;
+/// The nearest view that is allowed
+function allowed(view) {
+  const [bx, by, bw, bh] = zoom.base, k = limitZoom(view.k), w = bw / k, h = bh / k;
   // the editor also shows a piece beside the plan, to draw there
   const inside = (c, from, whole, part) => {
     const middle = from + whole / 2, far = Math.abs(whole - part) / 2 + (editor ? part / 4 : 0);
     return Math.max(middle - far, Math.min(middle + far, c));
   };
-  zoom.x = inside(zoom.x, bx, bw, w); zoom.y = inside(zoom.y, by, bh, h);
+  return {k, x:inside(view.x, bx, bw, w), y:inside(view.y, by, bh, h)};
+}
+function showView() {
+  if (!canvas) return;
+  Object.assign(zoom, allowed(zoom));
+  const {k} = zoom, w = zoom.base[2] / k, h = zoom.base[3] / k;
   canvas.setAttribute("viewBox", [zoom.x - w / 2, zoom.y - h / 2, w, h].join(" "));
   $("#plan").classList.toggle("zoomed", k !== 1);
-  const home = homeView(), near = (a, b) => Math.abs(a - b) < .5;
-  $("#zoomAll").hidden = !!flight || near(home.k * 100, k * 100) && near(home.x, zoom.x) && near(home.y, zoom.y);
+  // the buttons go by where the view is moving to
+  const end = goal ? goal() : zoom, home = homeView(), near = (a, b) => Math.abs(a - b) < .5;
+  $("#zoomAll").hidden = near(home.k * 100, end.k * 100) && near(home.x, end.x) && near(home.y, end.y);
   $("#zoomAll").textContent = plan && !editor && currentPanel() ? say("Whole panel", "Celý panel", "Ganze Ansicht") : say("Whole plan", "Celý plán", "Ganzer Plan");
-  $("#zoomIn").disabled = k >= ZOOM_MAX; $("#zoomOut").disabled = k <= limitZoom(0);
+  $("#zoomIn").disabled = end.k >= ZOOM_MAX; $("#zoomOut").disabled = end.k <= limitZoom(0);
   showGrid();
 }
 /// Dots of the editor lie on the grid to which things snap
@@ -51,9 +58,11 @@ function zoomBy(factor, clientX, clientY) {
   zoom.k *= g; zoom.x = p.x - (p.x - zoom.x) / g; zoom.y = p.y - (p.y - zoom.y) / g;
   showView();
 }
+/// By the buttons and keys. Another press during the movement goes on from where it leads to.
 function zoomMiddle(factor) {
-  const r = $("#plan").getBoundingClientRect();
-  zoomBy(factor, r.x + r.width / 2, r.y + r.height / 2);
+  if (!canvas) return;
+  const from = goal ? goal() : zoom, to = allowed({k:from.k * factor, x:from.x, y:from.y});
+  fly(() => to, 220, t => 1 - (1 - t) ** 3);
 }
 function moveView(dx, dy) {
   stopFlight();
@@ -69,24 +78,34 @@ function showPlace([x, y]) {
   zoom.x = x; zoom.y = y;
   showView();
 }
-const zoomAll = () => { stopFlight(); Object.assign(zoom, homeView()); showView(); };
+const zoomAll = () => fly(() => allowed(homeView()), 450);
 
-// --- the flight to a panel shows which part of the plan it is
-let flight = 0;                                      // the next step of it
+// --- the view flies, so that one can see which part of the plan it is
+let flight = 0, goal = null;                         // the next step of it and where it ends
 function stopFlight() {
-  cancelAnimationFrame(flight); flight = 0;
+  cancelAnimationFrame(flight); flight = 0; goal = null;
   $("#plan").classList.remove("flying");
 }
-/// Zooms from the view `from` to the usual one. Only the view moves, tracks change their colors at once as
-/// always. Until the end a click on the plan does nothing, see `.flying` in panel.css.
-function flyHome(from, time) {
+/// Shows the end of the flight at once
+function land() {
+  const to = goal();
   stopFlight();
-  const to = homeView(), ratio = to.k / from.k, same = Math.abs(ratio - 1) < .01, began = performance.now();
-  if (!canvas || matchMedia("(prefers-reduced-motion:reduce)").matches || same && Math.hypot(to.x - from.x, to.y - from.y) < 1) return zoomAll();
+  Object.assign(zoom, to);
+  showView();
+}
+/// Zooms from the present view to another one. Only the view moves, tracks change their colors at once as
+/// always. Until the end a click on the plan does nothing, see `.flying` in panel.css.
+function fly(where, time, ease = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2) {
+  stopFlight();
+  if (!canvas) return;
+  goal = where;
+  const from = {k:zoom.k, x:zoom.x, y:zoom.y}, to = goal(), ratio = to.k / from.k, same = Math.abs(ratio - 1) < .01, began = performance.now(), drawing = editor;
+  if (calm.matches || same && Math.hypot(to.x - from.x, to.y - from.y) < 1) return land();
   const step = now => {
-    const t = Math.max(0, now - began) / time, eased = t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
-    if (editor) return stopFlight();
-    if (t >= 1) return zoomAll();
+    const t = Math.max(0, now - began) / time, eased = ease(Math.min(1, t));
+    // the editor has been opened or closed meanwhile
+    if (editor !== drawing) { stopFlight(); return showView(); }
+    if (t >= 1) return land();
     // the magnification grows evenly and the middle moves with it, so the panel never leaves the view
     const k = from.k * ratio ** eased, part = same ? eased : (1 / from.k - 1 / k) / (1 / from.k - 1 / to.k);
     Object.assign(zoom, {k, x:from.x + (to.x - from.x) * part, y:from.y + (to.y - from.y) * part});
@@ -95,6 +114,12 @@ function flyHome(from, time) {
   };
   $("#plan").classList.add("flying");
   step(began);
+}
+/// To a panel, from the view `from`
+function flyHome(from, time) {
+  stopFlight();
+  Object.assign(zoom, from);
+  fly(() => allowed(homeView()), time);
 }
 
 {

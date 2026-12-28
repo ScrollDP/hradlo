@@ -153,6 +153,11 @@ impl Demo {
             self.controller.trains_placed(self.world.places());
             return self.controller.command(self.now, "stop");
         }
+        if let Some(address) = text.strip_prefix("sim-stick ") {
+            let told = self.world.stick(address.parse().unwrap_or(0));
+            self.controller.notify(told);
+            return Ok(());
+        }
         self.controller.command(self.now, text)?;
         // the simulator has more locomotives than home tracks
         if let ["train", a, "1"] = text.split_whitespace().collect::<Vec<_>>()[..] {

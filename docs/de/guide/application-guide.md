@@ -1,8 +1,8 @@
 # Einführung in der Anwendung
 
-Die Einführung zeigt Ihnen die ganze Anwendung in 13 Kapiteln. Klicken Sie auf „Mehr“ und dann auf
-„Einführung“. Im Beispiel und in einem neuen Profil ohne Gleise oder Loks öffnet sie sich von
-selbst. „Schließen“ blendet sie dauerhaft aus.
+Die Einführung zeigt Ihnen die ganze Anwendung in 13 Kapiteln. Klicken Sie auf die drei Punkte
+(„Mehr“) und dann auf „Einführung“. Im Beispiel und in einem neuen Profil ohne Gleise oder Loks
+öffnet sie sich von selbst. „Schließen“ blendet sie dauerhaft aus.
 
 Jedes Kapitel ist eine Liste von Schritten. Der geöffnete Schritt sagt, wozu eine Funktion dient. Er
 markiert auch die passende Schaltfläche in der Bedienoberfläche. Führen Sie den Schritt aus, hakt

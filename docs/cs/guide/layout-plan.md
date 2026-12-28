@@ -1,7 +1,7 @@
 # Plán kolejiště
 
 Koleje, výhybky, návěstidla, nápisy a lokomotivy upravujete přímo v aplikaci. Úpravu plánu otevřete
-přes „Více“ a „Upravit plán“.
+přes tři tečky („Více“) a „Upravit plán“.
 
 ![Úprava plánu s vybranou výhybkou a jejími vlastnostmi](../../images/cs/editor.webp)
 
@@ -71,6 +71,42 @@ chyby opravíte:
 Chyba je například kolej bez čísla snímače nebo špatně natočená výhybka. Když má kolej volný konec,
 klikněte na „Je to kusá kolej“ nebo konec připojte.
 
+Výhybka nesmí mít snímač úseku, na kterém před ní čekají vlaky. Hradlo ji tam nepřestaví, dokud konec
+vlaku zasahuje do předchozího úseku. Takový vlak by čekal navždy. Kontrola proto takovou výhybku
+ukáže. Opravte ji jedním z těchto způsobů:
+
+- Když výhybka patří k dalšímu úseku, zadejte u ní jeho snímač.
+- Když snímač odpovídá kolejišti, nastavte u návěstidla „Na Stůj zastavit po“. Zadejte tolik sekund,
+  aby vlak vjel do úseku celý a zastavil před výhybkou.
+
+## Zpětná vazba výhybek
+
+Některé výhybky mají kontakty, které hlásí polohu jazyků. Připojte je na volné vstupy detektoru.
+Hradlo pak ví, jestli se výhybka opravdu přestavila. Takhle zpětnou vazbu nastavíte:
+
+1. V úpravě plánu vyberte výhybku.
+2. V poli „Zpětná vazba“ zvolte „Jeden snímač“ nebo „Dva snímače“.
+3. Zadejte čísla snímačů. Stejné číslo nesmí mít žádný úsek.
+4. U jednoho snímače zvolte polohu, ve které je kontakt sepnutý.
+5. Uložte plán.
+
+Jeden snímač je v jedné poloze sepnutý a v druhé rozepnutý. Dva snímače poznají i výhybku, která
+zůstala mezi polohami. Když mají dvě výhybky stejnou adresu, použijte dva snímače. Jeden snímač
+nepozná, že se přestavila jen jedna z nich.
+
+Se zpětnou vazbou Hradlo dělá tohle:
+
+- Plánek ukazuje skutečnou polohu, i po spuštění a po přestavení rukou.
+- Návěstidlo povolí jízdu, až kontakty potvrdí všechny výhybky v cestě.
+- Když potvrzení do 3 s nepřijde, Hradlo povel zopakuje. Udělá to jednou a jen tehdy, když na výhybce
+  není vlak.
+- Když se výhybka ani potom nepřestaví, zoranžoví a návěstidlo zůstane na Stůj.
+- Když výhybka v postavené cestě ztratí polohu na 1 s, návěstidlo přejde na Stůj.
+
+Můžete to vyzkoušet v simulátoru. V ukázce mají zpětnou vazbu výhybky 5, 13 a 14. Na záložce
+„Výhybky“ klikněte na „Porucha“. Výhybka pak zůstane, kde je. Opravíte ji dalším kliknutím na
+„Porucha“.
+
 ## Výhybky, snímače, návěstidla a osvětlení
 
 Záložky vedle seznamu lokomotiv ukazují všechny výhybky, snímače, návěstidla a světla. V každém
@@ -98,6 +134,28 @@ Když zaškrtnete „Podle modelového času“, zadejte čas rozsvícení a ča
 zůstane tak do svého dalšího času.
 
 ![Záložka Osvětlení](../../images/cs/lights.webp)
+
+## Nástupiště, mosty a přejezdy
+
+Nástupiště, mosty a lávky jsou jen kresba. Na jízdu vlaků nemají vliv. Takhle je přidáte:
+
+1. V úpravě plánu klikněte na „+ Nástupiště“. Potom klikněte v plánku na jeho místo.
+2. Přetáhněte konce čáry na správná místa.
+3. Čáru otočíte klávesou `R`.
+
+Přejezd přidáte tlačítkem „+ Přejezd“ a kliknutím na kolej. Konce silnice přetáhněte na správná
+místa. I přejezd je jen kresba. Hradlo závory neovládá a neukazuje, jestli jsou zavřené.
+
+## Směr jízdy na trati
+
+Šipka vedle trati ukazuje směr jízdní cesty, která je tam postavená. Platí pro celou trať mezi
+nejbližšími výhybkami. Uvidíte tak i vlak, který vyjíždí z druhé stanice. Bez jízdní cesty ukazuje
+šipka na obě strany. Vlaky se podle ní neřídí. Takhle ji přidáte:
+
+1. V úpravě plánu klikněte na „+ Šipka“. Potom klikněte na trať u vjezdového návěstidla.
+2. Na druhou stranu koleje šipku přesunete klávesou `R`.
+
+Vzhled „Reléový pult“ šipky na panelu neukazuje.
 
 ## Točny a přesuvny
 
@@ -129,7 +187,7 @@ Jízdní cesty a automatické vlaky končí na poslední koleji před točnou. N
 
 ## Uspořádání panelu
 
-Tyto funkce jsou v záhlaví pod „Více“:
+Tyto funkce jsou v záhlaví pod třemi tečkami („Více“):
 
 - úprava plánu
 - odjezdová tabule

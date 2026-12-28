@@ -58,6 +58,10 @@ pub struct Plan {
     pub rules: Vec<Rule>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub turntables: Vec<Turntable>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub structures: Vec<Structure>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub arrows: Vec<Arrow>,
 }
 
 /// A part of the plan with its own tab above it; only for looking, it does not divide
@@ -118,6 +122,43 @@ pub struct Switch {
     /// Trains may go 60 km/h over its diverging leg, otherwise 40. Only for the signals.
     #[serde(default, skip_serializing_if = "is_false")]
     pub fast: bool,
+    #[serde(default, skip_serializing_if = "Feedback::is_none")]
+    pub feedback: Feedback,
+}
+
+/// Sensors at the blades of a switch, active in the given position. One is enough, then the
+/// switch counts as moved to the other side when it is not active; two also know a switch
+/// that has stopped halfway.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct Feedback {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub straight: Option<u16>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diverging: Option<u16>,
+}
+
+impl Feedback {
+    pub fn is_none(&self) -> bool {
+        self.sensors().next().is_none()
+    }
+
+    pub fn sensors(&self) -> impl Iterator<Item = u16> {
+        self.straight.into_iter().chain(self.diverging)
+    }
+
+    /// Where the switch lies, true = straight. None = halfway, or a sensor has not reported yet.
+    pub fn position(&self, active: impl Fn(u16) -> Option<bool>) -> Option<bool> {
+        match (self.straight, self.diverging) {
+            (Some(s), Some(d)) => match (active(s)?, active(d)?) {
+                (true, false) => Some(true),
+                (false, true) => Some(false),
+                _ => None,
+            },
+            (Some(s), None) => active(s),
+            (None, Some(d)) => active(d).map(|a| !a),
+            (None, None) => None,
+        }
+    }
 }
 
 impl Switch {
@@ -197,6 +238,28 @@ pub struct Label {
     pub y: f64,
     pub text: String,
     pub kind: LabelKind,
+}
+
+/// A platform, a bridge, a footbridge or a level crossing. It is only drawn, trains know
+/// nothing about it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct Structure {
+    pub lines: Vec<Vec<[f64; 2]>>,
+    /// The road of a level crossing.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub road: bool,
+}
+
+/// An arrow beside a line with the direction of the set route, see `web/arrows.js`. Only for
+/// looking, it decides about nothing.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct Arrow {
+    /// The place on the track.
+    pub x: f64,
+    pub y: f64,
+    /// Under a horizontal track instead of above it, on the left of a vertical one.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub other_side: bool,
 }
 
 /// Lights of the layout, such as street lamps, on an output of an accessory module.
@@ -372,6 +435,8 @@ impl Default for Plan {
             panels: vec![],
             rules: vec![],
             turntables: vec![],
+            structures: vec![],
+            arrows: vec![],
         }
     }
 }
@@ -577,6 +642,7 @@ impl Plan {
             .filter_map(|s| s.sensor)
             .chain(self.turntables.iter().filter_map(|t| t.sensor))
             .chain(switches)
+            .chain(self.switches.iter().flat_map(|v| v.feedback.sensors()))
             .collect();
         Settings {
             sensors: all.into_iter().collect(),
@@ -590,6 +656,7 @@ impl Plan {
         self.validate_sections()?;
         let mut addresses = self.validate_switches()?;
         self.validate_labels()?;
+        self.validate_structures()?;
         self.validate_signals(&mut addresses)?;
         self.validate_lights(&mut addresses)?;
         self.validate_turntables(&addresses)?;
@@ -697,6 +764,9 @@ impl Plan {
     /// Returns the addresses of accessories taken by switches.
     fn validate_switches(&self) -> Result<BTreeSet<u16>, String> {
         let mut addresses = BTreeSet::new();
+        let tables = self.turntables.iter().filter_map(|t| t.sensor);
+        let mut taken: BTreeSet<u16> = self.sections.iter().filter_map(|s| s.sensor).collect();
+        taken.extend(tables);
         for v in &self.switches {
             // 1017-1020 are reserved for querying the sensors
             if !(1..=2048).contains(&v.address) || (1017..=1020).contains(&v.address) {
@@ -723,6 +793,24 @@ impl Plan {
                     v.address
                 ));
             }
+            for s in v.feedback.sensors() {
+                if !(1..=4096).contains(&s) {
+                    return Err(tr!(
+                        "{}: the number of the feedback sensor must be 1 to 4096",
+                        "{}: číslo snímače zpětné vazby musí být 1 až 4096",
+                        "{}: Die Nummer des Rückmelders muss 1 bis 4096 sein",
+                        v.title()
+                    ));
+                }
+                if !taken.insert(s) {
+                    return Err(tr!(
+                        "{}: the feedback needs a sensor of its own, something else has {s}",
+                        "{}: zpětná vazba potřebuje vlastní snímač, {s} už má něco jiného",
+                        "{}: Die Rückmeldung braucht einen eigenen Melder, {s} gehört bereits etwas anderem",
+                        v.title()
+                    ));
+                }
+            }
         }
         Ok(addresses)
     }
@@ -737,6 +825,26 @@ impl Plan {
                 "the label is too long",
                 "příliš dlouhý nápis",
                 "die Beschriftung ist zu lang"
+            ));
+        }
+        Ok(())
+    }
+
+    fn validate_structures(&self) -> Result<(), String> {
+        let valid = |line: &Vec<[f64; 2]>| line.len() >= 2 && line.iter().all(valid_point);
+        let drawn = |s: &Structure| !s.lines.is_empty() && s.lines.iter().all(valid);
+        if !self.structures.iter().all(drawn) {
+            return Err(tr!(
+                "a platform or bridge has a wrong line",
+                "nástupiště nebo most má chybnou čáru",
+                "ein Bahnsteig oder eine Brücke hat eine falsche Linie"
+            ));
+        }
+        if !self.arrows.iter().all(|a| valid_point(&[a.x, a.y])) {
+            return Err(tr!(
+                "an arrow is too far from the plan",
+                "šipka je příliš daleko od plánku",
+                "ein Pfeil ist zu weit vom Gleisplan entfernt"
             ));
         }
         Ok(())
@@ -1429,6 +1537,21 @@ mod tests {
         attempt(|p| p.sections[0].sensor = Some(0));
         attempt(|p| p.sections[0].lines[0].truncate(1));
         attempt(|p| p.labels[0].text = "x".repeat(61));
+        attempt(|p| p.structures.push(Structure::default()));
+        attempt(|p| {
+            p.arrows.push(Arrow {
+                x: 1e9,
+                ..Arrow::default()
+            })
+        });
+        for line in [vec![[0.0, 0.0]], vec![[0.0, 0.0], [1e9, 0.0]]] {
+            let mut p = Plan::test();
+            p.structures.push(Structure {
+                lines: vec![line],
+                road: true,
+            });
+            Plan::from_json(&p.json()).unwrap_err();
+        }
         attempt(|p| p.command_station_system = "x".into());
         attempt(|p| p.command_station_system = "nce".into());
         attempt(|p| p.command_station_name = "x".repeat(61));

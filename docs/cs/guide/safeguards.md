@@ -12,6 +12,8 @@ Platí také tyto pojistky:
 
 - Když je úsek obsazený, jeho výhybka se přestaví, až když to potvrdíte. Otázka zůstane nad plánkem
   15 s. Zrušíte ji klávesou Esc nebo kliknutím do plánku. Hradlo tam ukazuje i odmítnuté povely.
+- Když má výhybka [zpětnou vazbu](layout-plan.md#zpětná-vazba-výhybek), návěstidlo povolí jízdu, až
+  kontakty potvrdí její polohu.
 - Stop má přednost před všemi čekajícími povely. Ukončí také všechna [pravidla](rules.md).
 - Spřažené lokomotivy zastaví společně. Platí to, i když centrála jednu z nich ztratí nebo ji
   zastaví jiný ovladač.

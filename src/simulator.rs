@@ -31,6 +31,8 @@ const LINE: f64 = 2000.0;
 const THROAT: f64 = 500.0;
 /// Where the front of a train usually stops, share of the length of the track.
 const STOPS_AT: f64 = 0.7;
+/// How long a drive moves the blades of a switch, in seconds.
+const SWITCH_MOVE: f64 = 0.6;
 
 /// A locomotive of the plan with its train.
 struct Stock {
@@ -196,6 +198,12 @@ pub struct World {
     /// F9-F28 of decoders by their address, a slot does not have them.
     pub(crate) higher: BTreeMap<u16, u32>,
     reported: BTreeSet<u16>,
+    /// Switches whose drive does not move them.
+    pub stuck: BTreeSet<u16>,
+    /// Until when switches with contacts are moving.
+    moving: BTreeMap<u16, f64>,
+    /// Where their blades lay, to notice also a move by hand.
+    blades: BTreeMap<u16, bool>,
     /// Block whose sensor flickers as if it had a bad contact.
     pub flickers: Option<u16>,
     pub detectors: Detectors,
@@ -289,6 +297,9 @@ impl World {
             slots: BTreeMap::new(),
             higher: BTreeMap::new(),
             reported: BTreeSet::new(),
+            stuck: BTreeSet::new(),
+            moving: BTreeMap::new(),
+            blades: BTreeMap::new(),
             flickers: None,
             detectors: Detectors::Answer,
             wakes: None,
@@ -304,7 +315,7 @@ impl World {
             notices: vec![],
         };
         s.set_plan(plan);
-        s.reported = s.occupied();
+        s.reported = s.active();
         s
     }
 
@@ -565,7 +576,8 @@ impl World {
         trains.retain(|v| self.plan.leader_of(v.address).is_none());
         self.trains = trains;
         self.fill();
-        self.reported = self.occupied();
+        self.blades.clear();
+        self.reported = self.active();
         Ok(())
     }
 
@@ -726,7 +738,55 @@ impl World {
 
     /// Sensors of the detectors.
     pub fn sensors(&self) -> BTreeSet<u16> {
-        self.plan.sections.iter().filter_map(|s| s.sensor).collect()
+        let sections = self.plan.sections.iter().filter_map(|s| s.sensor);
+        let contacts = self.plan.switches.iter().flat_map(|v| v.feedback.sensors());
+        sections.chain(contacts).collect()
+    }
+
+    /// Makes the drive of a switch stuck, or repairs it. Returns what to tell the user.
+    pub fn stick(&mut self, address: u16) -> String {
+        let v = self.plan.switches.iter().find(|v| v.address == address);
+        let name = v.map(|v| v.title()).unwrap_or_default();
+        if self.stuck.remove(&address) {
+            return tr!(
+                "simulator: {name} moves again",
+                "simulátor: {name} se zase přestavuje",
+                "Simulator: {name} stellt sich wieder"
+            );
+        }
+        self.stuck.insert(address);
+        tr!(
+            "simulator: {name} is stuck, commands do not move it",
+            "simulátor: {name} se zasekla, povely ji nepřestaví",
+            "Simulator: {name} klemmt, Befehle stellen sie nicht"
+        )
+    }
+
+    /// Active contacts of switches. While the blades move, none of them is.
+    fn contacts(&mut self) -> BTreeSet<u16> {
+        let mut active = BTreeSet::new();
+        for v in self.plan.switches.iter().filter(|v| !v.feedback.is_none()) {
+            let straight = self.switches.get(&v.address).copied().unwrap_or(true);
+            let before = self.blades.insert(v.address, straight);
+            if before.is_some_and(|b| b != straight) {
+                self.moving.insert(v.address, self.time + SWITCH_MOVE);
+            }
+            if self.moving.get(&v.address).is_some_and(|&t| t > self.time) {
+                continue;
+            }
+            active.extend(match straight {
+                true => v.feedback.straight,
+                false => v.feedback.diverging,
+            });
+        }
+        active
+    }
+
+    /// All active sensors.
+    fn active(&mut self) -> BTreeSet<u16> {
+        let mut all = self.occupied();
+        all.extend(self.contacts());
+        all
     }
 
     /// Puts a locomotive or a module on the programming track (instead of what was there).
@@ -900,6 +960,9 @@ impl World {
                     active,
                 },
             ) => {
+                if self.stuck.contains(&address) {
+                    return vec![];
+                }
                 let straight = straight != self.inverted(address);
                 if active {
                     self.move_bridges((address, straight));
@@ -959,7 +1022,7 @@ impl World {
         for i in 0..self.trains.len() {
             self.move_train(i, dt);
         }
-        let mut now = self.occupied();
+        let mut now = self.active();
         if let Some(k) = self.flickers {
             if ((self.time * 1.5) as u64).is_multiple_of(2) {
                 now.insert(k);

@@ -9,13 +9,18 @@ Wählen Sie ein Profil. Wählen Sie dann eine der beiden Betriebsarten:
 
 ![Der Startbildschirm mit Profil, Simulator und echter Anlage](../../images/de/start.webp)
 
-Steuert schon ein anderes Hradlo die Anlage am selben LocoNet, zeigt das zweite Hradlo die Anlage
-nur an. Sie können darin keine Befehle geben, und auch Stop funktioniert darin nicht. Das ändert
-sich nicht, wenn Sie das erste Hradlo beenden. Verbinden Sie sich neu, um die Anlage zu steuern.
+Steuert schon ein anderes Hradlo die Anlage am selben LocoNet, öffnet das zweite Hradlo das
+Stellpult nicht. Es zeigt die Meldung „Ein anderes Hradlo steuert die Anlage“ und sendet keine
+Befehle. So steuern Sie die Anlage auch vom zweiten Computer:
 
-Nach dem Verbinden erhält das zweite Hradlo vom ersten den Zustand der Weichen, Signale und Melder.
-Das dauert einige Sekunden. Beide Programme brauchen Version 0.2.29 oder neuer. Mit einer älteren
-Version ist die Stellung einer Weiche unbekannt, bis sie gestellt wird.
+1. Klicken Sie auf dem ersten Computer auf „Weitere Geräte“. Hradlo zeigt die Adresse und den Code.
+   Fehlt die Schaltfläche, schalten Sie „Steuerung von weiteren Geräten erlauben“ ein, siehe unten.
+2. Geben Sie auf dem zweiten Computer die Adresse ein und klicken Sie auf „Stellpult öffnen“. Im
+   Browser öffnet sich das Stellpult des ersten Computers.
+3. Geben Sie den Code ein.
+
+Ist das erste Hradlo geschlossen, klicken Sie auf „Erneut versuchen“. Dann steuert das zweite Hradlo
+die Anlage.
 
 Das zweite Hradlo erkennt diese Programme und Systeme nicht:
 
@@ -64,8 +69,8 @@ Die Verbindung ist nicht verschlüsselt. Verwenden Sie sie nur in einem Netz, de
 Öffnen Sie sie nicht zum Internet.
 
 Drücken Sie in der Bedienoberfläche Esc, um zum Startbildschirm zurückzukehren. Sie können auch auf
-„Mehr“ und dann auf „Startbildschirm“ klicken. Hradlo fragt Sie zuerst. Dann hält es alle Züge an
-und löst alle Fahrstraßen auf. Dasselbe geschieht, wenn Sie Hradlo beenden.
+die drei Punkte („Mehr“) und dann auf „Startbildschirm“ klicken. Hradlo fragt Sie zuerst. Dann hält
+es alle Züge an und löst alle Fahrstraßen auf. Dasselbe geschieht, wenn Sie Hradlo beenden.
 
 In diesen Fällen wirkt Esc anders:
 
@@ -84,15 +89,15 @@ Hradlo wählt seine Sprache nach den Sprachen Ihres Systems:
 - Deutsch, wenn Deutsch vor Englisch steht
 - Englisch in allen anderen Fällen
 
-Sie können die Sprache auf dem Startbildschirm und in der Bedienoberfläche unter „Mehr“ ändern. Die
-Änderung gilt für alle offenen Seiten. Hradlo merkt sie sich. Die Namen in Ihrem Gleisplan übersetzt
-Hradlo nicht. Einstellungen, die nur ein einzelnes Decodermodell hat, behalten im Deutschen ihre
-englischen Namen.
+Sie können die Sprache auf dem Startbildschirm und in der Bedienoberfläche unter den drei Punkten
+(„Mehr“) ändern. Die Änderung gilt für alle offenen Seiten. Hradlo merkt sie sich. Die Namen in
+Ihrem Gleisplan übersetzt Hradlo nicht. Einstellungen, die nur ein einzelnes Decodermodell hat,
+behalten im Deutschen ihre englischen Namen.
 
 ## Aussehen des Gleisplans
 
 Der Gleisplan kann wie das Stellpult einer echten Bahn aussehen. Wählen Sie das Aussehen in der
-Bedienoberfläche unter „Mehr“. Jedes Gerät hat sein eigenes Aussehen.
+Bedienoberfläche unter den drei Punkten („Mehr“). Jedes Gerät hat sein eigenes Aussehen.
 
 | Aussehen | Freies Gleis | Zugfahrstraße | Rangierfahrstraße | Besetzt | Flackernder Melder, gestörte Fahrstraße |
 |---|---|---|---|---|---|
@@ -122,9 +127,9 @@ Registerkarte „Signale“.
 ## Töne
 
 Ein kurzer Ton meldet, dass sich eine Weiche, ein Signal oder eine Drehscheibe bewegt hat. Zwei Töne
-melden die Störung eines Zuges oder eine unterbrochene Verbindung. Schalten Sie die Töne unter
-„Mehr“ mit „Töne“ aus. Jedes Gerät hat seine eigene Einstellung. Ein Browser spielt Töne erst nach
-Ihrem ersten Klick auf die Seite ab.
+melden die Störung eines Zuges oder eine unterbrochene Verbindung. Schalten Sie die Töne unter den
+drei Punkten („Mehr“) mit „Töne“ aus. Jedes Gerät hat seine eigene Einstellung. Ein Browser spielt
+Töne erst nach Ihrem ersten Klick auf die Seite ab.
 
 ## Fenster
 

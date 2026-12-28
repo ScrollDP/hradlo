@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 use serde::Serialize;
 
 use crate::lang::pick;
-use crate::plan::{Plan, SwitchSymbol};
-use crate::routes::{Point, Tracks};
+use crate::plan::{Plan, Switch, SwitchSymbol};
+use crate::routes::{lies_on, Point, Route, Tracks};
 use crate::tr;
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize)]
@@ -60,6 +60,8 @@ pub fn mistakes(plan: &Plan) -> Vec<Mistake> {
             found.push(track(i, text));
         }
     }
+    found.extend(foreign_sensors(plan));
+    found.extend(blocked_switches(plan, &tracks));
     let at_table = |p: &Point| {
         let away = |t: &crate::turntables::Turntable| (p[0] - t.x).hypot(p[1] - t.y) - t.radius;
         plan.turntables.iter().any(|t| away(t).abs() <= 6.0)
@@ -123,6 +125,117 @@ fn name(plan: &Plan, section: usize) -> String {
     }
 }
 
+fn switch_name(v: &Switch) -> String {
+    let address = v.address;
+    if v.name.is_empty() {
+        tr!("switch {address}", "výhybka {address}", "Weiche {address}")
+    } else {
+        v.title()
+    }
+}
+
+/// Hradlo knows nothing about a sensor without a track, so it does not move the switch for trains.
+fn foreign_sensors(plan: &Plan) -> Vec<Mistake> {
+    let known: BTreeSet<u16> = plan.sections.iter().filter_map(|u| u.sensor).collect();
+    let all = plan.switches.iter().enumerate();
+    let wrong = all.filter_map(|(i, v)| {
+        let sensor = v.sensors.iter().find(|s| !known.contains(s))?;
+        Some(Mistake {
+            text: tr!(
+                "{} has sensor {sensor}, which no track has. Hradlo does not move the switch for trains",
+                "{} má snímač {sensor}, který nemá žádná kolej. Hradlo výhybku vlakům nepřestaví",
+                "{} hat Melder {sensor}, den kein Gleis hat. Hradlo stellt die Weiche für Züge nicht",
+                switch_name(v)
+            ),
+            at: v.symbols.first().map(|m| [m.x, m.y]),
+            item: Some(("switches", i)),
+            repair: None,
+        })
+    });
+    wrong.collect()
+}
+
+/// A switch behind a signal that has the sensor of the track in front of it. Hradlo does not move
+/// it while the end of the waiting train reaches into the section before, because the train may
+/// stand on it, and the train then waits for ever. A time to stop at the signal gets the train in,
+/// and on a track where a timetable stops it always fits. A crossover with one address may have
+/// its other end in the section, then the sensor is right.
+fn blocked_switches(plan: &Plan, tracks: &Tracks) -> Vec<Mistake> {
+    let stops = plan.trains.iter().flat_map(|t| &t.stops);
+    let stations: BTreeSet<u16> = stops.flat_map(|s| &s.tracks).map(|t| t.sensor).collect();
+    let both_ways = |address: u16| {
+        let all = tracks.routes.iter().flat_map(|r| &r.parts);
+        let used = all.flat_map(|p| &p.switches).filter(|s| s.0 == address);
+        used.map(|s| s.1).collect::<BTreeSet<bool>>().len() == 2
+    };
+    let mut found: Vec<Mistake> = vec![];
+    // the section straight ahead is the likely one for the switch, so those routes go first
+    let ordinary = |r: &&Route| !r.shunting && !r.from_afar;
+    let mut routes: Vec<&Route> = tracks.routes.iter().filter(ordinary).collect();
+    routes.sort_by_key(|r| r.diverging());
+    for r in routes {
+        let signal = &plan.signals[r.signal];
+        let Some(here) = plan.sections[r.start].sensor else {
+            continue;
+        };
+        let arrives =
+            |c: &Route| !c.shunting && c.target == r.start && c.end_signal == Some(r.signal);
+        if signal.stops_after > 0.0
+            || stations.contains(&here)
+            || !tracks.routes.iter().any(arrives)
+        {
+            continue;
+        }
+        for p in r.parts.iter().skip(r.approach.into()) {
+            for &(address, _) in &p.switches {
+                let Some(i) = plan.switches.iter().position(|v| v.address == address) else {
+                    continue;
+                };
+                let (switch, item) = (&plan.switches[i], Some(("switches", i)));
+                let known = found.iter().any(|m| m.item == item);
+                let other_end = switch
+                    .symbols
+                    .iter()
+                    .map(|m| [m.x, m.y])
+                    .any(|m| lies_on(m, &plan.sections[r.start].lines) && !p.passes(m));
+                let right = !switch.sensors.contains(&here) || other_end;
+                if known || right || !both_ways(address) {
+                    continue;
+                }
+                let name = switch_name(switch);
+                let mut text = tr!(
+                    "{name} has sensor {here}, on which trains wait in front of it. A train that does not fit in there never goes on",
+                    "{name} má snímač {here}, na kterém před ní čekají vlaky. Vlak, který se tam nevejde celý, už se nerozjede",
+                    "{name} hat Melder {here}, auf dem Züge vor ihr warten. Ein Zug, der dort nicht ganz hineinpasst, fährt nie weiter"
+                );
+                if let Some(next) = plan.sections[p.section].sensor.filter(|&s| s != here) {
+                    text += &tr!(
+                        ". If the switch belongs to sensor {next}, change it",
+                        ". Když výhybka patří ke snímači {next}, změňte ho",
+                        ". Gehört die Weiche zu Melder {next}, ändern Sie ihn"
+                    );
+                }
+                if !signal.implied && !signal.shunting {
+                    text += &tr!(
+                        ". Otherwise set \"At stop, trains halt after\" for the signal \"{}\"",
+                        ". Jinak nastavte „Na Stůj zastavit po“ u návěstidla „{}“",
+                        ". Sonst stellen Sie „Bei Halt anhalten nach“ beim Signal „{}“ ein",
+                        signal.name
+                    );
+                }
+                let symbols = switch.symbols.iter().map(|m| [m.x, m.y]);
+                found.push(Mistake {
+                    text,
+                    at: symbols.into_iter().next(),
+                    item,
+                    repair: None,
+                });
+            }
+        }
+    }
+    found
+}
+
 /// An earlier section with the same sensor, when no track of that sensor joins them. Those that
 /// touch each other are one section, which is fine.
 fn apart(plan: &Plan, tracks: &Tracks, section: usize) -> Option<usize> {
@@ -148,7 +261,7 @@ fn middle(lines: &[Vec<Point>]) -> Point {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::plan::{Section, Switch};
+    use crate::plan::{Section, Signal};
 
     fn track(sensor: Option<u16>, line: &[Point]) -> Section {
         Section {
@@ -238,6 +351,61 @@ mod tests {
         p.sections[4] = rest;
         assert_eq!(texts(&p), Vec::<String>::new());
         assert!(ways(&p).contains(&(Some(5), Some(2))));
+    }
+
+    /// A train that does not fit in front of a switch with the sensor of its track.
+    #[test]
+    fn switch_of_a_waiting_train() {
+        let mut p = station();
+        // a line of two sections in front of the station, the switch belongs to the first track
+        p.sections[0] = track(Some(1), &[[-300.0, 100.0], [-150.0, 100.0]]);
+        p.sections[0].dead_end = true;
+        p.sections
+            .push(track(Some(5), &[[-150.0, 100.0], [90.0, 100.0]]));
+        p.sections[1].lines[0][0] = [110.0, 100.0];
+        for (i, sensor) in [(0, 2), (1, 4)] {
+            p.switches[i].sensors = vec![sensor];
+        }
+        let signal = |name: &str, x: f64, left: bool| Signal {
+            name: name.into(),
+            x,
+            y: 100.0,
+            left,
+            ..Signal::default()
+        };
+        p.by_sections = false;
+        p.signals = vec![
+            signal("A", -170.0, false),
+            signal("B", 70.0, false),
+            signal("C", 130.0, true),
+        ];
+        assert_eq!(texts(&p), Vec::<String>::new());
+
+        p.switches[0].sensors = vec![5];
+        let found = mistakes(&p);
+        assert_eq!(found.len(), 1, "{found:#?}");
+        assert_eq!(found[0].item, Some(("switches", 0)));
+        assert_eq!(found[0].at, Some([100.0, 100.0]));
+        for text in ["has sensor 5", "belongs to sensor 2", "signal \"B\""] {
+            assert!(found[0].text.contains(text), "{text}: {}", found[0].text);
+        }
+        // the other end of a crossover really lies there
+        let other = p.switches[0].symbols[0].clone();
+        p.switches[0]
+            .symbols
+            .push(SwitchSymbol { x: -50.0, ..other });
+        let blocked = |p: &Plan| blocked_switches(p, &Tracks::new(p)).len();
+        assert_eq!(blocked(&p), 0);
+        p.switches[0].symbols.pop();
+        assert_eq!(blocked(&p), 1);
+        // the train goes on until it is in
+        p.signals[1].stops_after = 6.0;
+        assert_eq!(blocked(&p), 0);
+
+        p.switches[0].sensors = vec![39];
+        let found = texts(&p);
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].contains("has sensor 39, which no track has"));
     }
 
     /// What people do wrong when they draw their first plan.

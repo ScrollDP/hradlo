@@ -1,7 +1,7 @@
 # Layout plan
 
 You edit tracks, switches, signals, labels and locomotives in the application. To open the editor of
-the plan, click "More" and then "Edit plan".
+the plan, click the three dots ("More") and then "Edit plan".
 
 ![Editor of the plan with a selected switch and its properties](../images/en/editor.webp)
 
@@ -73,6 +73,41 @@ of the plan". To repair the mistakes:
 A mistake is, for example, a track without a sensor number or a switch that is turned incorrectly. If
 a track has a free end, click "It is a dead end" or connect the end.
 
+A switch must not have the sensor of the section where trains wait in front of it. Hradlo does not
+move the switch while the end of the train reaches into the section before. Such a train would wait
+forever. Thus, the check shows this switch. Correct it in one of these ways:
+
+- If the switch belongs to the next section, enter the sensor of that section for the switch.
+- If the sensor agrees with the layout, set "At stop, trains halt after" for the signal. Enter so many
+  seconds that the full train is in the section and stops before the switch.
+
+## Feedback of switches
+
+Some switches have contacts that tell the position of the blades. Connect these contacts to free
+inputs of a detector. Hradlo then knows if a switch really moved. To set the feedback:
+
+1. In the editor, select the switch.
+2. Under "Feedback", select "One sensor" or "Two sensors".
+3. Enter the numbers of the sensors. No section can have the same number.
+4. For one sensor, select the position in which the contact is on.
+5. Save the plan.
+
+One sensor is on in one position and off in the other. Two sensors also find a switch that stopped
+between the two positions. If two switches have the same address, use two sensors. One sensor does
+not notice that only one of these switches moved.
+
+With feedback, Hradlo does this:
+
+- The plan shows the real position, also after a start and when you move the switch by hand.
+- The signal clears only after the contacts confirm all switches of the route.
+- If there is no confirmation in 3 s, Hradlo sends the command again. It does this one time, and
+  only if no train is on the switch.
+- If the switch then still does not move, it becomes orange and the signal stays at stop.
+- If a switch in a set route loses its position for 1 s, the signal goes to stop.
+
+You can try this in the simulator. In the example, switches 5, 13 and 14 have feedback. On the tab
+"Switches", click "Fault". The switch then stays where it is. To repair it, click "Fault" again.
+
 ## Switches, sensors, signals and lights
 
 The tabs next to the list of locomotives show all switches, sensors, signals and lights. Each row
@@ -101,6 +136,29 @@ time](automatic-operation.md#departures-by-the-clock). If you turn the light on 
 stays in this state until its next time.
 
 ![The tab Lights](../images/en/lights.webp)
+
+## Platforms, bridges and level crossings
+
+Platforms, bridges and footbridges are only a drawing. They have no effect on trains. To add one:
+
+1. In the editor, click "+ Platform". Then click its place on the plan.
+2. Drag the ends of the line to the correct places.
+3. To turn the line, press the key `R`.
+
+To add a level crossing, click "+ Crossing" and then the track. Drag the ends of the road to the
+correct places. This is also only a drawing. Hradlo does not control the barriers and does not show
+if they are closed.
+
+## Direction of a ride on the line
+
+An arrow beside a line shows the direction of the train route that is set there. It shows the full
+line between the nearest switches. Thus you also see a train that comes from the other station.
+Without a train route, the arrow points to both sides. Trains do not obey the arrow. To add one:
+
+1. In the editor, click "+ Arrow". Then click the line near the entry signal.
+2. To move the arrow to the other side of the track, press the key `R`.
+
+The look "Relay desk" does not show the arrows on the panel.
 
 ## Turntables and traversers
 
@@ -135,7 +193,7 @@ by hand.
 
 ## Arrangement of the panel
 
-These functions are under "More" in the header:
+These functions are under the three dots ("More") in the header:
 
 - the editor of the plan
 - the departure board

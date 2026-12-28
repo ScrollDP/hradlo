@@ -255,15 +255,17 @@ function placeName(i, name, must, taken) {
   if (!must || !places.length) return null;
   const w = nameWidth(name, SMALLEST), size = SMALLEST, [left, top, wide, high] = bounds(plan, 26);
   const seen = b => b[0] >= left && b[1] >= top && b[2] <= left + wide && b[3] <= top + high;
-  const things = [...canvas.querySelectorAll("[data-list=signals],[data-list=switches],[data-list=labels],[data-list=turntables]")]
-    .map(e => { const b = e.getBBox(); return [b.x, b.y, b.x + b.width, b.y + b.height]; });
+  const boxes = what => [...canvas.querySelectorAll(what)].map(e => { const b = e.getBBox(); return [b.x, b.y, b.x + b.width, b.y + b.height]; });
+  const things = boxes("[data-list=signals],[data-list=switches],[data-list=labels],[data-list=turntables]"), structures = boxes("[data-list=structures]"), arrows = [...canvas.querySelectorAll("[data-list=arrows]")].map(e => { const m = e.transform.baseVal.consolidate().matrix; return [m.e - 13, m.f - 13, m.e + 13, m.f + 13]; });
   const points = Array.from({length:Math.ceil(w / 8) + 1}, (_, k) => Math.min(k * 8, w) - w / 2);
-  const spot = places.flatMap(([x, y]) => [0, -20, 20, -40, 40, -60, 60].flatMap(dx => [-17, 17, -25, 25].map(dy => [x + dx, y + dy, Math.abs(dx) + Math.abs(dy)])))
+  const spots = places.flatMap(([x, y]) => [0, -20, 20, -40, 40, -60, 60].flatMap(dx => [-17, 17, -25, 25].map(dy => [x + dx, y + dy, Math.abs(dx) + Math.abs(dy)])))
     .sort((a, b) => a[2] - b[2])
-    .find(([x, y]) => {
+    .filter(([x, y]) => {
       const b = box(x, y, w);
       return seen(b) && free(b) && !things.some(o => overlap(b, o)) && !plan.sections.some(u => points.some(dx => distance([x + dx, y], u) < 10));
     });
+  // over a platform only when there is no other place
+  const spot = spots.find(([x, y]) => ![...structures, ...arrows].some(o => overlap(box(x, y, w), o))) || spots[0];
   // a train has to be seen even where there is no free place
   return spot ? {x:spot[0], y:spot[1], text:name, size} : {x:places[0][0], y:places[0][1], text:places[0][3] + name, size};
 }

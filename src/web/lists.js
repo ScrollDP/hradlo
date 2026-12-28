@@ -11,6 +11,15 @@ function editOnPlan(list, i) {
   if (editor) editor.select(list, i);
 }
 
+/// Contacts of switches among the sensors
+const contactRows = () => plan.switches.flatMap((v, i) => [["straight", say("straight", "přímo", "gerade")], ["diverging", say("diverging", "odbočkou", "abzweigend")]].filter(([k]) => v.feedback && v.feedback[k]).map(([k, side]) => ({
+  number:v.feedback[k], name:`${v.name || say("Switch", "Výhybka", "Weiche")}, ${side}`, contact:true, buttons:[], edit:() => editOnPlan("switches", i),
+  look:() => {
+    const [active, flickers, changes] = state.sensors[v.feedback[k]] || [null, false, 0];
+    return {lamp:flickers ? "warn" : active ? "lit" : "", words:(active === null ? say("unknown state", "neznámý stav", "unbekannter Zustand") : active ? say("contact on", "kontakt sepnutý", "Kontakt geschlossen") : say("contact off", "kontakt rozepnutý", "Kontakt offen")) + (flickers ? say(", flickers", ", kmitá", ", flackert") : ""),
+      more:changes ? say(`changes: ${changes}`, `změny: ${changes}`, `Änderungen: ${changes}`) : ""};
+  }})));
+
 /// `rows` makes the rows from the plan. `look` of a row says what it shows now: its lamp,
 /// words, the pressed button, and whether the buttons can not be used.
 const LISTS = {
@@ -18,9 +27,12 @@ const LISTS = {
     empty:say("There are no switches on the plan.", "Na plánku nejsou žádné výhybky.", "Im Gleisplan sind keine Weichen."),
     rows:() => plan.switches.map((v, i) => ({
       number:v.address, name:v.name || say("Switch", "Výhybka", "Weiche"), edit:() => editOnPlan("switches", i),
-      buttons:[[say("Straight", "Přímo", "Gerade"), () => command(`switch ${v.address} 1`)], [say("Diverging", "Odbočkou", "Abzweigend"), () => command(`switch ${v.address} 0`)]],
+      buttons:[[say("Straight", "Přímo", "Gerade"), () => command(`switch ${v.address} 1`)], [say("Diverging", "Odbočkou", "Abzweigend"), () => command(`switch ${v.address} 0`)],
+        // to try in the simulator what happens then
+        ...(state && state.simulator && v.feedback ? [[say("Fault", "Porucha", "Störung"), () => command(`sim-stick ${v.address}`)]] : [])],
       look:() => {
-        const p = outputState(v.address);
+        const p = outputState(v.address), [, failed] = state.contacts[v.address] || [];
+        if (failed) return {lamp:"warn", words:say("has not moved", "nepřestavila se", "hat sich nicht gestellt")};
         if (p === undefined) return {words:say("unknown position", "neznámá poloha", "unbekannte Stellung")};
         const locked = state.routes.some(l => routes[l.route] && routes[l.route].parts.some((part, k) => !l.released[k] && part.switches.some(s => s[0] === v.address)));
         return {words:(p ? say("straight", "přímo", "gerade") : say("diverging", "odbočkou", "abzweigend")) + lastKnown(v.address) + (locked ? say(", locked by a route", ", zamčená jízdní cestou", ", durch eine Fahrstraße verschlossen") : ""), pressed:p ? 0 : 1, held:locked};
@@ -37,7 +49,7 @@ const LISTS = {
         return {lamp:flickers ? "warn" : occupied ? "red" : "", words:words + (flickers ? say(", flickers", ", kmitá", ", flackert") : ""),
           more:[changes || losses ? say(`changes: ${changes}, short losses of contact: ${losses}`, `změny: ${changes}, krátké výpadky: ${losses}`, `Änderungen: ${changes}, kurze Kontaktverluste: ${losses}`) : "",
             delay !== "0" ? say(`free after ${delay} s`, `volno po ${delay} s`, `frei nach ${delay} s`) : ""].filter(Boolean).join(", ")};
-      }}))},
+      }})).concat(contactRows())},
   signals:{
     empty:say("There are no signals on the plan.", "Na plánku nejsou žádná návěstidla.", "Im Gleisplan sind keine Signale."),
     rows:() => drawnSignals(plan).map((n, i) => ({

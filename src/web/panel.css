@@ -8,6 +8,7 @@
   --row:#242424;--own:#2d211a;--card:#222;--head:#333;--input:#101010;--toast:#111;
   --accent:#ff5200;--accent-hover:#ff7433;--on-accent:#140700;--caution:#ffc61a; /* orange of the Czech railways */
   --track:#e6e6e6;--unknown:#777;--occupied:#ff3a24;--free:#3dff4e;--select:#62bfd8;--pointed:#fff;--route:#3dff4e;--broken:#ff9d1e;--glow:#62bfd866;--shunt:#3dff4e;--signal:#e6e6e6;--error:#ff8a8a;--missing:#ffc61a;
+  --arrow:#4a78d6;--structure:#4a78d6; /* platforms and bridges are blue lines in the JOP */
 }
 /* Color only where it says something: red is occupied, stop and a fault, green is a route and
    what is running, yellow asks for attention, --accent is what is chosen or can be pressed.
@@ -53,7 +54,7 @@ h1 img{width:24px;height:24px}
 #stop{background:var(--stop);border-color:var(--stop);color:#fff;font-weight:600;min-height:32px;padding:0 18px}
 #stop:hover:not(:disabled){background:var(--stop-hover)}
 .banner{padding:4px 12px;font-weight:600;flex:none;border-bottom:1px solid var(--line)}
-#simBar,#placesBar{background:var(--own);font-weight:400} #lostBar{background:var(--stop);color:#fff} #autoBar,#watchBar{background:var(--warn);color:#fff}
+#simBar,#placesBar{background:var(--own);font-weight:400} #lostBar{background:var(--stop);color:#fff} #autoBar{background:var(--warn);color:#fff}
 #sensorBar{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;background:var(--card);color:var(--text)} #sensorBar[hidden]{display:none}
 #sensorBar progress{width:180px;accent-color:var(--accent)} #sensorBar small{font-weight:400}
 #simBar button{min-height:24px;margin-left:10px}
@@ -87,6 +88,9 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 #ask.question{border-color:var(--caution)}
 #ask.floating{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%)}
 #ask b{font-size:17px} #ask span{font-size:14px} #ask div{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:4px} #ask button{min-height:40px;padding:0 18px;font-size:15px}
+#other{position:fixed;inset:0;z-index:8;display:grid;place-items:center;overflow:auto;padding:16px;background:var(--bg)}
+#other form{display:grid;gap:14px;width:min(460px,100%);font-size:14px} #other h2{margin:0;padding:0;font-size:19px;color:var(--text)} #other p{margin:0} #other label{display:grid;gap:6px} #other input{height:36px;font-size:15px}
+#other .note{color:var(--muted)} #otherResult:empty{display:none} #otherResult{color:var(--error)} #other div{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px} #other button{min-height:36px;padding:0 16px} #otherLeave{margin-right:auto}
 #loading b{font-size:17px} #loading progress{width:260px;max-width:100%;accent-color:var(--accent)}
 #plan.zoomed{touch-action:none;cursor:grab}
 #plan.moving,#plan.moving *{cursor:grabbing!important}
@@ -99,7 +103,10 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .block path,.switch path{stroke-linejoin:round}
 .block path{fill:none;stroke:var(--state);stroke-width:3.5}
 .block .siding{stroke-dasharray:9 5}
-.block .hit{stroke:transparent;stroke-width:20}
+.block .hit,.structure .hit{stroke:transparent;stroke-width:20}
+.arrow path{fill:var(--unknown)}.arrow.set path{fill:var(--arrow)}.arrow.broken path{fill:var(--broken)}.arrow.selected path{fill:var(--select);stroke:none!important}.arrow .touch{fill:transparent;stroke:none}
+.structure path{fill:none}.structure path:not(.hit){stroke:var(--structure);stroke-width:10}
+.structure.road path:not(.hit){stroke:var(--unknown);stroke-width:2}.road .dashes{stroke-dasharray:7 5}
 /* only in some looks, see looks.css */
 .tiles,.bed,.joints,.stem,.post,.desk{display:none}.bed{fill:none;stroke:var(--bed);stroke-linejoin:round}
 /* state of a section, for its track, number and train */
@@ -135,7 +142,7 @@ svg .backdrop{fill:var(--plan);pointer-events:none}
 .locked.shunt .active{stroke:var(--shunt)}
 .switch.locked.broken .active{stroke:var(--broken)}
 .switch.occupied .active{stroke:var(--occupied)}
-.switch.flicker .active{stroke:var(--broken)}
+.switch.flicker .active,.switch.failed :is(.active,.idle){stroke:var(--broken)}
 .switch:is(:hover,:focus-visible) .active{stroke:var(--pointed)}
 .signal .mark{fill:var(--signal);stroke:var(--signal)}
 .signal.unknown .mark{fill:var(--unknown);stroke:var(--unknown)}
@@ -270,13 +277,15 @@ form input[type=range]{padding:0!important;border:0!important;background:none!im
 .primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .primary:hover:not(:disabled){background:var(--accent-hover)}.primary:active:not(:disabled){background:var(--accent)}
 #tools{display:flex;flex-wrap:wrap;gap:6px;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--line);align-items:center;flex:none}
-#tools .spacer{flex:1}
+#tools .spacer{flex:1}#tools button:not(.only){padding:0 8px}
 #panels{display:flex;align-items:center;gap:14px;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line);flex:none}#panels[hidden],.editing #panels{display:none}
 #panels .tabs{border:0;padding:0;flex-wrap:wrap}#panels>button{min-height:24px;flex:none;border-color:transparent;background:none;color:var(--muted)}#panels>button:hover{background:var(--hover);color:var(--text)}#panels .tabs button{min-height:32px}
 .workspace{--usual:290px}.editing .workspace{grid-template-columns:minmax(0,1fr) min(var(--form,var(--usual)),60%)}
 #size-form{position:absolute;top:0;bottom:0;right:min(var(--form,var(--usual)),60%);width:1px}body:not(.editing) #size-form{display:none}
 .editing .bottom{display:none}
 /* a message must not catch clicks into the plan that is being drawn */
+/* also when it goes to the next row */
+#tools .primary{margin-left:auto}
 .editing #toast{pointer-events:none}
 .editing #plan svg{touch-action:none;background:radial-gradient(circle,var(--edge) 1px,transparent 1.2px) 0 0/14px 14px}
 .editing .drawing svg{cursor:crosshair}
@@ -285,7 +294,7 @@ form input[type=range]{padding:0!important;border:0!important;background:none!im
 .editing:not(.timetable) #plan .block.nosensor path:not(.hit){stroke:var(--missing)}
 /* a click on the number of a track means the track, only the editor of the plan moves texts */
 .editing:not(.timetable) svg text{pointer-events:auto}
-.editing .block,.editing svg text,.editing .switch,.editing .signal,.editing .turntable{cursor:move}
+.editing :is(.block,.structure,.arrow),.editing svg text,.editing .switch,.editing .signal,.editing .turntable{cursor:move}
 .selected path:not(.hit):not(.mask):not(.touch){stroke:var(--select)!important}
 svg text.selected{fill:var(--select)}
 .handle{fill:var(--select);stroke:#000;stroke-width:1.5;cursor:move}

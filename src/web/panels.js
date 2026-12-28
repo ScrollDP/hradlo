@@ -28,7 +28,7 @@ function renderPanels() {
   $("#panels [role=tablist]").replaceChildren(tab(say("Whole plan", "Celý plán", "Ganzer Plan"), null), ...plan.panels.map(q => tab(q.name, q.name)));
   $("#editPanel").hidden = !p;
   // the page has just been opened
-  if (!panelReady) { panelReady = true; if (p) zoomAll(); }
+  if (!panelReady) { panelReady = true; if (p) { Object.assign(zoom, homeView()); showView(); } }
 }
 
 /// The part of the plan that is visible now

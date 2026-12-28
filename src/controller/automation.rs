@@ -2712,6 +2712,50 @@ mod tests {
         }
     }
 
+    /// One or two contacts at every switch.
+    fn with_contacts() -> Plan {
+        let mut plan = Plan::test();
+        for (i, v) in plan.switches.iter_mut().enumerate() {
+            let first = 101 + 2 * i as u16;
+            v.feedback.straight = (i % 3 != 0).then_some(first);
+            v.feedback.diverging = (i % 3 != 1).then_some(first + 1);
+        }
+        plan
+    }
+
+    #[test]
+    fn traffic_with_contacts() {
+        let runs = [51, 52].map(|seed| {
+            std::thread::spawn(move || traffic_on(&with_contacts(), seed, seed == 52, false, None))
+        });
+        runs.into_iter().for_each(|r| r.join().unwrap());
+    }
+
+    /// Whichever switch gets stuck, no train goes where it should not.
+    #[test]
+    fn traffic_with_a_stuck_switch() {
+        let plan = with_contacts();
+        let mut failed = 0;
+        for i in (0..plan.switches.len()).step_by(4) {
+            let mut z = Bench::on(plan.clone(), None);
+            z.dt = 0.05;
+            let homes: Vec<u16> = z.s.trains.iter().map(|t| t.address).collect();
+            z.run(2.0);
+            for a in homes {
+                z.command(&format!("train {a} 1")).unwrap();
+            }
+            z.run(20.0);
+            let address = plan.switches[i].address;
+            z.s.stick(address);
+            for _ in 0..240 {
+                z.run(1.0);
+                assert!(z.s.notices.is_empty(), "{address}: {:?}", z.s.notices);
+                failed += usize::from(z.r.switch_failed(address));
+            }
+        }
+        assert!(failed > 0);
+    }
+
     /// The program is closed and started again many times in busy traffic.
     #[test]
     fn traffic_with_restarts() {

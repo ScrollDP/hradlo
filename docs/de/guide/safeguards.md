@@ -13,6 +13,8 @@ Diese Sicherungen gelten auch:
 - Ist ein Abschnitt besetzt, bewegt sich seine Weiche erst nach Ihrer Bestätigung. Die Frage bleibt
   15 s über dem Gleisplan. Drücken Sie Esc oder klicken Sie in den Gleisplan, um sie abzubrechen.
   Hradlo zeigt dort auch abgelehnte Befehle.
+- Hat eine Weiche eine [Rückmeldung](layout-plan.md#rückmeldung-der-weichen), zeigt das Signal erst
+  Fahrt, wenn die Kontakte ihre Lage bestätigen.
 - Stop kommt vor allen anderen wartenden Befehlen. Es beendet auch alle [Regeln](rules.md).
 - Gekuppelte Loks halten gemeinsam an. Das gilt auch, wenn die Zentrale eine davon verliert oder ein
   anderer Fahrregler eine davon anhält.

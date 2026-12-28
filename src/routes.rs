@@ -71,11 +71,22 @@ pub struct Route {
     pub parts: Vec<Part>,
 }
 
+/// Does the point lie on one of the lines?
+pub fn lies_on(p: Point, lines: &[Vec<Point>]) -> bool {
+    let mut all = lines.iter().flat_map(|l| l.windows(2));
+    all.any(|w| project(p, w[0], w[1]).0 <= SNAP)
+}
+
 impl Part {
     /// Length of the track in the drawing.
     pub fn drawn_length(&self) -> f64 {
         let steps = self.lines.iter().flat_map(|l| l.windows(2));
         steps.map(|w| distance(w[0], w[1])).sum()
+    }
+
+    /// Does the switch symbol or signal at this point belong to the track?
+    pub fn passes(&self, p: Point) -> bool {
+        self.position(p).is_some()
     }
 
     /// How far from the beginning of the track the point lies, if it lies on it.
@@ -2054,6 +2065,7 @@ mod tests {
                 slanted: false,
             }],
             sensors: vec![],
+            feedback: Default::default(),
             inverted: false,
             fast: false,
         }

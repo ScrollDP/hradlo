@@ -13,6 +13,8 @@ These safeguards also apply:
 - If a section is occupied, its switch moves only after you confirm this. The question stays above
   the plan for 15 s. To cancel it, press Esc or click the plan. Hradlo also shows refused commands
   there.
+- If a switch has [feedback](layout-plan.md#feedback-of-switches), the signal clears only after the
+  contacts confirm its position.
 - Stop goes before all other commands that wait. It also ends all [rules](rules.md).
 - Coupled locomotives stop together. This applies also if the command station loses one of them or a
   different throttle stops one of them.

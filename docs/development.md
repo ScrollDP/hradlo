@@ -61,6 +61,7 @@ If a sensor changes 10 times or more in one minute, Hradlo reports that it flick
 | `src/lang.rs`, `src/web/lang.js` | the three languages: every text has all versions next to each other |
 | `src/controller.rs` | control of locomotives and switches, command queue, safeguards |
 | `src/controller/interlocking.rs` | setting, locking and releasing train routes |
+| `src/controller/feedback.rs` | contacts of switches: waiting for the position, the second command, faults |
 | `src/controller/automation.rs` | automatic operation: drives trains by their timetables |
 | `src/controller/journeys.rs` | trains sent to a track by the user: checks, start, calling off |
 | `src/controller/positions.rs` | remembers where automatic trains stood and how switches lay, for the next start |
@@ -102,8 +103,9 @@ If a sensor changes 10 times or more in one minute, Hradlo reports that it flick
 | `src/web/intro.js` | the logo after the start of the program |
 | `src/web/sounds.js` | sounds of the panel |
 | `src/turntables.rs`, `src/controller/turntables.rs`, `src/web/turntables.js` | turntables and traversers: in the plan, moving the bridge, on the panel and in the editor |
+| `src/web/arrows.js` | arrows beside a line with the direction of the set route |
 | `src/controller/whereabouts.rs` | where locomotives driven by hand are, only for their names on the plan |
-| `src/controller/peers.rs` | search for another Hradlo at the same command station; the second one only watches |
+| `src/controller/peers.rs` | search for another Hradlo at the same command station; the second one only shows how to open the panel of the first one |
 | `src/web/panels.js` | tabs above the plan with its parts |
 | `src/looks.rs`, `src/web/looks.css` | looks of the plan by real control panels; their colors and shapes, except the JOP |
 | `src/web/ride.js` | train running along the edited timetable or journey |

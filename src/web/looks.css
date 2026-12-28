@@ -6,7 +6,7 @@
 [data-look=desk] #plan{
   --plan:#b9c2b0;--bed:#1d211c;--label:#20261e;--edge:#6f7a69;
   --track:#aeb6a6;--unknown:#6f776b;--occupied:#ff4a30;--free:#35e04c;--route:#fff;--shunt:#fff;--signal:#dfe4d8;
-  --select:#5cc8e6;--pointed:#ffe27a;--broken:#ffa020;--glow:#00607a66;
+  --structure:#5a6654;--arrow:#20261e;--select:#5cc8e6;--pointed:#ffe27a;--broken:#ffa020;--glow:#00607a66;
 }
 [data-look=desk] #plan :is(.tiles,.bed){display:inline}
 [data-look=desk] #plan .tiles{fill:url(#tile)}
@@ -34,6 +34,8 @@
 [data-look=desk] #plan .name{fill:var(--label);stroke:none;font-size:10px;font-weight:400}
 [data-look=desk] #plan .before{text-anchor:end}[data-look=desk] #plan .after{text-anchor:start}
 [data-look=desk] #plan .signal:is(:hover,:focus-visible) .mark{stroke:var(--pointed)}
+/* no real desk with such an arrow is known; the editor has to show it */
+[data-look=desk] body:not(.editing) #plan .arrow{display:none}
 [data-look=desk] #plan text{font-family:Arial,Helvetica,sans-serif}
 
 /* Screens with a signal as a lamp on a post beside the track */
@@ -47,14 +49,14 @@
    yellow can not mark a track without a sensor here */
 [data-look=estw] #plan{
   --label:#d8d8d8;--track:#f2dc00;--unknown:#777;--occupied:#ff2a1a;--free:#2fe04a;--route:#2fe04a;--shunt:#4f9dff;--signal:#ff2a1a;
-  --select:#6fe0f5;--pointed:#fff;--broken:#ff6bdc;--missing:#fff;--glow:#6fe0f566;
+  --structure:#9a9a9a;--arrow:#2fe04a;--select:#6fe0f5;--pointed:#fff;--broken:#ff6bdc;--missing:#fff;--glow:#6fe0f566;
 }
 [data-look=estw] #plan :is(.block path:not(.hit),.routes path,.switch path:not(.mask)){stroke-width:5}
 
 /* British signalling screens: free tracks gray, a route white, gaps between the sections */
 [data-look=iecc] #plan{
   --label:#d8d8d8;--track:#8c8c8c;--unknown:#555;--occupied:#ff2a1a;--free:#2fe04a;--route:#fff;--shunt:#fff;--signal:#ff2a1a;
-  --select:#5fd8f0;--pointed:#ffe27a;--broken:#ff9d1e;--glow:#5fd8f066;
+  --arrow:#fff;--select:#5fd8f0;--pointed:#ffe27a;--broken:#ff9d1e;--glow:#5fd8f066;
 }
 [data-look=iecc] #plan :is(.block path:not(.hit),.routes path,.switch path:not(.mask)){stroke-width:4.5}
 [data-look=iecc] #plan .joints{display:inline;fill:none;stroke:var(--plan);stroke-width:3}

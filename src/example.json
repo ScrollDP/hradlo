@@ -36,7 +36,7 @@
     {"address": 2, "name": "Switch 2|Výhybka 2|Weiche 2", "symbols": [{"x": 300, "y": 400, "right": true, "down": true}], "sensors": [4]},
     {"address": 3, "name": "Switch 3|Výhybka 3|Weiche 3", "symbols": [{"x": 700, "y": 400, "right": false, "down": true}], "sensors": [5]},
     {"address": 4, "name": "Switch 4|Výhybka 4|Weiche 4", "symbols": [{"x": 730, "y": 400, "right": false, "down": false}], "sensors": [5]},
-    {"address": 5, "name": "Switch 5|Výhybka 5|Weiche 5", "symbols": [{"x": 730, "y": 160, "right": false, "down": false}], "sensors": [8]},
+    {"address": 5, "name": "Switch 5|Výhybka 5|Weiche 5", "symbols": [{"x": 730, "y": 160, "right": false, "down": false}], "sensors": [8], "feedback": {"diverging": 30}},
     {"address": 6, "name": "Switch 6|Výhybka 6|Weiche 6", "symbols": [{"x": 270, "y": 160, "right": true, "down": false}], "sensors": [11]},
     {"address": 7, "name": "Switch 7|Výhybka 7|Weiche 7", "symbols": [{"x": 300, "y": 160, "right": true, "down": true}], "sensors": [11]},
     {"address": 8, "name": "Switch 8|Výhybka 8|Weiche 8", "symbols": [{"x": 790, "y": 400, "right": true, "down": false}], "sensors": [5], "fast": true},
@@ -44,8 +44,8 @@
     {"address": 10, "name": "Switch 10|Výhybka 10|Weiche 10", "symbols": [{"x": 1120, "y": 400, "right": true, "down": true}], "sensors": [17]},
     {"address": 11, "name": "Switch 11|Výhybka 11|Weiche 11", "symbols": [{"x": 1150, "y": 400, "right": true, "down": false}], "sensors": [17]},
     {"address": 12, "name": "Switch 12|Výhybka 12|Weiche 12", "symbols": [{"x": 1180, "y": 400, "right": true, "down": true}], "sensors": [17]},
-    {"address": 13, "name": "Switch 13|Výhybka 13|Weiche 13", "symbols": [{"x": 1480, "y": 400, "right": false, "down": true}], "sensors": [22]},
-    {"address": 14, "name": "Switch 14|Výhybka 14|Weiche 14", "symbols": [{"x": 1510, "y": 400, "right": false, "down": false}], "sensors": [22]}
+    {"address": 13, "name": "Switch 13|Výhybka 13|Weiche 13", "symbols": [{"x": 1480, "y": 400, "right": false, "down": true}], "sensors": [22], "feedback": {"straight": 31, "diverging": 32}},
+    {"address": 14, "name": "Switch 14|Výhybka 14|Weiche 14", "symbols": [{"x": 1510, "y": 400, "right": false, "down": false}], "sensors": [22], "feedback": {"straight": 33, "diverging": 34}}
   ],
   "signals": [
     {"name": "S-W", "x": 240, "y": 400, "left": false, "shunting": false, "stop": [101, false], "proceed": {"clear": [101, true], "caution": [102, true], "40_clear": [102, false], "40_caution": [103, true], "shunting": [103, false]}},
@@ -138,5 +138,23 @@
       {"name": "Stall 2|Stání 2|Stand 2", "x": 600, "y": 240, "command": [161, true]},
       {"name": "Stall 3|Stání 3|Stand 3", "x": 594.64, "y": 260, "command": [161, false]}
     ]}
+  ],
+  "structures": [
+    {"lines": [[[402, 380], [598, 380]]]},
+    {"lines": [[[402, 420], [598, 420]]]},
+    {"lines": [[[402, 140], [598, 140]]]},
+    {"lines": [[[1285, 380], [1380, 380]]]},
+    {"lines": [[[1285, 420], [1380, 420]]]},
+    {"lines": [[[860, 120], [860, 200]]], "road": true}
+  ],
+  "arrows": [
+    {"x": 210, "y": 160},
+    {"x": 210, "y": 400},
+    {"x": 800, "y": 160},
+    {"x": 1565, "y": 400, "other_side": true},
+    {"x": 870, "y": 360},
+    {"x": 1010, "y": 360},
+    {"x": 870, "y": 400, "other_side": true},
+    {"x": 1010, "y": 400, "other_side": true}
   ]
 }

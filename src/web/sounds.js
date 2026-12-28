@@ -44,10 +44,12 @@ function playSound(name) {
 /// Compares the state with the one before; what was not known does not count as a change
 function hearChanges(alive) {
   const now = {version, switches:{...state.lastSwitches, ...state.switches}, aspects:state.aspects, moving:state.turntables.map(t => !!t && t[2] === true),
-    faults:state.automation.trains.filter(t => t.stage === "faulty").length, lost:!alive || !state.connected};
+    faults:state.automation.trains.filter(t => t.stage === "faulty").length + Object.values(state.contacts).filter(c => c[1]).length, lost:!alive || !state.connected};
   const before = sounds.heard;
   sounds.heard = now;
   if (!before) return;
+  // while the blades move, their contacts know no position
+  for (const a in state.contacts) now.switches[a] ??= before.switches[a];
   if (now.faults > before.faults || now.lost && !before.lost) return playSound("fault");
   if (now.lost || before.lost || now.version !== before.version || document.hidden) return;
   const known = x => x !== undefined && x !== null, changed = (a, b) => Object.keys(a).some(k => known(a[k]) && known(b[k]) && a[k] !== b[k]);

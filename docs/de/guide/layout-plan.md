@@ -1,7 +1,7 @@
 # Gleisplan
 
 Sie bearbeiten Gleise, Weichen, Signale, Beschriftungen und Loks in der Anwendung. Klicken Sie dazu
-auf „Mehr“ und dann auf „Gleisplan bearbeiten“.
+auf die drei Punkte („Mehr“) und dann auf „Gleisplan bearbeiten“.
 
 ![Bearbeiten des Gleisplans mit einer gewählten Weiche und ihren Eigenschaften](../../images/de/editor.webp)
 
@@ -74,6 +74,43 @@ Gleisplans“. So beheben Sie die Fehler:
 Ein Fehler ist zum Beispiel ein Gleis ohne Meldernummer oder eine falsch gedrehte Weiche. Hat ein Gleis
 ein freies Ende, klicken Sie auf „Es ist ein Stumpfgleis“ oder verbinden Sie das Ende.
 
+Eine Weiche darf nicht den Melder des Abschnitts haben, in dem Züge vor ihr warten. Hradlo stellt sie
+nicht, solange das Zugende in den vorigen Abschnitt reicht. Ein solcher Zug würde für immer warten.
+Die Prüfung zeigt deshalb diese Weiche. Korrigieren Sie sie auf eine dieser Arten:
+
+- Gehört die Weiche zum nächsten Abschnitt, geben Sie bei ihr dessen Melder ein.
+- Stimmt der Melder mit der Anlage überein, stellen Sie beim Signal „Bei Halt anhalten nach“ ein.
+  Geben Sie so viele Sekunden ein, dass der ganze Zug im Abschnitt ist und vor der Weiche hält.
+
+## Rückmeldung der Weichen
+
+Manche Weichen haben Kontakte, die die Lage der Zungen melden. Schließen Sie diese Kontakte an freie
+Eingänge eines Rückmelders an. Hradlo weiß dann, ob sich eine Weiche wirklich gestellt hat. So stellen
+Sie die Rückmeldung ein:
+
+1. Wählen Sie beim Bearbeiten die Weiche aus.
+2. Wählen Sie unter „Rückmeldung“ „Ein Melder“ oder „Zwei Melder“.
+3. Geben Sie die Nummern der Melder ein. Kein Abschnitt darf dieselbe Nummer haben.
+4. Wählen Sie bei einem Melder die Lage, in der der Kontakt geschlossen ist.
+5. Speichern Sie den Gleisplan.
+
+Ein Melder ist in der einen Lage geschlossen und in der anderen offen. Zwei Melder erkennen auch eine
+Weiche, die zwischen den Lagen stehen blieb. Haben zwei Weichen dieselbe Adresse, verwenden Sie zwei
+Melder. Ein Melder merkt nicht, dass sich nur eine davon gestellt hat.
+
+Mit Rückmeldung macht Hradlo Folgendes:
+
+- Der Gleisplan zeigt die wirkliche Lage, auch nach dem Start und nach dem Stellen von Hand.
+- Das Signal zeigt erst Fahrt, wenn die Kontakte alle Weichen der Fahrstraße bestätigen.
+- Kommt in 3 s keine Bestätigung, sendet Hradlo den Befehl noch einmal. Das geschieht nur, wenn kein
+  Zug auf der Weiche steht.
+- Bewegt sich die Weiche auch dann nicht, wird sie orange und das Signal bleibt auf Halt.
+- Verliert eine Weiche in einer eingestellten Fahrstraße für 1 s ihre Lage, geht das Signal auf Halt.
+
+Sie können das im Simulator ausprobieren. Im Beispiel haben die Weichen 5, 13 und 14 eine Rückmeldung.
+Klicken Sie auf der Registerkarte „Weichen“ auf „Störung“. Die Weiche bleibt dann, wo sie ist. Um sie
+zu reparieren, klicken Sie noch einmal auf „Störung“.
+
 ## Weichen, Melder, Signale und Lichter
 
 Die Registerkarten neben der Liste der Loks zeigen alle Weichen, Melder, Signale und Lichter. Jede
@@ -103,6 +140,32 @@ aktuellen [Modellzeit](automatic-operation.md#abfahrten-nach-der-uhr) ein. Schal
 von Hand, bleibt es bis zu seiner nächsten Zeit in diesem Zustand.
 
 ![Die Registerkarte Lichter](../../images/de/lights.webp)
+
+## Bahnsteige, Brücken und Bahnübergänge
+
+Bahnsteige, Brücken und Stege sind nur eine Zeichnung. Auf die Züge haben sie keinen Einfluss. So
+fügen Sie sie hinzu:
+
+1. Klicken Sie beim Bearbeiten auf „+ Bahnsteig“. Klicken Sie dann im Gleisplan auf die Stelle.
+2. Ziehen Sie die Enden der Linie an die richtigen Stellen.
+3. Drücken Sie die Taste `R`, um die Linie zu drehen.
+
+Für einen Bahnübergang klicken Sie auf „+ Bahnübergang“ und dann auf das Gleis. Ziehen Sie die Enden
+der Straße an die richtigen Stellen. Auch das ist nur eine Zeichnung. Hradlo steuert die Schranken
+nicht und zeigt nicht, ob sie geschlossen sind.
+
+## Fahrtrichtung auf der Strecke
+
+Ein Pfeil neben der Strecke zeigt die Richtung der Fahrstraße, die dort eingestellt ist. Er gilt für
+die ganze Strecke zwischen den nächsten Weichen. So sehen Sie auch einen Zug, der im anderen Bahnhof
+abfährt. Ohne Fahrstraße zeigt der Pfeil auf beide Seiten. Züge richten sich nicht nach ihm. So
+fügen Sie ihn hinzu:
+
+1. Klicken Sie beim Bearbeiten auf „+ Pfeil“. Klicken Sie dann auf die Strecke beim
+   Einfahrsignal.
+2. Drücken Sie die Taste `R`, um den Pfeil auf die andere Seite des Gleises zu setzen.
+
+Das Aussehen „Relaisstellpult“ zeigt die Pfeile auf dem Stellpult nicht.
 
 ## Drehscheiben und Schiebebühnen
 
@@ -139,7 +202,7 @@ Hand auf die Brücke.
 
 ## Aufteilung der Bedienoberfläche
 
-Diese Funktionen stehen in der Kopfzeile unter „Mehr“:
+Diese Funktionen stehen in der Kopfzeile unter den drei Punkten („Mehr“):
 
 - das Bearbeiten des Gleisplans
 - die Abfahrtstafel

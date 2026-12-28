@@ -1,31 +1,25 @@
 //! Only one Hradlo may control the layout, because none knows the train routes of another.
 //!
 //! After connecting it asks on LocoNet whether another one is there. The one in control
-//! answers and the new one only watches, until it is started again: it never takes the
-//! control over by itself. The question is a message between two devices (`E5`), which
-//! command stations only pass on. Older versions and other programs do not answer. Other
-//! systems than LocoNet have no such messages, so nobody is looked for there. The program
-//! that runs the simulator takes no part, another one can control its layout.
-//!
-//! The one that watches also asks the other one for positions of switches, aspects of signals
-//! and states of sensors. It believes them only until it hears about them from the layout.
-//! Signals without an address stay unknown there.
+//! answers and the new one does nothing at all: the panel only says how to open the panel of
+//! the other one in a browser. It never takes the control over by itself, the user has to
+//! ask for it, and then it looks for the others again. The question is a message between two
+//! devices (`E5`), which command stations only pass on. Older versions and other programs do
+//! not answer. Other systems than LocoNet have no such messages, so nobody is looked for
+//! there. The program that runs the simulator takes no part, another one can control its
+//! layout.
 
 use std::collections::hash_map::RandomState;
-use std::collections::BTreeSet;
 use std::hash::{BuildHasher, Hasher};
 use std::time::{Duration, Instant};
 
 use super::{Controller, Queued};
-use crate::encode::{self, PeerState};
+use crate::encode;
 use crate::lang::pick;
-use crate::signals::Aspect;
 
 /// How long an answer is waited for, and when the question is repeated.
 const WAIT: Duration = Duration::from_millis(900);
 const REPEAT: Duration = Duration::from_millis(400);
-/// Between two messages with the state of the layout.
-const SPACING: Duration = Duration::from_millis(40);
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Role {
@@ -33,7 +27,7 @@ enum Role {
     Asking(Instant, bool),
     Control,
     /// Another one controls the layout.
-    Watch,
+    Aside,
 }
 
 pub(super) struct Peers {
@@ -57,8 +51,8 @@ impl Peers {
 
 impl Controller {
     /// Another Hradlo controls the layout, this one may change nothing on it.
-    pub(super) fn watches(&self) -> bool {
-        self.peers.role == Role::Watch
+    pub(super) fn is_aside(&self) -> bool {
+        self.peers.role == Role::Aside
     }
 
     /// Hradlo may act by itself: it knows that nobody else does.
@@ -69,9 +63,10 @@ impl Controller {
     /// Why the user can not change anything on the layout now.
     pub(super) fn may_control(&self) -> Result<(), String> {
         match self.peers.role {
-            Role::Watch => Err(pick(
-                "another Hradlo controls the layout, here you can only watch it",
-                "kolejiště řídí jiné Hradlo, tady ho jde jen sledovat", "ein anderes Hradlo steuert die Anlage, hier können Sie nur zusehen",
+            Role::Aside => Err(pick(
+                "another Hradlo controls the layout",
+                "kolejiště řídí jiné Hradlo",
+                "ein anderes Hradlo steuert die Anlage",
             )
             .into()),
             // after a short loss of the connection the trains have to be under control at once
@@ -87,14 +82,14 @@ impl Controller {
     pub(super) fn control_json(&self) -> &'static str {
         match self.may_control() {
             Ok(()) => "own",
-            Err(_) if self.watches() => "watch",
+            Err(_) if self.is_aside() => "other",
             Err(_) => "asking",
         }
     }
 
     pub(super) fn look_for_peers(&mut self, now: Instant) {
-        if self.watches() {
-            return self.ask_for_state(now);
+        if self.is_aside() {
+            return;
         }
         if self.state.bridged || self.simulator {
             self.peers.role = Role::Control;
@@ -129,9 +124,6 @@ impl Controller {
     }
 
     pub(super) fn peer_heard(&mut self, now: Instant, message: &[u8]) {
-        if let Some(state) = encode::read_peer_state(message) {
-            return self.state_heard(now, state);
-        }
         let Some((controls, held, id)) = encode::read_peer(message) else {
             return;
         };
@@ -142,116 +134,46 @@ impl Controller {
         // who has been in control before, then anybody, but both have to choose the same one
         let we_win = (!self.peers.held, self.peers.id) < (!held, id);
         match (self.peers.role, controls) {
-            (Role::Watch, _) => {}
+            (Role::Aside, _) => {}
             (Role::Control, false) => self.tell_peers(now, true),
             (Role::Control, true) if we_win => self.tell_peers(now, true),
             // it may not have heard our question; only the one in control says that it is
             (Role::Asking(..), false) if we_win => self.tell_peers(now, false),
-            _ => self.only_watch(now),
+            _ => self.step_aside(now),
         }
     }
 
-    fn only_watch(&mut self, now: Instant) {
+    fn step_aside(&mut self, now: Instant) {
         // what we have set in motion must not go on without control
         self.stop_own(now);
         self.end_automation();
         self.throttles.clear();
         self.locks.clear();
-        self.peers.role = Role::Watch;
+        self.peers.role = Role::Aside;
         self.notify(pick(
-            "Another Hradlo controls the layout, here you can only watch it",
-            "Kolejiště řídí jiné Hradlo, tady ho jde jen sledovat",
-            "Ein anderes Hradlo steuert die Anlage, hier können Sie nur zusehen",
+            "Another Hradlo controls the layout",
+            "Kolejiště řídí jiné Hradlo",
+            "Ein anderes Hradlo steuert die Anlage",
         ));
-        self.ask_for_state(now);
     }
 
-    /// LocoNet has no question about switches and signals, only the program that has set them
-    /// knows. Older versions do not answer.
-    fn ask_for_state(&mut self, now: Instant) {
-        let data = encode::peer_wants_state(self.peers.id);
-        self.queue.push_back(Queued {
-            not_before: now,
-            data,
-            urgent: false,
-            repeat: false,
-        });
-    }
-
-    fn state_heard(&mut self, now: Instant, state: PeerState) {
-        if self.state.bridged || self.simulator {
+    /// The user wants the control: maybe the other one has ended.
+    pub(super) fn look_again(&mut self, now: Instant) {
+        if !self.is_aside() {
             return;
         }
-        match state {
-            PeerState::Wanted(id) if id != self.peers.id && self.in_control() => {
-                self.tell_state(now);
-            }
-            // what has been heard from the layout itself is newer
-            PeerState::Outputs(all) if self.watches() => {
-                for command in all {
-                    for (i, n) in self.plan.signals.iter().enumerate() {
-                        if let (false, Some(a)) =
-                            (self.aspects.contains_key(&i), n.aspect_of(command, None))
-                        {
-                            self.aspects.insert(i, a);
-                        }
-                    }
-                    let known = &mut self.state.switches;
-                    known.entry(command.0).or_insert(command.1);
-                }
-            }
-            PeerState::Sensors(all) if self.watches() => {
-                for (address, occupied) in all {
-                    let known = self.state.sensors.get(&address);
-                    if known.is_none_or(|s| s.occupied.is_none()) {
-                        self.state.sensors.entry(address).or_default().occupied = Some(occupied);
-                        self.note_sensor(now, address, occupied);
-                    }
-                }
-            }
-            _ => {}
-        }
+        self.peers.role = Role::Asking(now, false);
+        self.peers.held = false;
+        self.tell_peers(now, false);
+        // the detectors have not been asked in the meantime
+        self.power_cycle = Default::default();
+        self.ask_after_connecting();
     }
 
-    /// Slowly and behind everything else, so that no command has to wait for it.
-    fn tell_state(&mut self, now: Instant) {
-        let signals = self.plan.signals.iter();
-        let used: BTreeSet<u16> = signals
-            .flat_map(|n| Aspect::ALL.into_iter().filter_map(|a| n.command(a)))
-            .map(|c| c.0)
-            .collect();
-        let switches = self.state.switches.iter().map(|(a, p)| (*a, *p));
-        let mut outputs: Vec<(u16, bool)> = switches.filter(|c| !used.contains(&c.0)).collect();
-        let shown = self.aspects.iter();
-        outputs.extend(shown.filter_map(|(i, a)| self.plan.signals.get(*i)?.command(*a)));
-        let sensors = self.state.sensors.iter();
-        let sensors: Vec<(u16, bool)> = sensors
-            .filter_map(|(a, s)| Some((*a, s.occupied?)))
-            .collect();
-        self.queue
-            .retain(|p| !matches!(encode::read_peer_state(&p.data), Some(s) if !matches!(s, PeerState::Wanted(_))));
-        let mut all = encode::peer_state(true, &sensors);
-        all.extend(encode::peer_state(false, &outputs));
-        for (i, data) in all.into_iter().enumerate() {
-            self.queue.push_back(Queued {
-                not_before: now + SPACING * i as u32,
-                data,
-                urgent: false,
-                repeat: false,
-            });
-        }
-    }
-
-    /// May the message be sent? While watching only questions, answers to them and stops of
-    /// what has been ours.
-    pub(super) fn may_send(&self, now: Instant, data: &[u8]) -> bool {
-        !self.watches()
-            || match data[0] {
-                0xBB | 0xE5 => true,
-                0xA0 => data[2] < 2,
-                0x83 => self.may_wake_detectors(now),
-                _ => encode::query_sensors().iter().any(|q| q == data),
-            }
+    /// May the message be sent? Aside only the questions to others, those that keep the
+    /// connection alive, and stops of what has been ours.
+    pub(super) fn may_send(&self, data: &[u8]) -> bool {
+        !self.is_aside() || matches!(data[0], 0xBB | 0xE5) || data[0] == 0xA0 && data[2] < 2
     }
 }
 
@@ -260,7 +182,6 @@ mod tests {
     use std::time::SystemTime;
 
     use super::*;
-    use crate::controller::positions::Positions;
     use crate::controller::tests::line;
     use crate::lbserver::Event;
     use crate::plan::Plan;
@@ -321,15 +242,8 @@ mod tests {
         }
     }
 
-    /// Nothing goes on LocoNet about signals without an address.
-    fn with_address(c: &Controller) -> Vec<(usize, Aspect)> {
-        let all = c.aspects.iter().map(|(i, a)| (*i, *a));
-        all.filter(|(i, a)| c.plan.signals[*i].command(*a).is_some())
-            .collect()
-    }
-
     #[test]
-    fn the_second_one_only_watches() {
+    fn the_second_one_stands_aside() {
         let mut z = Shared::new();
         let a = z.add();
         assert!(z.all[a].command(z.now, "power 1").is_err(), "not known yet");
@@ -338,18 +252,12 @@ mod tests {
         z.command(a, "acquire 11").unwrap();
         z.command(a, "speed 11 40").unwrap();
         z.command(a, "switch 200 1 1").unwrap();
-        z.sent.clear();
 
         let b = z.add();
+        z.run(1.0);
+        z.sent.clear();
         z.run(15.0);
-        assert!(z.all[b].watches() && z.all[a].in_control());
-        // it has heard no command for them, only the other one has told it
-        let [x, y] = [a, b].map(|i| &z.all[i]);
-        assert_eq!(y.state.switches.get(&200), x.state.switches.get(&200));
-        assert!(x.state.switches.contains_key(&200));
-        assert_eq!(x.aspects.len(), x.plan.signals.len());
-        assert_eq!(with_address(y), with_address(x));
-        assert!(with_address(y).len() > 20);
+        assert!(z.all[b].is_aside() && z.all[a].in_control());
         for text in [
             "stop",
             "power 0",
@@ -367,31 +275,36 @@ mod tests {
         z.all[b].shut_down(z.now);
         assert!(z.all[b].last_messages().is_empty());
         z.run(1.0);
-        // it has only asked, but knows the same
-        let questions = encode::query_sensors();
-        let harmless =
-            |m: &[u8]| matches!(m[0], 0xBB | 0xE5 | 0x83) || questions.iter().any(|q| q == m);
-        let changes: Vec<_> = z
-            .sent
-            .iter()
-            .filter(|m| m.0 == b && !harmless(&m.1))
-            .collect();
+        // it has sent nothing but questions that change nothing
+        let harmless = |m: &[u8]| matches!(m[0], 0xBB | 0xE5);
+        let sent = z.sent.iter().filter(|m| m.0 == b);
+        let changes: Vec<_> = sent.filter(|m| !harmless(&m.1)).collect();
         assert!(changes.is_empty(), "{changes:X?}");
         assert_eq!(z.all[a].throttles[&11].speed, 41);
-        assert_eq!(z.all[b].state.sensors.len(), 40);
 
-        // it never takes the control over, not even when the first one has ended
+        // the first one is still there
+        z.command(b, "look-again").unwrap();
+        z.run(2.0);
+        assert!(z.all[b].is_aside() && z.all[a].in_control());
+
+        // it never takes the control over by itself, not even when the first one has ended
         z.all.remove(a);
         z.run(5.0);
         let left = &mut z.all[0];
-        assert!(left.watches());
+        assert!(left.is_aside());
         left.handle_event(SystemTime::now(), z.now, &Event::Disconnected("x".into()));
         left.handle_event(SystemTime::now(), z.now, &Event::Connected);
         z.run(3.0);
-        assert!(z.all[0].watches());
+        assert!(z.all[0].is_aside());
+        // but when the user asks for it
+        z.command(0, "look-again").unwrap();
+        z.run(15.0);
+        assert!(z.all[0].in_control());
+        assert!(z.all[0].silent_sensors().is_empty());
+        z.command(0, "switch 200 0 1").unwrap();
         let new = z.add();
         z.run(1.0);
-        assert!(z.all[new].in_control());
+        assert!(z.all[new].is_aside());
     }
 
     #[test]
@@ -403,51 +316,9 @@ mod tests {
             }
             z.run(2.0);
             let control = z.all.iter().filter(|c| c.in_control()).count();
-            let watch = z.all.iter().filter(|c| c.watches()).count();
-            assert_eq!((control, watch), (1, 2));
+            let aside = z.all.iter().filter(|c| c.is_aside()).count();
+            assert_eq!((control, aside), (1, 2));
         }
-    }
-
-    #[test]
-    fn what_the_watching_one_knows() {
-        let mut z = Shared::new();
-        let a = z.add();
-        z.run(1.0);
-        z.command(a, "switch 200 1 1").unwrap();
-        z.command(a, "switch 201 0 1").unwrap();
-        // it remembers something else from its last run
-        let b = z.add();
-        let switches = [(200, false), (201, false), (202, false)].into();
-        z.all[b].set_positions(Positions {
-            switches,
-            ..Positions::default()
-        });
-        assert!(z.all[b].last_switches().count() > 0);
-        z.run(6.0);
-        let shown = |z: &Shared, i: usize| z.all[i].state.switches.clone();
-        assert_eq!(shown(&z, b).get(&200), shown(&z, a).get(&200));
-        // it would be a guess, somebody else moves them
-        assert_eq!(z.all[b].last_switches().count(), 0);
-
-        // later it hears the commands themselves
-        z.command(a, "switch 200 0 1").unwrap();
-        assert_eq!(shown(&z, b), shown(&z, a));
-        // it misses a command without the connection, and then it asks again
-        z.all[b].handle_event(SystemTime::now(), z.now, &Event::Disconnected("x".into()));
-        let mut alone = z.all.remove(b);
-        z.command(a, "switch 200 1 1").unwrap();
-        alone.handle_event(SystemTime::now(), z.now, &Event::Connected);
-        z.all.push(alone);
-        z.run(6.0);
-        assert_eq!(shown(&z, b).get(&200), shown(&z, a).get(&200));
-        assert_eq!(with_address(&z.all[b]), with_address(&z.all[a]));
-
-        // a silent detector does not matter, the other one knows
-        z.all[b].state.sensors.get_mut(&1).unwrap().occupied = None;
-        z.all[b].ask_for_state(z.now);
-        z.run(3.0);
-        let known = |i: usize| z.all[i].state.sensors[&1].occupied;
-        assert_eq!((known(b), known(b).is_some()), (known(a), true));
     }
 
     /// The one in control does not lose it by a short loss of the connection.
@@ -465,7 +336,7 @@ mod tests {
             z.all[a].command(z.now, "stop").unwrap();
             let b = z.add();
             z.run(2.0);
-            assert!(z.all[a].in_control() && z.all[b].watches());
+            assert!(z.all[a].in_control() && z.all[b].is_aside());
         }
     }
 }

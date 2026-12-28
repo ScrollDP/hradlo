@@ -244,7 +244,7 @@ impl Controller {
     pub(super) fn remember(&mut self, now: Instant, last: bool) {
         let recent = |t: Instant| now.saturating_duration_since(t) < PERIOD;
         // the trains belong to somebody else
-        if self.watches() || !self.memory.open || !last && self.memory.looked.is_some_and(recent) {
+        if self.is_aside() || !self.memory.open || !last && self.memory.looked.is_some_and(recent) {
             return;
         }
         self.memory.looked = Some(now);
@@ -337,12 +337,11 @@ impl Controller {
     }
 
     /// Last known positions of switches and states of lights about which the command station has said
-    /// nothing since the start.
+    /// nothing since the start. Contacts tell their positions by themselves.
     pub(super) fn last_switches(&self) -> impl Iterator<Item = (u16, bool)> + '_ {
         let all = self.memory.saved.switches.iter();
         let all = all.map(|(a, p)| (*a, *p != self.is_inverted(*a)));
-        // somebody else moves them while this program only watches
-        all.filter(|(a, _)| !self.watches() && !self.state.switches.contains_key(a))
+        all.filter(|(a, _)| !self.state.switches.contains_key(a) && !self.state.has_contacts(*a))
     }
 
     pub(super) fn place(&self, node: &Node) -> Place {

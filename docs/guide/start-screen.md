@@ -9,13 +9,17 @@ Select a profile. Then select one of the two modes:
 
 ![The start screen with the profile, the simulator and the real layout](../images/en/start.webp)
 
-If a different Hradlo already controls the layout on the same LocoNet, the second Hradlo only shows
-the layout. You cannot give commands in it, and Stop does not work in it. This does not change when
-the first Hradlo closes. To control the layout, connect again.
+If a different Hradlo already controls the layout on the same LocoNet, the second Hradlo does not
+open the panel. It shows the message "Another Hradlo controls the layout" and sends no commands. To
+control the layout from the second computer:
 
-After the connection, the second Hradlo gets the state of switches, signals and sensors from the
-first one. This takes a few seconds. Both programs must have version 0.2.29 or later. With an older
-version, a switch has an unknown position until it moves.
+1. On the first computer, click "Other devices". Hradlo shows the address and the code. If the
+   button is not there, turn on "Allow control from other devices" as shown below.
+2. On the second computer, enter the address and click "Open the panel". The panel of the first
+   computer opens in the browser.
+3. Enter the code.
+
+If the first Hradlo is closed, click "Try again". The second Hradlo then controls the layout.
 
 The second Hradlo cannot find these programs and systems:
 
@@ -61,9 +65,9 @@ devices" under "Other devices".
 The connection has no encryption. Use it only in a network that you trust. Do not open it to the
 internet.
 
-To go back to the start screen, press Esc on the panel. You can also click "More" and then "Start
-screen". Hradlo asks you first. Then it stops all trains and cancels all train routes. The same
-happens when you close Hradlo.
+To go back to the start screen, press Esc on the panel. You can also click the three dots ("More")
+and then "Start screen". Hradlo asks you first. Then it stops all trains and cancels all train
+routes. The same happens when you close Hradlo.
 
 Esc has a different effect in these cases:
 
@@ -82,14 +86,14 @@ Hradlo selects its language from the languages of your system:
 - German, if German is before English
 - English in all other cases
 
-You can change the language on the start screen and on the panel under "More". The change applies to
-all open pages. Hradlo remembers it. Hradlo does not translate the names on your plan. In German,
-settings that only one model of decoder has keep their English names.
+You can change the language on the start screen and on the panel under the three dots ("More"). The
+change applies to all open pages. Hradlo remembers it. Hradlo does not translate the names on your
+plan. In German, settings that only one model of decoder has keep their English names.
 
 ## Look of the plan
 
-The plan can look like the control panel of a real railway. To select the look, click "More" on the
-panel. Each device has its own look.
+The plan can look like the control panel of a real railway. To select the look, click the three dots
+("More") on the panel. Each device has its own look.
 
 | Look | Free track | Train route | Shunting route | Occupied | Flickering sensor, faulty route |
 |---|---|---|---|---|---|
@@ -118,8 +122,9 @@ Yellow together with green shows a restriction. The tab "Signals" shows the exac
 ## Sounds
 
 One short sound tells you that a switch, a signal or a turntable moved. Two tones tell you about a
-fault of a train or a lost connection. To turn the sounds off, use "Sounds" under "More". Each
-device has its own setting. A browser plays sounds only after your first click on the page.
+fault of a train or a lost connection. To turn the sounds off, use "Sounds" under the three dots
+("More"). Each device has its own setting. A browser plays sounds only after your first click on the
+page.
 
 ## Window
 

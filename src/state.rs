@@ -1,12 +1,13 @@
 //! What we know about the layout from what we have heard.
 
+use crate::lang::pick;
 use crate::tr;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::time::{Duration, SystemTime};
 
 use crate::lbserver::{parse_line, Event, Line};
 use crate::loconet::{decode, Message, PROGRAMMER};
-use crate::plan::Plan;
+use crate::plan::{Feedback, Plan};
 
 /// A shorter "free" between two occupancies is most likely a loss of contact.
 const DROPOUT: Duration = Duration::from_millis(4000);
@@ -124,8 +125,12 @@ pub struct State {
     pub halted: bool,
     pub sensors: BTreeMap<u16, Sensor>,
     pub slots: BTreeMap<u8, Locomotive>,
-    /// Last command to the switches since connecting; true = straight.
+    /// Last command to the switches since connecting; true = straight. A switch with contacts
+    /// has the position they report, and none while it is not known.
     pub switches: BTreeMap<u16, bool>,
+    /// Contacts of the switches that have them, and the last commands of these switches.
+    contacts: BTreeMap<u16, Feedback>,
+    commanded: BTreeMap<u16, bool>,
     /// Switches and lights wired the other way round, see `plan::Switch::inverted`.
     inverted: BTreeSet<u16>,
     /// Names of the sections of the plan by their sensors.
@@ -156,7 +161,58 @@ impl State {
             let longest = self.delays.entry(sensor).or_default();
             *longest = delay.max(*longest);
         }
+        for v in &plan.switches {
+            let mut contacts = v.feedback.sensors();
+            if let Some(first) = contacts.next() {
+                let title = |side| format!("{}, {side}", v.title());
+                let (straight, diverging) = (
+                    title(pick("straight", "přímo", "gerade")),
+                    title(pick("diverging", "odbočkou", "abzweigend")),
+                );
+                let one = v.feedback.straight.map_or(diverging.clone(), |_| straight);
+                self.names.insert(first, one);
+                self.names.extend(contacts.map(|s| (s, diverging.clone())));
+            }
+        }
+        let all = plan.switches.iter().filter(|v| !v.feedback.is_none());
+        let all: BTreeMap<u16, Feedback> = all.map(|v| (v.address, v.feedback)).collect();
+        self.commanded.retain(|a, _| all.contains_key(a));
+        for a in all.keys().filter(|a| !self.contacts.contains_key(a)) {
+            let last = self.switches.get(a).map(|&p| (*a, p));
+            self.commanded.extend(last);
+        }
+        self.contacts = all;
         self.set_inverted(plan.inverted_outputs());
+        self.read_contacts(None);
+    }
+
+    pub fn has_contacts(&self, address: u16) -> bool {
+        self.contacts.contains_key(&address)
+    }
+
+    /// Switches with contacts and their last commands.
+    pub fn with_contacts(&self) -> impl Iterator<Item = (u16, Option<bool>)> + '_ {
+        let all = self.contacts.keys();
+        all.map(|&a| (a, self.commanded.get(&a).copied()))
+    }
+
+    /// The last command to a switch with contacts.
+    pub fn commanded(&self, address: u16) -> Option<bool> {
+        self.commanded.get(&address).copied()
+    }
+
+    /// Positions of switches after a report of this sensor, or of all.
+    fn read_contacts(&mut self, sensor: Option<u16>) {
+        for (&address, f) in &self.contacts {
+            if sensor.is_some_and(|s| !f.sensors().any(|own| own == s)) {
+                continue;
+            }
+            let active = |s: u16| self.sensors.get(&s).and_then(|s| s.occupied);
+            match f.position(active) {
+                Some(p) => drop(self.switches.insert(address, p)),
+                None => drop(self.switches.remove(&address)),
+            }
+        }
     }
 
     /// Call it often: believes the reports of free whose delay is over. Returns these
@@ -172,8 +228,10 @@ impl State {
 
     fn set_inverted(&mut self, inverted: BTreeSet<u16>) {
         for a in self.inverted.symmetric_difference(&inverted) {
-            if let Some(straight) = self.switches.get_mut(a) {
-                *straight = !*straight;
+            for known in [&mut self.switches, &mut self.commanded] {
+                if let Some(straight) = known.get_mut(a) {
+                    *straight = !*straight;
+                }
             }
         }
         self.inverted = inverted;
@@ -209,6 +267,7 @@ impl State {
                 (self.power, self.cut) = (None, false);
                 self.slots.clear();
                 self.switches.clear();
+                self.commanded.clear();
                 for s in self.sensors.values_mut() {
                     s.occupied = None;
                     s.free_since = None;
@@ -282,6 +341,7 @@ impl State {
                 let delay = self.delays.get(&address).copied().unwrap_or_default();
                 let sensor = self.sensors.entry(address).or_default();
                 sensor.report(time, occupied, delay);
+                self.read_contacts(Some(address));
             }
             Message::Speed { slot, speed } => self.slots.entry(slot).or_default().speed = speed,
             Message::DirectionFunctions { slot, forward, .. } => {
@@ -311,7 +371,11 @@ impl State {
                 straight,
                 active: true,
             } => {
-                self.switches.insert(address, straight);
+                let known = match self.has_contacts(address) {
+                    true => &mut self.commanded,
+                    false => &mut self.switches,
+                };
+                known.insert(address, straight);
             }
             Message::EmergencyStop => {
                 self.halted = true;

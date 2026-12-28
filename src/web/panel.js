@@ -89,7 +89,7 @@ function html(tag, attrs, ...children) {
   return e;
 }
 /// Thin marks on buttons, drawn like those of the zoom: characters for them look different in every system
-const ICONS = {close:"M6 6l12 12M18 6L6 18", up:"M6 15l6-6 6 6", back:"M15 6l-6 6 6 6", done:"M5 12.5l4.5 4.5L19 7.5", dots:"M5 12h.01M12 12h.01M19 12h.01", way:"M5 4v16l15-8z"};
+const ICONS = {close:"M6 6l12 12M18 6L6 18", up:"M6 15l6-6 6 6", back:"M15 6l-6 6 6 6", done:"M5 12.5l4.5 4.5L19 7.5", dots:"M5 12h.01M12 12h.01M19 12h.01", way:"M5 4v16l15-8z", undo:"M8.5 5L4 9.5l4.5 4.5M4 9.5h10.5a5 5 0 0 1 0 10H9"};
 function icon(name, more = "") {
   const e = svg("svg", {viewBox:"0 0 24 24", class:`icon ${more}`.trim(), "aria-hidden":true});
   svg("path", {d:ICONS[name]}, e);
@@ -119,6 +119,11 @@ function polyline(c, share = .5, before = null, after = null) {
   b.push(...(k ? [k[0], middle(k)] : [c[n]]));
   return "M" + b.map(x => x.join(" ")).join("L");
 }
+/// Both edges of a road and the dashes in its middle
+const roadPath = lines => lines.map(([a, b]) => {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (a[1] - b[1]) / l * 8, ny = (b[0] - a[0]) / l * 8;
+  return [1, -1].map(k => `M${a[0] + k * nx} ${a[1] + k * ny}L${b[0] + k * nx} ${b[1] + k * ny}`).join("");
+}).join("");
 const linesPath = lines => lines.map(c => c.length > 1 ? polyline(c) : `M${c[0].join(" ")}`).join("");
 /// Lines of a section, chamfered also where they meet another line
 function sectionPath(p, u) {
@@ -146,7 +151,7 @@ const drawnSignals = p => p.signals.filter(n => !n.implied);
 /// Rectangle around the whole plan
 function bounds(p, margin) {
   const b = [...p.sections.flatMap(u => u.lines.flat()), ...p.switches.flatMap(v => v.symbols.map(z => [z.x, z.y])),
-    ...p.labels.flatMap(n => [[n.x - n.text.length * 5, n.y], [n.x + n.text.length * 5, n.y]]), ...p.signals.map(n => [n.x, n.y]),
+    ...(p.structures || []).flatMap(t => t.lines.flat()), ...(p.arrows || []).map(a => [a.x, a.y]), ...p.labels.flatMap(n => [[n.x - n.text.length * 5, n.y], [n.x + n.text.length * 5, n.y]]), ...p.signals.map(n => [n.x, n.y]),
     ...(p.turntables || []).flatMap(t => [[t.x - t.radius, t.y - (t.travel ?? t.radius)], [t.x + t.radius, t.y + (t.travel ?? t.radius)]])];
   if (!b.length) b.push([0, 0], [1200, 500]);
   const x = b.map(a => a[0]), y = b.map(a => a[1]);
@@ -206,6 +211,13 @@ function draw(p, view) {
   const row = +(Object.entries(middle).sort((a, b) => b[1] - a[1])[0] || [0])[0];
   svg("path", {d:`M0 0H${TILE}V${TILE}`}, svg("pattern", {id:"tile", width:TILE, height:TILE, y:row - TILE / 2, patternUnits:"userSpaceOnUse"}, s));
   svg("rect", {x:-20000, y:-20000, width:40000, height:40000, class:"tiles", "pointer-events":"none"}, s);
+  // under the tracks, whose state must always be seen
+  (p.structures || []).forEach((t, i) => {
+    const g = svg("g", {class:t.road ? "structure road" : "structure", "data-list":"structures", "data-i":i}, s), d = linesPath(t.lines);
+    svg("path", {d, class:t.road ? "dashes" : ""}, g);
+    if (t.road) svg("path", {d:roadPath(t.lines)}, g);
+    svg("path", {d, class:"hit"}, g);
+  });
   for (const u of p.sections) svg("path", {d:sectionPath(p, u), class:"bed"}, s);
   // legs of switches a little longer, so that no seam stays where two of them meet
   for (const m of p.switches.flatMap(v => v.symbols))
@@ -231,6 +243,7 @@ function draw(p, view) {
     if (n.kind === "track") labelViews.push({e, section:p.sections.findIndex(u => distance([n.x, n.y], u) < 6)});
   });
   drawTables(p, s);
+  drawArrows(p, s);
   // masks lie under all symbols, so that they do not cut a leg of the next switch
   const masks = svg("g", {class:"switch"}, s);
   switchViews = p.switches.flatMap((v, i) => v.symbols.map((m, z) => {
@@ -248,7 +261,8 @@ function draw(p, view) {
       straight:[via(r), piece(b, m.slanted ? .6 : .42, 1)],
       branch:[via(b), piece(r, m.slanted ? .42 : .6, 1)],
       unknown:[via(r) + via(b), ""]};
-    const toggle = () => editor || command(`switch ${v.address} ${(state.switches[v.address] ?? state.lastSwitches[v.address]) === true ? 0 : 1}`);
+    // one whose contacts do not know goes by its last command
+    const toggle = () => editor || command(`switch ${v.address} ${(state.switches[v.address] ?? state.lastSwitches[v.address] ?? (state.contacts[v.address] || [])[0]) === true ? 0 : 1}`);
     g.onclick = toggle; g.onkeydown = onKey(toggle);
     return {v, g, t, active, idle, shapes, where};
   }));
@@ -376,6 +390,7 @@ function showRoutes(live) {
     routeKey = key;
     routeLayer.replaceChildren(...held.filter(p => !p.red).map(p => svg("path", {d:linesPath(p.lines), class:p.phase + p.shunt})));
   }
+  refreshArrows(held);
   const locked = {};
   heldSections = new Map(held.map(p => [p.section, (p.phase === "broken" ? " held broken" : " held") + p.shunt]));
   for (const p of held) for (const [address] of p.switches) locked[address] = (p.phase === "broken" ? " locked broken" : " locked") + p.shunt;
@@ -507,16 +522,58 @@ function showSensors(alive) {
     : say(`No answer from ${names}. Their sections count as occupied until they report`, `Neodpovídají ${names}. Jejich úseky se berou jako obsazené, dokud se neozvou`, `Keine Antwort von ${names}. Ihre Abschnitte gelten als besetzt, bis sie sich melden`));
 }
 
+// Another Hradlo controls the layout, so this one shows only how to open its panel
+let asideSince = 0, askedAgain = false;
+const otherAddress = $("#otherAddress"), OTHER_PORT = 8050;
+otherAddress.value = decodeURIComponent((document.cookie.match(/(?:^|; )other=([^;]*)/) || [])[1] || "");
+/// While it looks for the other one again, the panel stays hidden
+function standsAside(alive) {
+  const box = $("#other"), aside = !!alive && (state.control === "other" || !box.hidden && state.control === "asking");
+  if (aside && box.hidden) {
+    for (const d of document.querySelectorAll("dialog[open]")) d.close();
+    closePopup(); asideSince = Date.now();
+  }
+  if (box.hidden === aside) {
+    for (const e of document.body.children) if (!/^(SCRIPT|DIALOG)$/.test(e.tagName) && e !== box && e.id !== "toast") e.inert = aside;
+    box.hidden = !aside;
+    if (aside) otherAddress.focus();
+  }
+  if (askedAgain && state.control === "other" && Date.now() - asideSince > 1500) {
+    askedAgain = false;
+    text($("#otherResult"), say("Another Hradlo still controls the layout.", "Kolejiště pořád řídí jiné Hradlo.", "Ein anderes Hradlo steuert die Anlage noch."));
+  }
+  $("#otherAgain").disabled = askedAgain;
+  if (!aside) askedAgain = false;
+  return aside;
+}
+$("#other form").onsubmit = e => {
+  e.preventDefault();
+  const [, host, port] = /^(?:http:\/\/)?([a-z0-9][a-z0-9.-]*)(?::(\d{1,5}))?\/?$/i.exec(otherAddress.value.trim()) || [];
+  text($("#otherResult"), host ? "" : say("Enter the address as the first computer shows it.", "Zadejte adresu tak, jak ji ukazuje první počítač.", "Geben Sie die Adresse so ein, wie der erste Computer sie zeigt."));
+  if (!host) return otherAddress.focus();
+  const address = `${host}:${port || OTHER_PORT}`;
+  document.cookie = `other=${encodeURIComponent(address)}; path=/; max-age=31536000; SameSite=Strict`;
+  if (window.hasBoard) window.ipc.postMessage(`other ${address}`);
+  else window.open(`http://${address}/`, "_blank", "noopener");
+};
+$("#otherAgain").onclick = async () => {
+  text($("#otherResult"), ""); askedAgain = true; asideSince = Date.now(); $("#otherAgain").disabled = true;
+  if (await command("look-again", true)) return;
+  askedAgain = false; $("#otherAgain").disabled = false;
+  text($("#otherResult"), say("There is no connection to the command station.", "Není spojení s centrálou.", "Keine Verbindung zur Zentrale."));
+};
+$("#otherLeave").hidden = !window.hasBoard;
+$("#otherLeave").onclick = () => window.ipc.postMessage("leave");
+
 let sectionStates = [];
 function refresh() {
   const alive = Date.now() - lastState < 3500 && state;
+  if (standsAside(alive)) return;
   const banner = $("#lostBar");
   const error = !alive ? say("The panel has lost its connection to the program. The state on the plan is not valid. If the program is running, the trains stop within 6 s; otherwise use the button on the command station.", "Panel ztratil spojení s programem. Stav na plánku neplatí. Pokud program běží, vlaky do 6 s zastaví; jinak použijte tlačítko na centrále.", "Das Stellpult hat die Verbindung zum Programm verloren. Der Zustand im Gleisplan gilt nicht. Wenn das Programm läuft, halten die Züge innerhalb von 6 s an; sonst benutzen Sie die Taste an der Zentrale.")
     : !state.connected ? `${say("No connection to the command station", "Není spojení s centrálou", "Keine Verbindung zur Zentrale")} ${state.address}${state.error ? ": " + state.error : ""}`
     : state.unresponsive ? say("The command station does not confirm commands, stop the trains by the button on it", "Centrála nepotvrzuje povely, zastavujte tlačítkem na centrále", "Die Zentrale bestätigt keine Befehle, halten Sie die Züge mit der Taste an der Zentrale an") : "";
   text(banner, error); banner.hidden = !error;
-  const watches = alive && state.control === "watch";
-  $("#watchBar").hidden = !watches;
   const allowed = alive && state.connected && state.control === "own";
   document.querySelectorAll(".ctl,#cards button,#cards input").forEach(e => e.disabled = !allowed);
   if (!state) return;
@@ -549,11 +606,11 @@ function refresh() {
   for (const v of switchViews) {
     // until the command station says something, the position from the last time is shown
     const a = v.v.address, known = alive ? state.switches[a] : undefined, p = alive ? known ?? state.lastSwitches[a] : undefined;
-    const [o, k] = alive && !hidden && v.where && state.sensors[v.where.sensor] || [];
-    setClass(v.g, "switch" + (k ? " flicker" : o ? " occupied" : "") + (locked[a] || "") + (editor && editor.isSelected(v.g) ? " selected" : ""));
+    const [o, k] = alive && !hidden && v.where && state.sensors[v.where.sensor] || [], failed = alive && (state.contacts[a] || [])[1] === true;
+    setClass(v.g, "switch" + (failed ? " failed" : k ? " flicker" : o ? " occupied" : "") + (locked[a] || "") + (editor && editor.isSelected(v.g) ? " selected" : ""));
     const [active, idle] = v.shapes[p === undefined ? "unknown" : p ? "straight" : "branch"];
     if (v.active.getAttribute("d") !== active) { if (v.active.hasAttribute("d")) showMove(v.active); v.active.setAttribute("d", active); v.idle.setAttribute("d", idle); }
-    const name = `${switchName(v.v)} (${say("address", "adresa", "Adresse")} ${a}): ${p === undefined ? say("unknown position", "neznámá poloha", "unbekannte Stellung") : p ? say("straight", "přímo", "gerade") : say("diverging", "odbočkou", "abzweigend")}${p !== undefined && known === undefined ? say(", the last known before closing", ", naposledy před vypnutím", ", zuletzt vor dem Beenden") : ""}`;
+    const name = `${switchName(v.v)} (${say("address", "adresa", "Adresse")} ${a}): ${p === undefined ? say("unknown position", "neznámá poloha", "unbekannte Stellung") : p ? say("straight", "přímo", "gerade") : say("diverging", "odbočkou", "abzweigend")}${p !== undefined && known === undefined ? say(", the last known before closing", ", naposledy před vypnutím", ", zuletzt vor dem Beenden") : ""}${failed ? say(", it has not moved", ", nepřestavila se", ", sie hat sich nicht gestellt") : ""}`;
     text(v.t, name); v.g.setAttribute("aria-label", name);
   }
   for (const v of signalViews) {
@@ -651,6 +708,7 @@ function openPopup(menu, button, top) {
   menu.style.left = `${Math.max(8, Math.min(b.left, document.documentElement.clientWidth - menu.offsetWidth - 8))}px`;
 }
 // under the header, so that it never covers "Stop all trains"
+$("#more").append(icon("dots", "dots"));
 $("#more").onclick = () => popup && popup.menu === $("#moreMenu") ? closePopup() : openPopup($("#moreMenu"), $("#more"), Math.max(0, $("header").getBoundingClientRect().bottom) + 4);
 $("#board").onclick = () => openBoard();
 for (const m of document.querySelectorAll(".popup")) m.addEventListener("click", e => { if (e.target.closest("button")) closePopup(); });
@@ -691,7 +749,7 @@ $("#add").onclick = () => editLoco(null);
 $("#home").onclick = () => command("sim-home");
 // Esc goes one step back: first from an open box with choices and from a question, then from a route that is being chosen, then to the start screen
 addEventListener("keydown", e => {
-  if (e.key !== "Escape" || e.repeat) return;
+  if (e.key !== "Escape" || e.repeat || !$("#other").hidden) return;
   if (popup) { const b = popup.button; e.preventDefault(); closePopup(); return b.focus(); }
   if (!askBox.hidden) { e.preventDefault(); return closeAsk(); }
   if (editor || timetable || document.querySelector("dialog[open]")) return;

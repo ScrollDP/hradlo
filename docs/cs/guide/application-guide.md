@@ -1,7 +1,8 @@
 # Průvodce v aplikaci
 
-Průvodce vám ve 13 kapitolách ukáže celou aplikaci. Otevřete ho přes „Více“ a „Průvodce“. V ukázce a
-v novém profilu bez kolejí nebo lokomotiv se otevře sám. Natrvalo ho skryjete tlačítkem „Zavřít“.
+Průvodce vám ve 13 kapitolách ukáže celou aplikaci. Otevřete ho přes tři tečky („Více“) a
+„Průvodce“. V ukázce a v novém profilu bez kolejí nebo lokomotiv se otevře sám. Natrvalo ho skryjete
+tlačítkem „Zavřít“.
 
 Každá kapitola je seznam kroků. Otevřený krok řekne, k čemu funkce slouží. Zároveň označí na panelu
 tlačítko, které k ní patří. Když krok uděláte, průvodce ho odškrtne. Bez toho pokračujete tlačítkem

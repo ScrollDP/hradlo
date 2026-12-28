@@ -15,7 +15,7 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use super::{json_list, Controller};
+use super::{feedback, json_list, Controller};
 use crate::routes::{Route, Tracks};
 use crate::signals::{Aspect, Limit, Next};
 
@@ -72,6 +72,8 @@ pub(super) struct Lock {
     parts: Vec<PartState>,
     since: Instant,
     confirmed: Option<Instant>,
+    /// Since when the contacts of its switch have not reported the right position.
+    lost: Option<Instant>,
     /// False when the target is occupied: a clear signal would promise a free track.
     clear_signal: bool,
     pub(super) target_occupied: bool,
@@ -85,6 +87,12 @@ impl Lock {
     /// Parts still locked, with their index.
     fn held(&self) -> impl Iterator<Item = usize> + '_ {
         (0..self.parts.len()).filter(|&i| !self.parts[i].released)
+    }
+
+    /// Switches it still holds and the positions it needs.
+    fn switches(&self) -> impl Iterator<Item = (u16, bool)> + '_ {
+        let held = self.held().flat_map(|i| &self.route.parts[i].switches);
+        held.copied()
     }
 
     /// The train goes through the section of this part twice and may still be there with
@@ -105,7 +113,7 @@ impl Lock {
     }
 
     /// Position in which the route needs the switch.
-    fn holds_switch(&self, address: u16) -> Option<bool> {
+    pub(super) fn holds_switch(&self, address: u16) -> Option<bool> {
         self.held()
             .flat_map(|i| &self.route.parts[i].switches)
             .find(|s| s.0 == address)
@@ -212,7 +220,7 @@ impl Controller {
         }
     }
 
-    fn switch_name(&self, address: u16) -> String {
+    pub(super) fn switch_name(&self, address: u16) -> String {
         let v = self.plan.switches.iter().find(|v| v.address == address);
         match v {
             Some(v) if !v.name.is_empty() => v.title(),
@@ -414,7 +422,12 @@ impl Controller {
 
     /// Section with a train (or an unknown one) in which the switch lies,
     /// except the given one.
-    fn under_train(&self, now: Instant, address: u16, except: Option<usize>) -> Option<u16> {
+    pub(super) fn under_train(
+        &self,
+        now: Instant,
+        address: u16,
+        except: Option<usize>,
+    ) -> Option<u16> {
         let v = self.plan.switches.iter().find(|v| v.address == address)?;
         let mut sections = v.sensors.iter().copied();
         sections.find(|&b| {
@@ -469,6 +482,7 @@ impl Controller {
                 .collect(),
             since: now,
             confirmed: None,
+            lost: None,
             clear_signal: !c.target_occupied || shunting,
             target_occupied: c.target_occupied,
         });
@@ -528,6 +542,7 @@ impl Controller {
             parts: (0..route.parts.len()).map(state).collect(),
             since: now,
             confirmed: None,
+            lost: None,
             clear_signal: false,
             target_occupied: false,
             route: route.clone(),
@@ -800,6 +815,9 @@ impl Controller {
                             ));
                         }
                     }
+                } else if let Some(address) = self.failed_switch(l) {
+                    let why = self.not_moved(address);
+                    self.fail(now, l, &why);
                 } else {
                     l.confirmed = None;
                     if now.duration_since(l.since) > SWITCH_TIMEOUT {
@@ -831,21 +849,32 @@ impl Controller {
         }
 
         let moved = l
-            .held()
-            .flat_map(|i| &route.parts[i].switches)
+            .switches()
             .find(|s| self.state.switches.get(&s.0) != Some(&s.1));
-        if let Some(s) = moved {
-            let name = self.switch_name(s.0);
-            self.fail(
-                now,
-                l,
-                &tr!(
+        if let Some((address, position)) = moved {
+            let name = self.switch_name(address);
+            let by_command = !self.state.has_contacts(address)
+                || self.state.commanded(address) == Some(!position);
+            let since = *l.lost.get_or_insert(now);
+            let why = match by_command {
+                true => Some(tr!(
                     "{name} was moved by another throttle",
                     "{name} se přestavila jiným ovladačem",
                     "{name} wurde von einem anderen Fahrregler gestellt"
-                ),
-            );
-            return true;
+                )),
+                false if now.saturating_duration_since(since) >= feedback::LOST => Some(tr!(
+                    "{name} lost its position",
+                    "{name} ztratila polohu",
+                    "{name} hat ihre Lage verloren"
+                )),
+                false => None,
+            };
+            if let Some(why) = why {
+                self.fail(now, l, &why);
+                return true;
+            }
+        } else {
+            l.lost = None;
         }
 
         for i in first..=last {
@@ -917,15 +946,23 @@ impl Controller {
         }
     }
 
+    fn failed_switch(&self, l: &Lock) -> Option<u16> {
+        let failed = l.switches().find(|s| self.switch_failed(s.0));
+        failed.map(|s| s.0)
+    }
+
     fn switches_confirmed(&self, l: &Lock) -> bool {
-        l.held()
-            .flat_map(|i| &l.route.parts[i].switches)
-            .all(|&(address, position)| {
-                let command = self.switch_command(address, position, true);
-                self.state.switches.get(&address) == Some(&position)
-                    && !self.queue.iter().any(|p| p.data == command)
-                    && self.awaiting_ack.as_ref().is_none_or(|c| c.1 != command)
-            })
+        l.switches().all(|(address, position)| {
+            self.state.switches.get(&address) == Some(&position)
+                && !self.command_waits(address, position)
+        })
+    }
+
+    /// The command for the switch has not reached the command station yet.
+    pub(super) fn command_waits(&self, address: u16, position: bool) -> bool {
+        let command = self.switch_command(address, position, true);
+        self.queue.iter().any(|p| p.data == command)
+            || self.awaiting_ack.as_ref().is_some_and(|c| c.1 == command)
     }
 
     fn fail(&mut self, now: Instant, l: &mut Lock, why: &str) {

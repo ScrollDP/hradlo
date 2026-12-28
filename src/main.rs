@@ -745,6 +745,11 @@ fn panel(
                         controller.trains_placed(world.lock().unwrap().places());
                         controller.command(now, "stop").map(|()| String::new())
                     }
+                    Request::Command(p) if v.simulator && p.starts_with("sim-stick ") => {
+                        let address = p["sim-stick ".len()..].parse().unwrap_or(0);
+                        controller.notify(world.lock().unwrap().stick(address));
+                        Ok(String::new())
+                    }
                     // for the tests of what happens then
                     Request::Command(p) if cfg!(debug_assertions) && p == "trial-fault" => {
                         panic!("trial fault")

@@ -9,6 +9,9 @@ const HINTS = {
   track: say("Click to draw a track point by point. Its end catches on switches and other tracks, with the key Alt it does not. Finish it by a double click or Enter, cancel it by Esc. Then you can draw another one.", "Klikáním kreslete kolej bod po bodu. Konec se přichytí k výhybce i k jiné koleji, s klávesou Alt ne. Kolej dokončíte dvojklikem nebo klávesou Enter, zrušíte Esc. Potom můžete kreslit další.", "Zeichnen Sie das Gleis mit Klicks Punkt für Punkt. Das Ende rastet an Weichen und anderen Gleisen ein, mit der Taste Alt nicht. Doppelklick oder Enter beendet es, Esc bricht ab. Danach können Sie das nächste zeichnen."),
   switch: say("Click the place on the plan for the switch.", "Klikněte do plánku, kam výhybku umístit.", "Klicken Sie auf die Stelle im Gleisplan für die Weiche."),
   label: say("Click the place on the plan for the text.", "Klikněte do plánku, kam napsat text.", "Klicken Sie auf die Stelle im Gleisplan für den Text."),
+  structure: say("Click the place of a platform or a bridge. Then drag its ends. The key R turns it.", "Klikněte na místo nástupiště nebo mostu. Potom přetáhněte jeho konce. Klávesa R ho otočí.", "Klicken Sie auf die Stelle des Bahnsteigs oder der Brücke. Ziehen Sie danach die Enden. Die Taste R dreht."),
+  crossing: say("Click the track where the road crosses it. Then drag the ends of the road. The key R turns it.", "Klikněte na kolej, kde ji kříží silnice. Potom přetáhněte konce silnice. Klávesa R ji otočí.", "Klicken Sie auf das Gleis, wo die Straße es kreuzt. Ziehen Sie danach die Enden der Straße. Die Taste R dreht sie."),
+  arrow: say("Click the line where the arrow with the direction of the ride belongs. The key R moves it to the other side of the track.", "Klikněte na trať, kam patří šipka se směrem jízdy. Klávesa R ji přesune na druhou stranu koleje.", "Klicken Sie auf die Strecke, zu der der Pfeil mit der Fahrtrichtung gehört. Die Taste R setzt ihn auf die andere Seite des Gleises."),
   turntable: say("Click the middle of the turntable or traverser. Then draw the tracks up to its edge.", "Klikněte do středu točny nebo přesuvny. Potom k jejímu okraji dokreslete koleje.", "Klicken Sie auf die Mitte der Drehscheibe oder Schiebebühne. Zeichnen Sie danach die Gleise bis zu ihrem Rand."),
   signal: say("Click the track where the signal belongs.", "Klikněte na kolej, kam návěstidlo umístit.", "Klicken Sie auf das Gleis, zu dem das Signal gehört.")
 };
@@ -174,6 +177,11 @@ function divideTracks(p, {x, y}) {
   return parts.length;
 }
 /// The first address after the others of the same kind that nothing in the plan has
+/// A number that no section, turntable or contact has
+function freeSensor({sections, switches, turntables = []}) {
+  const all = [...sections, ...turntables].map(u => u.sensor || 0).concat(switches.flatMap(v => v.feedback ? [v.feedback.straight || 0, v.feedback.diverging || 0] : []));
+  return Math.min(4096, Math.max(0, ...all) + 1);
+}
 function freeAddress({switches, lights, signals, turntables = []}, others) {
   const max = Math.max(0, ...others.map(v => v.address));
   const used = new Set([...switches, ...lights].map(v => v.address).concat(signals.flatMap(n => [n.stop, ...Object.values(n.proceed)]).concat(turntables.flatMap(t => [t.half_turn, ...t.tracks.flatMap(k => [k.command, k.other_end])])).filter(Boolean).map(c => c[0])));
@@ -196,9 +204,16 @@ class Editor {
     this.buttons = {};
     const n = (id, label) => this.buttons[id] = html("button", {textContent:label, onclick:() => this.setTool(id)});
     const b = (id, label, f, tr = "") => this.buttons[id] = html("button", {textContent:label, className:tr, onclick:f});
+    // the same arrow for both, the way forward is turned round
+    const arrow = (id, name, key, f) => {
+      const title = `${name} (${/Mac|iP/.test(navigator.platform) ? "Cmd" : say("Ctrl", "Ctrl", "Strg")}+${key})`;
+      this.buttons[id] = iconButton("undo", title, f);
+      if (id === "redo") this.buttons[id].firstChild.classList.add("reverse");
+      return this.buttons[id];
+    };
     $("#tools").replaceChildren(
-      n("select", say("Select and move", "Vybrat a posunout", "Auswählen und verschieben")), n("track", say("+ Track", "+ Kolej", "+ Gleis")), n("switch", say("+ Switch", "+ Výhybka", "+ Weiche")), n("signal", say("+ Signal", "+ Návěstidlo", "+ Signal")), n("turntable", say("+ Turntable", "+ Točna", "+ Drehscheibe")), n("label", say("+ Label", "+ Nápis", "+ Beschriftung")),
-      b("undo", say("Undo", "Zpět", "Rückgängig"), () => this.step(this.undoStack, this.redoStack)), b("redo", say("Redo", "Znovu", "Wiederholen"), () => this.step(this.redoStack, this.undoStack)),
+      n("select", say("Select and move", "Vybrat a posunout", "Auswählen und verschieben")), n("track", say("+ Track", "+ Kolej", "+ Gleis")), n("switch", say("+ Switch", "+ Výhybka", "+ Weiche")), n("signal", say("+ Signal", "+ Návěstidlo", "+ Signal")), n("turntable", say("+ Turntable", "+ Točna", "+ Drehscheibe")), n("structure", say("+ Platform", "+ Nástupiště", "+ Bahnsteig")), n("arrow", say("+ Arrow", "+ Šipka", "+ Pfeil")), n("crossing", say("+ Crossing", "+ Přejezd", "+ Bahnübergang")), n("label", say("+ Label", "+ Nápis", "+ Beschriftung")),
+      arrow("undo", say("Undo", "Zpět", "Rückgängig"), "Z", () => this.step(this.undoStack, this.redoStack)), arrow("redo", say("Redo", "Znovu", "Wiederholen"), say("Shift+Z", "Shift+Z", "Umschalt+Z"), () => this.step(this.redoStack, this.undoStack)),
       html("span", {className:"spacer"}),
       b("check", say("Check of the plan", "Kontrola plánu", "Prüfung des Gleisplans"), () => { this.setTool("select"); this.at = this.sel = null; this.render(); }),
       b("discard", say("Discard changes", "Zahodit změny", "Änderungen verwerfen"), () => this.leave()), b("save", say("Save plan", "Uložit plán", "Gleisplan speichern"), () => this.save(), "primary"));
@@ -403,7 +418,7 @@ class Editor {
     this.buttons.undo.disabled = !this.undoStack.length; this.buttons.redo.disabled = !this.redoStack.length;
     $("#plan").classList.toggle("drawing", this.tool !== "select");
     s.querySelectorAll("text[data-list]").forEach(t => t.classList.toggle("selected", this.isSelected(t)));
-    if (this.tool === "select" && this.sel && this.sel.list === "sections") this.selected.lines.forEach((c, ci) => c.forEach(([x, y], bi) =>
+    if (this.tool === "select" && this.sel && this.selected.lines) this.selected.lines.forEach((c, ci) => c.forEach(([x, y], bi) =>
       svg("circle", {cx:x, cy:y, r:7, class:"handle", "data-c":ci, "data-b":bi}, s)));
     for (const [x, y] of freeLegs(this.p)) svg("circle", {cx:x, cy:y, r:5, class:"loose"}, s);
     if (this.at) svg("circle", {cx:this.at[0], cy:this.at[1], r:16, class:"loose"}, s);
@@ -516,6 +531,22 @@ class Editor {
         fitTracks(p, p.turntables[p.turntables.length - 1]);
       });
       this.select("turntables", this.p.turntables.length - 1);
+    } else if (this.tool === "structure") {
+      this.change(p => (p.structures ||= []).push({lines:[[[b[0] - 80, b[1]], [b[0] + 80, b[1]]]]}));
+      this.select("structures", this.p.structures.length - 1);
+    } else if (this.tool === "arrow") {
+      const [x, y] = this.onTrack(b, 20);
+      if (!lineAt(this.p, [x, y])) return toast(say("Click a track.", "Klikněte na kolej.", "Klicken Sie auf ein Gleis."));
+      this.change(p => (p.arrows ||= []).push({x, y}));
+      this.select("arrows", this.p.arrows.length - 1);
+    } else if (this.tool === "crossing") {
+      const [x, y] = e.altKey ? b : this.onTrack(b, 20);
+      // across the nearest track, so along a vertical one the road is horizontal
+      const [, along] = this.p.sections.flatMap(u => u.lines).flatMap(c => c.slice(1).map((o, k) => [gapOf(nearestOn([x, y], c[k], o), [x, y]), Math.abs(o[1] - c[k][1]) > Math.abs(o[0] - c[k][0])]))
+        .sort((o, k) => o[0] - k[0])[0] || [];
+      const [dx, dy] = along ? [40, 0] : [0, 40];
+      this.change(p => (p.structures ||= []).push({lines:[[[x - dx, y - dy], [x + dx, y + dy]]], road:true}));
+      this.select("structures", this.p.structures.length - 1);
     } else if (this.tool === "label") {
       this.change(p => p.labels.push({x:b[0], y:b[1], text:say("Label", "Nápis", "Beschriftung"), kind:"station"}));
       this.select("labels", this.p.labels.length - 1);
@@ -539,15 +570,19 @@ class Editor {
       return this.showCaught();
     }
     if (!this.drag) return;
-    const t = this.drag, v = this.selected, b = t.c === undefined ? this.point(e) : this.point(e, !e.altKey, v.lines[t.c], t.b);
+    const t = this.drag, v = this.selected, b = t.c === undefined ? this.point(e) : this.point(e, !e.altKey && this.sel.list === "sections", v.lines[t.c], t.b);
     const o = JSON.parse(t.original)[this.sel.list][this.sel.i];
     const dx = b[0] - t.from[0], dy = b[1] - t.from[1];
-    if (t.c !== undefined) v.lines[t.c] = this.bent(o.lines[t.c], t.b, b, v.lines[t.c]);
-    else if (this.sel.list === "sections") v.lines = o.lines.map(c => c.map(p => [p[0] + dx, p[1] + dy]));
+    if (t.c !== undefined) {
+      const line = this.bent(o.lines[t.c], t.b, b, v.lines[t.c]);
+      // a platform must not shrink to a point that nobody can click
+      if (this.sel.list === "sections" || gapOf(line[0], line[line.length - 1]) >= 2 * GRID) v.lines[t.c] = line;
+    }
+    else if (o.lines) v.lines = o.lines.map(c => c.map(p => [p[0] + dx, p[1] + dy]));
     else {
       // a click without a move changes nothing
       const from = this.sel.list === "switches" ? o.symbols[t.z] : o, q = [from.x + dx, from.y + dy], stays = !dx && !dy || e.altKey;
-      const [x, y] = stays ? q : this.sel.list === "switches" ? this.onBranch(q) : this.sel.list === "signals" ? this.onTrack(q, SNAP) : q;
+      const [x, y] = stays ? q : this.sel.list === "switches" ? this.onBranch(q) : ["signals", "arrows"].includes(this.sel.list) ? this.onTrack(q, SNAP) : q;
       Object.assign(this.sel.list === "switches" ? v.symbols[t.z] : v, {x, y});
     }
     t.moved = JSON.stringify(this.p) !== t.original;
@@ -570,7 +605,7 @@ class Editor {
     if (t && t.moved && this.sel.list === "turntables") fitTracks(this.p, this.selected);
     if (t && t.moved) fitSensors(JSON.parse(t.original), this.p);
     if (t && t.moved) { this.undoStack.push(t.original); this.redoStack = []; this.render(); }
-    if (t && t.moved && t.c !== undefined) { const b = this.selected.lines[t.c][t.b]; this.addSwitches(at => gapOf(at, b) <= MEET); }
+    if (t && t.moved && t.c !== undefined && this.sel.list === "sections") { const b = this.selected.lines[t.c][t.b]; this.addSwitches(at => gapOf(at, b) <= MEET); }
   }
   /// The promise ends when the switches of the finished track are there
   finish() {
@@ -644,7 +679,7 @@ class Editor {
     const all = t.sort((a, b) => a[0] - b[0]).map(k => k[1]);
     return all.find(fits) || all.map(m => ({...m, slanted:true})).find(fits) || all[0];
   }
-  /// Turns the selected switch, signal or track; labels and turntables have no direction
+  /// Turns the selected switch, signal, track or platform; labels and turntables have no direction
   turn() {
     const v = !this.drag && this.selected, {list} = this.sel || {};
     if (v && list === "switches") this.change(() => {
@@ -652,7 +687,8 @@ class Editor {
       [m.right, m.down] = m.down ? m.right ? [false, true] : [false, false] : m.right ? [true, true] : [true, false];
     });
     else if (v && list === "signals") this.change(() => v.left = !v.left);
-    else if (v && list === "sections") {
+    else if (v && list === "arrows") this.change(() => v.other_side = !v.other_side);
+    else if (v && v.lines) {
       // around one place of the grid, so that the fourth turn brings the track back
       const middle = i => { const k = v.lines.flat().map(b => b[i]); return Math.round((Math.min(...k) + Math.max(...k)) / 2 / GRID) * GRID; };
       const [cx, cy] = this.sel.middle ||= [middle(0), middle(1)];
@@ -709,16 +745,20 @@ class Editor {
       d.push(html("p", {textContent:HINTS[this.tool]}));
       if (this.tool === "select") {
         d.push(this.mistakeList);
-        input(say("Name of the layout", "Název kolejiště", "Name der Anlage"), this.p.name, t => t ? this.change(p => p.name = t) : reject(say("Fill in the name.", "Vyplňte název.", "Geben Sie den Namen ein.")), {maxLength:60});
-        if (!isDemo) {
-          input(say("Name of the command station", "Název centrály", "Name der Zentrale"), this.p.command_station_name, t => this.change(p => p.command_station_name = t), {maxLength:60, title:say("An empty field shows the name that the command station reports", "Prázdné pole ukáže název, který o sobě hlásí sama centrála", "Ein leeres Feld zeigt den Namen, den die Zentrale meldet")});
-          d.push(html("p", {textContent:say(`Connection: ${state.system}, ${state.address}. You can change it when the application starts.`, `Připojení: ${state.system}, ${state.address}. Změníte ho při spuštění aplikace.`, `Verbindung: ${state.system}, ${state.address}. Ändern lässt sie sich beim Start der Anwendung.`)}));
-        }
         if (this.p.signals.length) checkbox(say("Trains go from section to section, signals are only an addition", "Vlaky jezdí od úseku k úseku, návěstidla jsou jen doplněk", "Züge fahren von Abschnitt zu Abschnitt, Signale sind nur eine Ergänzung"), !!this.p.by_sections, x => this.p.by_sections = x);
         if (state.bridged) checkbox(say("Swap straight and diverging for all switches and signals", "Prohodit přímo a odbočku u všech výhybek a návěstidel", "Gerade und abzweigend für alle Weichen und Signale vertauschen"), this.p.swapped_outputs, x => this.p.swapped_outputs = x);
         d.push(html("button", {type:"button", className:"danger", textContent:say("Start with an empty plan", "Začít s prázdným plánem", "Mit leerem Gleisplan beginnen"),
-          onclick:() => { this.change(p => { p.sections = []; p.switches = []; p.labels = []; p.signals = []; p.trains = []; delete p.turntables; delete p.rules; }); toast(say("The plan is empty. Get it back by the button Undo.", "Plán je prázdný. Vrátíte ho tlačítkem Zpět.", "Der Gleisplan ist leer. Zurück holen Sie ihn mit der Schaltfläche Rückgängig.")); }}));
+          onclick:() => { this.change(p => { p.sections = []; p.switches = []; p.labels = []; p.signals = []; p.trains = []; delete p.turntables; delete p.structures; delete p.arrows; delete p.rules; }); toast(say("The plan is empty. Get it back by the arrow Undo.", "Plán je prázdný. Vrátíte ho šipkou Zpět.", "Der Gleisplan ist leer. Zurück holen Sie ihn mit dem Pfeil Rückgängig.")); }}));
       }
+    } else if (this.sel.list === "arrows") {
+      heading(say("Direction of the ride", "Směr jízdy na trati", "Fahrtrichtung"));
+      d.push(html("p", {textContent:say("Shows the direction of the train route that is set over the line, between the nearest switches. Trains do not go by it. The look of a relay desk shows it only here.", "Ukazuje směr jízdní cesty postavené na trati mezi nejbližšími výhybkami. Vlaky se podle ní neřídí. Vzhled reléového pultu ji ukazuje jen tady.", "Zeigt die Richtung der Fahrstraße, die auf der Strecke zwischen den nächsten Weichen eingestellt ist. Züge richten sich nicht danach. Das Aussehen Relaisstellpult zeigt ihn nur hier.")}));
+      checkbox(say("On the other side of the track", "Na druhé straně koleje", "Auf der anderen Seite des Gleises"), !!v.other_side, x => v.other_side = x);
+      deleteButton();
+    } else if (this.sel.list === "structures") {
+      heading(v.road ? say("Level crossing", "Přejezd", "Bahnübergang") : say("Platform or bridge", "Nástupiště nebo most", "Bahnsteig oder Brücke"));
+      d.push(html("p", {textContent:say("Only a drawing, trains do not know about it. Drag its ends, the key R turns it.", "Jen kresba, vlaky o ní nevědí. Přetáhněte její konce, klávesa R ji otočí.", "Nur eine Zeichnung, Züge wissen nichts davon. Ziehen Sie die Enden, die Taste R dreht sie.")}));
+      deleteButton();
     } else if (this.sel.list === "turntables") {
       tableProperties(this, v, {heading, input, checkbox, reject, toNumber, add:(...e) => d.push(...e), deleteButton});
     } else if (this.sel.list === "sections") {
@@ -786,6 +826,29 @@ class Editor {
         a => { this.change(() => v.address = a); toast(say(`Address ${a} set.`, `Adresa ${a} nastavena.`, `Adresse ${a} eingetragen.`)); }));
       checkbox(say("Wired the other way round (tick it when the switch moves opposite to the plan)", "Obráceně zapojená (zaškrtněte, když se přestavuje opačně než na plánku)", "Umgekehrt verdrahtet (anhaken, wenn die Weiche entgegengesetzt zum Gleisplan stellt)"), !!v.inverted, x => v.inverted = x);
       checkbox(say("Speed 60 over the diverging leg (otherwise 40), for the signals", "Odbočkou rychlostí 60 (jinak 40), pro návěstidla", "Geschwindigkeit 60 über den abzweigenden Strang (sonst 40), für die Signale"), !!v.fast, x => v.fast = x);
+      const f = v.feedback || {}, contacts = [f.straight, f.diverging].filter(Boolean).length;
+      const choice = (label, options, chosen, act) => { const e = html("select", {onchange:() => this.change(() => act(e.selectedIndex))}, ...options.map(textContent => html("option", {textContent}))); e.selectedIndex = chosen; d.push(html("label", {}, label, e)); };
+      const contact = (label, side) => input(label, f[side], t => {
+        const n = toNumber(t, 4096);
+        if (n === null) return reject(say("A sensor number is 1 to 4096.", "Číslo snímače je 1 až 4096.", "Eine Meldernummer ist 1 bis 4096."));
+        this.change(() => f[side] = n);
+      }, {inputMode:"numeric"});
+      choice(say("Feedback", "Zpětná vazba", "Rückmeldung"),
+        [say("None", "Žádná", "Keine"), say("One sensor", "Jeden snímač", "Ein Melder"), say("Two sensors", "Dva snímače", "Zwei Melder")], contacts, k => {
+          if (!k) return delete v.feedback;
+          v.feedback = k === 1 ? {diverging:f.diverging || freeSensor(this.p)} : {...f};
+          if (k === 2) for (const side of ["straight", "diverging"]) v.feedback[side] ||= freeSensor(this.p);
+        });
+      if (contacts === 1) {
+        const side = f.straight ? "straight" : "diverging";
+        contact(say("Number of the sensor", "Číslo snímače", "Nummer des Melders"), side);
+        choice(say("The contact is on when the switch is set", "Kontakt je sepnutý, když je výhybka", "Der Kontakt ist geschlossen, wenn die Weiche liegt"),
+          [say("straight", "přímo", "gerade"), say("diverging", "odbočkou", "abzweigend")], +!f.straight, k => v.feedback = {[k ? "diverging" : "straight"]:f[side]});
+        if (v.symbols.length > 1) d.push(html("p", {textContent:say("Two switches have this address. One sensor does not notice when only one of them moves.", "Tuhle adresu mají dvě výhybky. Jeden snímač nepozná, že se přestavila jen jedna z nich.", "Zwei Weichen haben diese Adresse. Ein Melder merkt nicht, wenn sich nur eine davon stellt.")}));
+      } else if (contacts) {
+        contact(say("Sensor of the straight position", "Snímač polohy přímo", "Melder der geraden Lage"), "straight");
+        contact(say("Sensor of the diverging position", "Snímač polohy odbočkou", "Melder der abzweigenden Lage"), "diverging");
+      }
       input(say("Do not move it when these sensors are occupied", "Nepřestavovat, když jsou obsazené snímače", "Nicht stellen, wenn diese Melder besetzt sind"), v.sensors.join(", "), t => {
         const h = t.split(/[\s,;]+/).filter(Boolean).map(x => toNumber(x, 4096));
         if (h.includes(null)) return reject(say("Enter numbers of sensors separated by commas.", "Zadejte čísla snímačů oddělená čárkou.", "Geben Sie die Meldernummern durch Kommas getrennt ein."));

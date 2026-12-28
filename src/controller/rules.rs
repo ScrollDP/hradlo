@@ -143,6 +143,10 @@ impl Controller {
             let Some(&p) = self.state.switches.get(&v.address) else {
                 continue;
             };
+            // without power the contacts may tell nonsense
+            if self.state.has_contacts(v.address) && !self.detection_valid(now) {
+                continue;
+            }
             let changed = self.rules.switches.insert(v.address, p) != Some(p);
             // a rule does not start another one this way, they could go round forever
             let own = changed && self.rules.own.remove(&v.address) == Some(p);

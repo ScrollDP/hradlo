@@ -42,7 +42,7 @@ if (location.hash) history.replaceState(null, "", location.pathname);
   <button id="modelTime" title="Set the model time" data-cs-title="Nastavit modelový čas" data-de-title="Modellzeit stellen" hidden><span data-cs="Modelový čas" data-de="Modellzeit">Model time</span> <b></b></button>
   <button id="board" data-cs="Odjezdová tabule" data-de="Abfahrtstafel">Departure board</button>
   <button id="tablet" data-cs="Další zařízení" data-de="Weitere Geräte" hidden>Other devices</button>
-  <button id="more" aria-haspopup="true" aria-expanded="false" aria-controls="moreMenu" data-cs="Více" data-de="Mehr">More</button>
+  <button id="more" class="only" title="More" data-cs-title="Více" data-de-title="Mehr" aria-label="More" data-cs-aria-label="Více" data-de-aria-label="Mehr" aria-haspopup="true" aria-expanded="false" aria-controls="moreMenu"></button>
   <button id="power" class="ctl"><span class="led"></span><span data-cs="Napájení ?" data-de="Gleisspannung ?">Track power ?</span></button>
   <button id="stop" class="ctl" data-cs="Stop všech vlaků" data-de="Alle Züge anhalten">Stop all trains</button>
 </header>
@@ -56,7 +56,14 @@ if (location.hash) history.replaceState(null, "", location.pathname);
   <button id="leave" title="Key Esc" data-cs-title="Klávesa Esc" data-de-title="Taste Esc" data-cs="Úvodní obrazovka" data-de="Startbildschirm" hidden>Start screen</button>
 </div>
 <div id="lostBar" class="banner" role="alert" hidden></div>
-<div id="watchBar" class="banner" role="status" data-cs="Kolejiště řídí jiné Hradlo, tady ho jde jen sledovat. Řídit ho odtud můžete v prohlížeči: adresu a kód ukáže na druhém počítači tlačítko „Další zařízení“." data-de="Ein anderes Hradlo steuert die Anlage, hier können Sie nur zusehen. Im Browser können Sie sie auch von hier steuern: Adresse und Code zeigt auf dem anderen Computer die Schaltfläche „Weitere Geräte“." hidden>Another Hradlo controls the layout, here you can only watch it. You can control it from here in a browser: the button "Other devices" on the other computer shows the address and the code.</div>
+<div id="other" role="alert" hidden><form>
+  <h2 data-cs="Kolejiště řídí jiné Hradlo" data-de="Ein anderes Hradlo steuert die Anlage">Another Hradlo controls the layout</h2>
+  <p data-cs="Kolejiště smí řídit jen jedno Hradlo. Odtud ho můžete řídit v prohlížeči, na panelu prvního počítače." data-de="Nur ein Hradlo darf die Anlage steuern. Von hier steuern Sie sie im Browser, auf dem Stellpult des ersten Computers.">Only one Hradlo may control the layout. From here you can control it in a browser, on the panel of the first computer.</p>
+  <label><span data-cs="Adresa prvního počítače" data-de="Adresse des ersten Computers">Address of the first computer</span><input id="otherAddress" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+  <p class="note" data-cs="Adresu a kód ukáže na prvním počítači tlačítko „Další zařízení“. Když tam není, zapněte v jeho Nastavení na úvodní obrazovce „Povolit ovládání z dalších zařízení“ a připojte ho znovu." data-de="Adresse und Code zeigt auf dem ersten Computer die Schaltfläche „Weitere Geräte“. Fehlt sie dort, schalten Sie in seinen Einstellungen auf dem Startbildschirm „Steuerung von weiteren Geräten erlauben“ ein und verbinden Sie ihn neu.">The button "Other devices" on the first computer shows the address and the code. If it is not there, turn on "Allow control from other devices" in its Settings on the start screen and connect it again.</p>
+  <p id="otherResult" role="status"></p>
+  <div><button id="otherLeave" type="button" data-cs="Úvodní obrazovka" data-de="Startbildschirm" hidden>Start screen</button><button id="otherAgain" type="button" data-cs="Zkusit znovu" data-de="Erneut versuchen">Try again</button><button class="primary" data-cs="Otevřít panel" data-de="Stellpult öffnen">Open the panel</button></div>
+</form></div>
 <div id="simBar" class="banner" hidden><span data-cs="Simulátor, skutečné kolejiště se neovládá" data-de="Simulator, die echte Anlage wird nicht gesteuert">Simulator, the real layout is not controlled</span> <button id="home" data-cs="Vrátit vlaky domů" data-de="Züge nach Hause stellen">Return trains home</button></div>
 <div id="placesBar" class="banner" role="status" hidden><span></span> <button id="places" data-cs="Zkontrolovat polohy…" data-de="Positionen prüfen…">Check the positions…</button></div>
 <div id="autoBar" class="banner" role="status" hidden><span></span> <button id="resume" class="ctl" data-cs="Pokračovat" data-de="Weiter">Continue</button></div>
@@ -127,6 +134,7 @@ if (location.hash) history.replaceState(null, "", location.pathname);
 <script src="/lists.js"></script>
 <script src="/rules.js"></script>
 <script src="/turntables.js"></script>
+<script src="/arrows.js"></script>
 <script src="/wagons.js"></script>
 <script src="/clock.js"></script>
 <script src="/drawings.js"></script>

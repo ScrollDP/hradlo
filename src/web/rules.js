@@ -50,7 +50,7 @@ LISTS.rules = {
 /// Adds (null) or edits a rule
 function editRule(index) {
   const known = index === null ? null : plan.rules[index], o = $("#dialog");
-  const sensors = LISTS.sensors.rows().sort((a, b) => a.name.localeCompare(b.name, LOCALE, {numeric:true}));
+  const sensors = LISTS.sensors.rows().filter(r => !r.contact).sort((a, b) => a.name.localeCompare(b.name, LOCALE, {numeric:true}));
   const r = known ? copy(known) : {name:"", when:{kind:sensors.length ? "occupied" : "button", ...(sensors.length ? {sensor:sensors[0].number} : {})}, steps:[]};
   const error = html("p", {className:"error"}), form = html("form", {className:"rule"});
   const select = (all, value, onChange, ariaLabel = "") => {

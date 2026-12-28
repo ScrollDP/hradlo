@@ -58,6 +58,8 @@ enum AppEvent {
     Board,
     /// Stop the trains and go back to the start screen.
     Leave,
+    /// Open the panel of another Hradlo in a browser: "host:port".
+    Other(String),
     /// Request of the start screen: state, on, off, page, install.
     Update(String),
     /// Whether a tablet may open the panel, from the next start of it.
@@ -510,6 +512,7 @@ fn message_of_page(text: String) -> AppEvent {
         Some(("sizes", s)) => AppEvent::Sizes(s.into()),
         Some(("learned", s)) => AppEvent::Learned(s.into()),
         Some(("sounds", s)) => AppEvent::Sounds(s == "on"),
+        Some(("other", address)) => AppEvent::Other(address.into()),
         _ => AppEvent::Selected(text),
     }
 }
@@ -829,6 +832,13 @@ pub fn start(
                 },
             },
             Event::UserEvent(AppEvent::Leave) => leave.store(true, Ordering::SeqCst),
+            Event::UserEvent(AppEvent::Other(address)) => {
+                if let Some(page) = other_panel(&address) {
+                    if let Err(e) = profiles::open(page.as_ref()) {
+                        eprintln!("{page}: {e}");
+                    }
+                }
+            }
             // the trains stand and everything is closed
             Event::UserEvent(AppEvent::Finished(Ok(())))
                 if leave.load(Ordering::SeqCst) && !quit.load(Ordering::SeqCst) =>
@@ -964,6 +974,16 @@ fn is_panel(address: &str) -> bool {
     port.is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
 }
 
+/// The page of another Hradlo. The address is given to a program of the system, so it may be
+/// nothing else than a computer and a port.
+fn other_panel(address: &str) -> Option<String> {
+    let (host, port) = address.split_once(':')?;
+    let port: u16 = port.parse().ok()?;
+    let known = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-');
+    let good = host.starts_with(|c: char| c.is_ascii_alphanumeric()) && host.bytes().all(known);
+    good.then(|| format!("http://{host}:{port}/"))
+}
+
 /// The departure board, so that it can be on another screen. It only shows things;
 /// closing it changes nothing.
 fn board_window(
@@ -998,6 +1018,25 @@ mod tests {
     use hradlo::stations::System;
 
     #[test]
+    fn panel_of_another_hradlo() {
+        let page = |a: &str| other_panel(a);
+        assert_eq!(page("10.0.0.5:8080").unwrap(), "http://10.0.0.5:8080/");
+        assert_eq!(page("my-pc.local:80").unwrap(), "http://my-pc.local:80/");
+        for wrong in [
+            "",
+            "10.0.0.5",
+            "-a:80",
+            ":80",
+            "a b:80",
+            "a:99999",
+            "a/b:80",
+            "file:///x",
+        ] {
+            assert_eq!(page(wrong), None, "{wrong}");
+        }
+    }
+
+    #[test]
     fn messages_of_pages() {
         let m = |t: &str| message_of_page(t.into());
         assert!(matches!(m("leave"), AppEvent::Leave));
@@ -1008,6 +1047,7 @@ mod tests {
             AppEvent::Language(Language::Czech)
         ));
         assert!(matches!(m("sizes 1-2-3"), AppEvent::Sizes(s) if s == "1-2-3"));
+        assert!(matches!(m("other pc:8080"), AppEvent::Other(s) if s == "pc:8080"));
         // everything else is the choice of a mode
         assert!(matches!(m("simulator"), AppEvent::Selected(s) if s == "simulator"));
         assert!(matches!(m("control lbserver x"), AppEvent::Selected(_)));

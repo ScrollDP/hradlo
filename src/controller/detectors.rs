@@ -166,7 +166,7 @@ impl Controller {
     }
 
     pub(super) fn ask_step(&mut self, now: Instant) {
-        if self.power_is_cycled(now) {
+        if self.is_aside() || self.power_is_cycled(now) {
             return;
         }
         let Some(mut a) = self.asking.take() else {
@@ -248,7 +248,7 @@ impl Controller {
         )
     }
 
-    fn silent_sensors(&self) -> Vec<u16> {
+    pub(super) fn silent_sensors(&self) -> Vec<u16> {
         let known = |a: &u16| {
             let sensor = self.state.sensors.get(a);
             sensor.is_some_and(|s| s.occupied.is_some())

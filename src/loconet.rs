@@ -284,11 +284,6 @@ pub fn decode(b: &[u8]) -> Result<Message, MessageError> {
             "hledání jiného Hradla",
             "Suche nach einem anderen Hradlo",
         )),
-        0xE5 if crate::encode::read_peer_state(b).is_some() => other(pick(
-            "state of the layout for another Hradlo",
-            "stav kolejiště pro jiné Hradlo",
-            "Zustand der Anlage für ein anderes Hradlo",
-        )),
         0xE5 => other(pick(
             "peer transfer",
             "přenos mezi zařízeními",
