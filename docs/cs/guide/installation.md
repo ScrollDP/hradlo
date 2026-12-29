@@ -7,8 +7,8 @@ vydání](https://github.com/hradlo-app/hradlo/releases/latest).
 |---|---|---|
 | Windows 10 a 11 (64bitové) | `Hradlo-Setup.exe` | Spusťte instalátor. Správce počítače nepotřebuje. Když se objeví „Systém Windows ochránil váš počítač“, klikněte na „Další informace“ a potom na „Přesto spustit“. |
 | macOS 11 a novější | `Hradlo.dmg` | Otevřete soubor. Přetáhněte Hradlo do Aplikací. První spuštění macOS zablokuje. Otevřete Nastavení systému, Soukromí a zabezpečení. Klikněte na „Přesto otevřít“. |
-| Ubuntu 22.04, Debian 12 a novější | `hradlo-linux-amd64.deb` | Spusťte `sudo apt install ./hradlo-linux-amd64.deb`. Potom spusťte Hradlo z nabídky. |
-| Raspberry Pi (64bitový systém, Debian 12 a novější) | `hradlo-linux-arm64.deb` | Spusťte `sudo apt install ./hradlo-linux-arm64.deb`. Potom spusťte Hradlo z nabídky. |
+| Ubuntu 22.04, Debian 12 a novější (x86-64) | `hradlo-linux-amd64.deb` | Spusťte `sudo apt install ./hradlo-linux-amd64.deb`. Potom spusťte Hradlo z nabídky. |
+| Ubuntu 22.04, Debian 12 a novější (ARM, 64bitový, i Raspberry Pi) | `hradlo-linux-arm64.deb` | Spusťte `sudo apt install ./hradlo-linux-arm64.deb`. Potom spusťte Hradlo z nabídky. |
 | Jiný Linux (x86-64) | `hradlo-linux-x86_64.tar.gz` | Nainstalujte GTK 3 a WebKitGTK 4.1. Rozbalte soubor. Spusťte `./hradlo/hradlo`. |
 | Jiný Linux (ARM, 64bitový) | `hradlo-linux-aarch64.tar.gz` | Nainstalujte GTK 3 a WebKitGTK 4.1. Rozbalte soubor. Spusťte `./hradlo/hradlo`. |
 

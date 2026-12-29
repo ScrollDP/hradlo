@@ -43,8 +43,8 @@
 |---|---|
 | Windows 10 and 11 | [Hradlo-Setup.exe](https://github.com/hradlo-app/hradlo/releases/latest/download/Hradlo-Setup.exe) |
 | macOS 11 and newer | [Hradlo.dmg](https://github.com/hradlo-app/hradlo/releases/latest/download/Hradlo.dmg) |
-| Ubuntu 22.04, Debian 12 and newer | [hradlo-linux-amd64.deb](https://github.com/hradlo-app/hradlo/releases/latest/download/hradlo-linux-amd64.deb) |
-| Raspberry Pi (64-bit system, Debian 12 and newer) | [hradlo-linux-arm64.deb](https://github.com/hradlo-app/hradlo/releases/latest/download/hradlo-linux-arm64.deb) |
+| Ubuntu 22.04, Debian 12 and newer (x86-64) | [hradlo-linux-amd64.deb](https://github.com/hradlo-app/hradlo/releases/latest/download/hradlo-linux-amd64.deb) |
+| Ubuntu 22.04, Debian 12 and newer (ARM, 64-bit, also Raspberry Pi) | [hradlo-linux-arm64.deb](https://github.com/hradlo-app/hradlo/releases/latest/download/hradlo-linux-arm64.deb) |
 | Other Linux (x86-64) | [hradlo-linux-x86_64.tar.gz](https://github.com/hradlo-app/hradlo/releases/latest/download/hradlo-linux-x86_64.tar.gz) |
 | Other Linux (ARM, 64-bit) | [hradlo-linux-aarch64.tar.gz](https://github.com/hradlo-app/hradlo/releases/latest/download/hradlo-linux-aarch64.tar.gz) |
 

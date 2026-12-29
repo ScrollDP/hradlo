@@ -98,7 +98,7 @@ The plan can look like the control panel of a real railway. To select the look, 
 | Look | Free track | Train route | Shunting route | Occupied | Flickering sensor, faulty route |
 |---|---|---|---|---|---|
 | JOP (Czechia) | white | green | green | red | orange |
-| Relay desk | not lit | white | white | red | orange |
+| Relay desk (ČSD) | not lit | white | white | red | orange |
 | ESTW (Germany) | yellow | green | blue | red | pink |
 | IECC (Great Britain) | gray | white | white | red | orange |
 

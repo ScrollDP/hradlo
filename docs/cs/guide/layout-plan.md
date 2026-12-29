@@ -184,7 +184,7 @@ nejbližšími výhybkami. Uvidíte tak i vlak, který vyjíždí z druhé stani
 1. V úpravě plánu klikněte na „+ Šipka“. Potom klikněte na trať u vjezdového návěstidla.
 2. Na druhou stranu koleje šipku přesunete klávesou `R`.
 
-Vzhled „Reléový pult“ šipky na panelu neukazuje.
+Vzhled „Reléový pult (ČSD)“ šipky na panelu neukazuje.
 
 ## Točny a přesuvny
 

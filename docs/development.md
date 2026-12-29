@@ -168,9 +168,10 @@ After each push to `main` that changes `docs`, `.github/workflows/docs.yml` publ
 ## Builds on GitHub
 
 `.github/workflows/build.yml` runs after each push to `main` that changes more than the
-documentation. To start it by hand, click "Run workflow" on the page
-[Actions](https://github.com/hradlo-app/hradlo/actions). It does these steps on Windows, macOS and Linux
-(x86-64 and ARM):
+documentation. Only its tag builds a commit with a name that starts with "Version". To start a
+build by hand, click "Run workflow" on the page
+[Actions](https://github.com/hradlo-app/hradlo/actions). It does these steps on Windows, macOS and
+Linux (x86-64 and ARM):
 
 1. It runs the tests.
 2. It builds the packages with `tools/build_linux.sh`, `tools/build_windows.sh` and
@@ -183,10 +184,12 @@ To release a version:
 
 1. Change `version` in `Cargo.toml`.
 2. Describe the release in `release_notes/VERSION.md`.
-3. Commit both files and push them to `main`.
+3. Commit both files with a name such as "Version 0.2.0: what is new".
 4. Push a tag with the same number:
 
        git tag v0.2.0 && git push origin v0.2.0
 
-The packages then appear in the releases. Installed applications offer the new version. Updates find
+5. When the packages appear in the releases, push `main`. This publishes the website.
+
+Installed applications offer the new version. Updates find
 the packages by their names, see `PACKAGE` in `src/updates.rs`.

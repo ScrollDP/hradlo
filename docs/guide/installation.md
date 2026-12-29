@@ -7,8 +7,8 @@ release](https://github.com/hradlo-app/hradlo/releases/latest).
 |---|---|---|
 | Windows 10 and 11 (64-bit) | `Hradlo-Setup.exe` | Start the installer. It does not need an administrator. If "Windows protected your PC" appears, click "More info" and then "Run anyway". |
 | macOS 11 and newer | `Hradlo.dmg` | Open the file. Drag Hradlo to Applications. macOS blocks the first start. Open System Settings, Privacy & Security. Click "Open Anyway". |
-| Ubuntu 22.04, Debian 12 and newer | `hradlo-linux-amd64.deb` | Run `sudo apt install ./hradlo-linux-amd64.deb`. Then start Hradlo from the menu. |
-| Raspberry Pi (64-bit system, Debian 12 and newer) | `hradlo-linux-arm64.deb` | Run `sudo apt install ./hradlo-linux-arm64.deb`. Then start Hradlo from the menu. |
+| Ubuntu 22.04, Debian 12 and newer (x86-64) | `hradlo-linux-amd64.deb` | Run `sudo apt install ./hradlo-linux-amd64.deb`. Then start Hradlo from the menu. |
+| Ubuntu 22.04, Debian 12 and newer (ARM, 64-bit, also Raspberry Pi) | `hradlo-linux-arm64.deb` | Run `sudo apt install ./hradlo-linux-arm64.deb`. Then start Hradlo from the menu. |
 | Other Linux (x86-64) | `hradlo-linux-x86_64.tar.gz` | Install GTK 3 and WebKitGTK 4.1. Extract the file. Run `./hradlo/hradlo`. |
 | Other Linux (ARM, 64-bit) | `hradlo-linux-aarch64.tar.gz` | Install GTK 3 and WebKitGTK 4.1. Extract the file. Run `./hradlo/hradlo`. |
 

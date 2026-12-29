@@ -102,7 +102,7 @@ Bedienoberfläche unter den drei Punkten („Mehr“). Jedes Gerät hat sein eig
 | Aussehen | Freies Gleis | Zugfahrstraße | Rangierfahrstraße | Besetzt | Flackernder Melder, gestörte Fahrstraße |
 |---|---|---|---|---|---|
 | JOP (Tschechien) | weiß | grün | grün | rot | orange |
-| Relaisstellpult | dunkel | weiß | weiß | rot | orange |
+| Relaisstellpult (ČSD) | dunkel | weiß | weiß | rot | orange |
 | ESTW (Deutschland) | gelb | grün | blau | rot | rosa |
 | IECC (Großbritannien) | grau | weiß | weiß | rot | orange |
 

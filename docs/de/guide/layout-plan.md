@@ -197,7 +197,7 @@ fügen Sie ihn hinzu:
    Einfahrsignal.
 2. Drücken Sie die Taste `R`, um den Pfeil auf die andere Seite des Gleises zu setzen.
 
-Das Aussehen „Relaisstellpult“ zeigt die Pfeile auf dem Stellpult nicht.
+Das Aussehen „Relaisstellpult (ČSD)“ zeigt die Pfeile auf dem Stellpult nicht.
 
 ## Drehscheiben und Schiebebühnen
 

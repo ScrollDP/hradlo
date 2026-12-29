@@ -187,7 +187,7 @@ Without a train route, the arrow points to both sides. Trains do not obey the ar
 1. In the editor, click "+ Arrow". Then click the line near the entry signal.
 2. To move the arrow to the other side of the track, press the key `R`.
 
-The look "Relay desk" does not show the arrows on the panel.
+The look "Relay desk (ČSD)" does not show the arrows on the panel.
 
 ## Turntables and traversers
 

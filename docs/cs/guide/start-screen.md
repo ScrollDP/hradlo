@@ -94,7 +94,7 @@ tečkami („Více“). Každé zařízení má svůj vzhled.
 | Vzhled | Volná kolej | Vlaková cesta | Posunová cesta | Obsazeno | Blikající snímač, cesta s poruchou |
 |---|---|---|---|---|---|
 | JOP (Česko) | bílá | zelená | zelená | červená | oranžová |
-| Reléový pult | nesvítí | bílá | bílá | červená | oranžová |
+| Reléový pult (ČSD) | nesvítí | bílá | bílá | červená | oranžová |
 | ESTW (Německo) | žlutá | zelená | modrá | červená | růžová |
 | IECC (Velká Británie) | šedá | bílá | bílá | červená | oranžová |
 

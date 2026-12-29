@@ -26,6 +26,8 @@ env:
 
 jobs:
   build:
+    # a commit "Version 0.2.0: ..." is built once, by its tag
+    if: github.ref_type == 'tag' || !startsWith(github.event.head_commit.message, 'Version ')
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.system }}
     timeout-minutes: 45
