@@ -72,7 +72,7 @@ main{flex:1;min-height:0;display:flex;flex-direction:column}
 .turnout.unknown{opacity:.6}.turnout circle{fill:none;stroke-width:1.5}.turnout path{fill:none;stroke:var(--track);stroke-width:2.5;stroke-linejoin:round}.turnout .idle{stroke:var(--muted)}.turnout.locked .active{stroke:var(--route)}.turnout.failed path{stroke:var(--broken)}
 .lamps .shield{fill:#141414;stroke:#6a6a6a;stroke-width:.7}.lamps .dark{fill:#2c2c2c;stroke:#4a4a4a;stroke-width:.4}
 .lamps .red{fill:#ff2a1a}.lamps .green{fill:#2be04a}.lamps .yellow{fill:#ffc61a}.lamps .white{fill:#fff}.lamps .blue{fill:#3d7bff}.lamps .orange{fill:#ff9322}.lamps .edge{stroke:#141414;stroke-width:.5}
-.lamps .pole{fill:#8a8a8a}.lamps .dot{fill:#141414}.lamps .plate{stroke:#fff;stroke-width:.5}.lamps text{fill:#fff;font:600 5.4px Arial,Helvetica,sans-serif;text-anchor:middle;dominant-baseline:central}.lamps .line{fill:none;stroke:#141414;stroke-width:1.5}
+.lamps .pole{fill:#8a8a8a}.lamps .dot{fill:#141414}.lamps .plate{stroke:#fff;stroke-width:.5}.lamps .dark-text.dark-text{fill:#141414}.lamps text{fill:#fff;font:600 5.4px Arial,Helvetica,sans-serif;text-anchor:middle;dominant-baseline:central}.lamps .line{fill:none;stroke:#141414;stroke-width:1.5}
 /* 54 and 108 times a minute, light and dark equally long: rule book D1, articles 116 and 123 */
 .lamps .flashing{animation:blinking 1.111s steps(2,jump-none) infinite}.lamps .fast{animation-duration:.556s}
 @keyframes flashing{from{opacity:1}to{opacity:.15}}@keyframes blinking{from{opacity:1}to{opacity:0}}

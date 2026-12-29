@@ -182,7 +182,8 @@ if they are closed.
 
 An arrow beside a line shows the direction of the train route that is set there. It shows the full
 line between the nearest switches. Thus you also see a train that comes from the other station.
-Without a train route, the arrow points to both sides. Trains do not obey the arrow. To add one:
+Without a train route, the arrow points to both sides. If the line has an automatic block for both
+directions, a gray arrow shows the open direction. Trains do not obey the arrow. To add one:
 
 1. In the editor, click "+ Arrow". Then click the line near the entry signal.
 2. To move the arrow to the other side of the track, press the key `R`.

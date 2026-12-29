@@ -37,7 +37,7 @@ pub struct Plan {
     pub swapped_outputs: bool,
     /// Trains go from section to section and signals are only an addition. Otherwise a route
     /// leads only from a signal to a signal, and other sections are passed. A plan without
-    /// signals always has it.
+    /// signals always has it, and keeps it when signals are added, until the user turns it off.
     #[serde(default, skip_serializing_if = "is_false")]
     pub by_sections: bool,
     /// Which aspects the signals have.
@@ -251,6 +251,10 @@ pub struct Signal {
     /// almost at once.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub stops_after: f64,
+    /// Signal of an automatic block: clears by itself when the next section is free, see
+    /// `controller/blocks.rs`.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub automatic: bool,
     /// Not drawn by the user: the end of a track where a train can wait, see
     /// `Plan::with_track_ends`. Never stored; always behind the drawn ones.
     #[serde(default, skip_serializing_if = "is_false")]

@@ -67,7 +67,7 @@ class SignalPicture {
     if (!name || name.length > 8) return;
     const wide = Math.max(9, name.length * 3.3 + 3);
     this.board(`${color} plate`, 11 - wide / 2, y, wide, 8, {rx:1.2});
-    this.shape("text", {x:11, y:y + 4}).textContent = name;
+    this.shape("text", {x:11, y:y + 4, ...(color === "white" ? {class:"dark-text"} : {})}).textContent = name;
     this.left = Math.min(this.left, 10.5 - wide / 2); this.right = Math.max(this.right, 11.5 + wide / 2);
   }
   finish() {
@@ -123,6 +123,12 @@ class CzechSignal extends SignalPicture {
     this.y = y + 12;
   }
   stand() {
+    if (this.n.automatic) {
+      this.board("white", 9.7, this.y, 2.6, 24);
+      this.plate("white", this.y + 3);
+      this.y += 24;
+      return;
+    }
     // equal stripes for trains only and for shunting only, short white ones for both
     const both = !this.n.shunting && this.ids.includes("shunting"), color = this.n.shunting ? "blue" : "red";
     this.striped(both ? [[color, 14], ["white", 3], [color, 7]] : [["white", 6], [color, 6], ["white", 6], [color, 6]]);

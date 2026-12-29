@@ -33,20 +33,20 @@ möglich ist.
 
 ## Züge ohne Signale
 
-Signale sind nur eine Ergänzung. Hat der Gleisplan keine Signale, fahren Züge von Abschnitt zu
-Abschnitt. Hradlo verwendet dann nur die Melder. Ein Zug kann auf jedem Gleis halten, das einen Melder
-hat. In einem kurzen Abschnitt mit Weichen hält er nicht.
+Züge fahren auch ohne Signale. Hat der Gleisplan keine Signale, verwendet Hradlo nur die Melder. Ein
+Zug kann auf jedem Gleis halten, das einen Melder hat. In einem kurzen Abschnitt mit Weichen hält er
+nicht.
 
 „Senden…“, Fahrpläne und von Hand eingestellte Fahrstraßen funktionieren ohne Signale.
 
-Fügen Sie einem solchen Gleisplan das erste Signal hinzu, fragt Hradlo, wie die Züge fahren sollen.
-„Von Signal zu Signal“ bedeutet, dass Fahrstraßen nur an Signalen beginnen und enden. Im Beispiel und
-in Gleisplänen mit Signalen aus Version 0.2.24 und älter fahren die Züge von Signal zu Signal. So
-ändern Sie das später:
+Fügen Sie einem solchen Gleisplan Signale hinzu, können Züge weiterhin auch auf einem Gleis ohne Signal
+halten. Sie können das ändern, damit Fahrstraßen nur an Signalen beginnen und enden:
 
-1. Öffnen Sie den Gleisplan zum Bearbeiten.
-2. Wählen Sie nichts aus.
-3. Haken Sie „Züge fahren von Abschnitt zu Abschnitt, Signale sind nur eine Ergänzung“ an oder entfernen Sie das Häkchen.
+1. Zeichnen Sie Signale an allen Gleisen, auf denen Züge halten.
+2. Wählen Sie beim Bearbeiten des Gleisplans nichts aus.
+3. Entfernen Sie das Häkchen bei „Züge dürfen auch auf einem Gleis ohne Signal halten“.
+
+Im Beispiel und in Gleisplänen mit Signalen aus Version 0.2.24 und älter ist diese Option ausgeschaltet.
 
 ## Signalbegriffe
 
@@ -88,6 +88,34 @@ alle Begriffe zeigen.
 Ist das nächste Signal näher als der Bremsweg, haken Sie „Das nächste Signal ist näher als der Bremsweg“
 an. Das Signal wiederholt dann die Vorankündigung, zum Beispiel Halt erwarten wiederholt. Das Signal
 davor zeigt bereits Halt erwarten.
+
+### Selbstblock
+
+Signale können eine lange Strecke in Abschnitte teilen. Mehrere Züge können dann hintereinander fahren.
+Bei der echten Bahn arbeiten solche Signale von selbst. So richten Sie ein solches Signal ein:
+
+1. Wählen Sie beim Bearbeiten des Gleisplans das Signal am Ende des Abschnitts aus.
+2. Haken Sie „Selbstblocksignal“ an.
+
+Ist der nächste Abschnitt frei, zeigt das Signal von selbst Fahrt, auch ohne Zug. Ist der Abschnitt
+besetzt, zeigt es Halt. Es kündigt immer das nächste Signal an. Es zeigt auch Halt, wenn Hradlo einen
+Zug davor anhält. Ein von Hand auf Halt gestelltes Signal wartet auf die Taste „An den Selbstblock
+zurückgeben“. Züge im Automatikbetrieb fahren weiterhin nur auf verschlossenen Fahrstraßen. Folgt eine
+Weiche, zeigt das Signal nur für eine eingestellte Fahrstraße Fahrt.
+
+Im Bild hat das Signal einen weißen Mast, wie es die Vorschrift D1 in Artikel 728 angibt. Artikel 2424
+beschreibt die Arbeitsweise dieser Signale.
+
+Eine Strecke kann solche Signale für beide Richtungen haben. Dann ist sie nur für eine Richtung offen, und
+die Signale der Gegenrichtung zeigen Halt. Das ist die Erlaubnis der Strecke nach Artikel 2429. Stellen
+Sie eine Fahrstraße für die Gegenrichtung ein, wechselt Hradlo die Richtung. Die ganze Strecke muss dafür
+frei sein. So wechseln Sie die Richtung ohne Fahrstraße:
+
+1. Klicken Sie auf ein Signal der gesperrten Richtung.
+2. Klicken Sie auf „Richtung der Strecke wechseln“.
+
+Ein Pfeil neben der Strecke zeigt die offene Richtung. Zeichnen Sie Signale für beide Richtungen, können
+Sie vom Bahnhof nicht mehr auf diese Strecke rangieren.
 
 ### Decoder mit mehreren Adressen
 

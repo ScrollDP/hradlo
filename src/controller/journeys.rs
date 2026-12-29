@@ -633,6 +633,32 @@ mod tests {
         assert!(z.sent(11)["journey"].is_null());
     }
 
+    /// One of the two ways leads against the direction for which the line is open.
+    #[test]
+    fn over_a_line_with_signals_for_both_directions() {
+        let plan = super::super::blocks::tests::plan_both_ways();
+        let mut z = Bench::with_on(&[11], plan);
+        let mut seen = vec![];
+        for (from, over, to) in [(5, 31, 12), (12, 31, 5)] {
+            z.send(11, from, &[over, to]);
+            for _ in 0..600 {
+                let i = z.signal("Back 31").to_string();
+                let how = z.state()["blocks"][i].as_str().unwrap().to_string();
+                if seen.last() != Some(&how) {
+                    seen.push(how);
+                }
+                if z.parked(11) {
+                    break;
+                }
+                z.run(0.5);
+                z.no_accident();
+            }
+            z.arrives(11, to);
+        }
+        // it turned once, with the route of the train on its way back
+        assert_eq!(seen, ["closed", "works"]);
+    }
+
     #[test]
     fn answer_for_the_panel() {
         let mut z = Bench::with(&[11, 14]);

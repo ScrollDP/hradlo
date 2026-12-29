@@ -2295,7 +2295,7 @@ mod tests {
             Self::with_on(trains, Plan::test())
         }
 
-        fn with_on(trains: &[u16], plan: Plan) -> Self {
+        pub fn with_on(trains: &[u16], plan: Plan) -> Self {
             let mut z = Bench::on(plan, None);
             z.dt = 0.05;
             trains.iter().for_each(|&a| z.s.place(a, None));

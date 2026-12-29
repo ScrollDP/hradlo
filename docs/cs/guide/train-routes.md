@@ -30,19 +30,19 @@ zastavit pozdě. Tlačítko „Posun“ se ukáže jen tam, odkud je posun možn
 
 ## Vlaky bez návěstidel
 
-Návěstidla jsou jen doplněk. Když v plánu žádná nejsou, vlaky jezdí od úseku k úseku. Hradlo pak
-používá jen snímače. Vlak může zastavit na každé koleji, která má snímač. V krátkém úseku s výhybkami
-nezastaví.
+Vlaky jezdí i bez návěstidel. Když v plánu žádná nejsou, používá Hradlo jen snímače. Vlak může
+zastavit na každé koleji, která má snímač. V krátkém úseku s výhybkami nezastaví.
 
 „Poslat…“, jízdní řády i ručně stavěné cesty fungují bez návěstidel.
 
-Když do takového plánu přidáte první návěstidlo, Hradlo se zeptá, jak mají vlaky jezdit. „Od
-návěstidla k návěstidlu“ znamená, že cesty začínají a končí jen u návěstidel. V ukázce a v plánech s
-návěstidly z verze 0.2.24 a starších jezdí vlaky od návěstidla k návěstidlu. Takhle to později změníte:
+Když do takového plánu přidáte návěstidla, vlaky mohou dál zastavit i na koleji bez návěstidla. Můžete
+to změnit, aby cesty začínaly a končily jen u návěstidel:
 
-1. Otevřete úpravu plánu.
-2. Nic nevybírejte.
-3. Zaškrtněte nebo odškrtněte „Vlaky jezdí od úseku k úseku, návěstidla jsou jen doplněk“.
+1. Nakreslete návěstidla u všech kolejí, kde vlaky zastavují.
+2. V úpravě plánu nic nevybírejte.
+3. Odškrtněte „Vlaky smí zastavit i na koleji bez návěstidla“.
+
+V ukázce a v plánech s návěstidly z verze 0.2.24 a starších je tato volba vypnutá.
 
 ## Návěsti
 
@@ -79,6 +79,33 @@ mění jen v plánku a umí všechny návěsti.
 Když je další návěstidlo blíž než na zábrzdnou vzdálenost, zaškrtněte „Další návěstidlo je blíž než na
 zábrzdnou vzdálenost“. Návěstidlo pak předvěstění opakuje, například návěstí opakovaná výstraha.
 Návěstidlo před ním ukazuje výstrahu už předem.
+
+### Automatický blok
+
+Dlouhou trať můžou návěstidla rozdělit na oddíly. Vlaky pak můžou jet za sebou. Na skutečné železnici
+taková návěstidla pracují sama. Návěstidlo autobloku nastavíte takhle:
+
+1. V úpravě plánu vyberte návěstidlo na konci úseku.
+2. Zaškrtněte „Oddílové návěstidlo autobloku“.
+
+Když je další úsek volný, návěstidlo samo povolí jízdu, i bez vlaku. Když je úsek obsazený, ukazuje stůj.
+Vždy také předvěstí další návěstidlo. Stůj ukazuje i tehdy, když před ním Hradlo drží vlak.
+Návěstidlo, které dáte na stůj ručně, čeká na tlačítko „Vrátit autobloku“. Vlaky v automatickém provozu
+dál jezdí jen po zamčených cestách. Když za návěstidlem následuje výhybka, povolí jízdu jen pro
+postavenou cestu.
+
+Na obrázku má návěstidlo bílý stožár, jak uvádí předpis D1 v článku 728. Činnost těchto návěstidel
+popisuje článek 2424.
+
+Trať může mít taková návěstidla pro oba směry. Otevřená je pak jen pro jeden směr a návěstidla druhého
+směru ukazují stůj. Je to traťový souhlas z článku 2429. Když postavíte cestu pro druhý směr, Hradlo směr
+trati otočí. Celá trať přitom musí být volná. Bez cesty směr otočíte takhle:
+
+1. Klikněte na návěstidlo zavřeného směru.
+2. Klikněte na „Otočit směr trati“.
+
+Otevřený směr ukazuje šipka vedle trati. Když nakreslíte návěstidla pro oba směry, nepůjde ze stanice
+posunovat na tuto trať.
 
 ### Dekodéry s více adresami
 

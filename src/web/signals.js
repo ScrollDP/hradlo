@@ -102,13 +102,14 @@ const expected = (p, speeds, repeats) => [...new Set(speeds.map(nextSpeed(p, rep
 function aspectsOf(p, n) {
   if (n.shunting) return ["stop", "shunting"];
   const system = signallingOf(p), commands = {...n.proceed, ...n.distant_commands}, speeds = speedsOf(p, commands), next = saysNoNext(n) ? ["clear"] : ["clear", ...expected(p, speeds), "caution"];
-  const repeats = system.repeats && (n.near || Object.keys(commands).some(id => aspectParts(id).repeats)), sight = system === SIGNALLING.czech;
+  const repeats = system.repeats && (n.near || Object.keys(commands).some(id => aspectParts(id).repeats)), czech = system === SIGNALLING.czech, sight = czech && !n.automatic;
   const from = v => {
     const before = v ? `${v}_` : "", slow = v <= USUAL_SPEED;
     return [...next.map(id => before + id), ...(repeats && slow ? next.slice(v === 30 ? -1 : 1).map(id => `${before}repeat_${id}`) : []), ...(sight && slow ? [`${before}on_sight`] : [])];
   };
-  const all = ["stop", ...[0, ...speeds].flatMap(from), ...system.others].filter(id => hasAspect(p, id));
-  return sight ? [...all, ...Object.keys(n.proceed).filter(id => !all.includes(id))] : all;
+  // one of an automatic block has no switches behind it and can not show the aspects set by hand
+  const all = ["stop", ...(n.automatic ? [0] : [0, ...speeds]).flatMap(from), ...(n.automatic ? [] : system.others)].filter(id => hasAspect(p, id));
+  return czech ? [...all, ...Object.keys(n.proceed).filter(id => !all.includes(id))] : all;
 }
 const distantAspects = (p, d) => ["caution", ...expected(p, speedsOf(p, d.commands), d.repeats).reverse(), "clear"].map(id => (d.repeats ? "repeat_" : "") + id);
 /// Has the signal a command for the aspect? One in two parts needs only that of the main part.
@@ -118,7 +119,7 @@ const hasCommand = (n, id) => { const {limit, next} = aspectParts(id); return !!
 /// too, but can not be chosen: the signal has no output for them. A signal without an
 /// address is only on the plan and can show anything.
 function aspectChoice(n, i) {
-  if (n.shunting) return [];
+  if (n.shunting || n.automatic) return [];
   const can = id => !n.stop || hasCommand(n, id);
   const s = html("select", {ariaLabel:say("Another aspect", "Jiná návěst", "Anderer Signalbegriff")}, html("option", {value:"", textContent:say("Another aspect…", "Jiná návěst…", "Anderer Signalbegriff…")}),
     ...aspectsOf(plan, n).slice(1).map(id => html("option", {value:id, disabled:!can(id), textContent:aspectName(n, id) + (can(id) ? "" : say(" (no command)", " (nemá povel)", " (kein Befehl)"))})));

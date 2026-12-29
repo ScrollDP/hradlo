@@ -132,6 +132,20 @@ impl Part {
         let ends = line.and_then(|l| Some((*l.first()?, *l.last()?)));
         ends.map_or([0.0, 0.0], |(a, b)| sub(b, a))
     }
+
+    /// Direction of the ride at the place of the track nearest to the point. The track may
+    /// turn back farther on, so its ends say nothing about it.
+    fn way_at(&self, p: Point) -> Point {
+        let pieces = self.lines.iter().flat_map(|l| l.windows(2));
+        pieces
+            .filter(|w| distance(w[0], w[1]) > 1e-6)
+            .min_by(|a, b| {
+                project(p, a[0], a[1])
+                    .0
+                    .total_cmp(&project(p, b[0], b[1]).0)
+            })
+            .map_or([0.0, 0.0], |w| sub(w[1], w[0]))
+    }
 }
 
 impl Route {
@@ -1768,11 +1782,12 @@ impl Tracks {
             let first = |r: &&Route| r.approach && r.start == passed.section;
             for on in routes.iter().filter(first) {
                 let signal = &plan.signals[on.signal];
-                let Some(place) = passed.position([signal.x, signal.y]) else {
+                let at = [signal.x, signal.y];
+                let Some(place) = passed.position(at) else {
                     continue;
                 };
                 // against the first ride, and no switch may lie in front of the signal
-                let against = dot(passed.way(), on.parts[0].way()) < 0.0;
+                let against = dot(passed.way_at(at), on.parts[0].way_at(at)) < 0.0;
                 let mut symbols = plan
                     .switches
                     .iter()
@@ -2040,6 +2055,52 @@ mod tests {
         let waiting = |s: Option<u16>| matches!(s, Some(1 | 2));
         let new: Vec<_> = after.difference(&before).collect();
         assert!(new.iter().all(|w| waiting(w.1) || waiting(w.2)), "{new:#?}");
+    }
+
+    /// The section with the switch goes round a bend and may end even beyond its signal. The
+    /// place of its end must not change the ways to shunt.
+    #[test]
+    fn shunting_round_a_bend() {
+        let ways = |end: f64| {
+            let around = vec![
+                [380.0, 450.0],
+                [220.0, 450.0],
+                [200.0, 470.0],
+                [200.0, 610.0],
+                [220.0, 630.0],
+                [end, 630.0],
+            ];
+            let mut points = switch(1, 370.0, 450.0);
+            points.symbols[0].down = false;
+            let p = plan(
+                vec![
+                    section(1, vec![vec![[380.0, 450.0], [500.0, 450.0]]]),
+                    section(
+                        2,
+                        vec![vec![[380.0, 430.0], [390.0, 410.0], [500.0, 410.0]]],
+                    ),
+                    section(3, vec![around, vec![[370.0, 450.0], [380.0, 430.0]]]),
+                    section(4, vec![vec![[end, 630.0], [900.0, 630.0]]]),
+                    section(5, vec![vec![[900.0, 630.0], [1200.0, 630.0]]]),
+                ],
+                vec![points],
+                vec![
+                    signal(400.0, 450.0, true),
+                    signal(400.0, 410.0, true),
+                    signal(350.0, 450.0, false),
+                ],
+            );
+            let t = Tracks::new(&p);
+            let way = |r: &Route| (r.signal, r.start, r.target, r.shunting, r.from_afar);
+            t.routes.iter().map(way).collect::<BTreeSet<_>>()
+        };
+        let before = ways(300.0);
+        // from both tracks behind the signal and back to both of them
+        assert_eq!(before.iter().filter(|w| w.3).count(), 2, "{before:?}");
+        assert_eq!(before.iter().filter(|w| w.4).count(), 2, "{before:?}");
+        for end in [360.0, 550.0, 800.0] {
+            assert_eq!(ways(end), before, "{end}");
+        }
     }
 
     /// From every track of a station behind the signal in front of it, where the train

@@ -528,7 +528,6 @@ class Editor {
       const [x, y] = e.altKey ? b : this.onTrack(b, 20);
       if (this.place(p => p.signals.push({name:say(`Signal ${p.signals.length + 1}`, `Návěstidlo ${p.signals.length + 1}`, `Signal ${p.signals.length + 1}`), x, y, left:false, shunting:false, stop:null, proceed:{}, distant:false}))) {
         this.select("signals", this.p.signals.length - 1);
-        if (this.p.signals.length === 1 && this.p.by_sections) this.askAboutSignals();
       }
     } else if (this.tool === "distant") {
       const [x, y] = e.altKey ? b : this.onTrack(b, 20);
@@ -686,19 +685,6 @@ class Editor {
     return this.addSwitches(onTrack);
   }
   select(list, i, z = 0) { this.tool = "select"; this.addTo = this.at = null; this.sel = {list, i, z}; this.render(); }
-  /// The first signal of a plan: without this question trains would go on without regard to signals and
-  /// nothing would tell the user. The answer belongs to the signal, "Undo" takes back both.
-  askAboutSignals() {
-    const o = $("#dialog"), answer = by_sections => () => { this.p.by_sections = by_sections; o.close(); this.render(); };
-    o.replaceChildren(html("form", {onsubmit:e => e.preventDefault()}, html("h3", {textContent:say("How should trains go?", "Jak mají vlaky jezdit?", "Wie sollen Züge fahren?")}),
-      html("p", {textContent:say("From signal to signal: routes start and end only at signals. Draw them at all tracks where trains stop.", "Od návěstidla k návěstidlu: cesty začínají a končí jen u návěstidel. Nakreslete je u všech kolejí, kde vlaky zastavují.", "Von Signal zu Signal: Fahrstraßen beginnen und enden nur an Signalen. Zeichnen Sie sie an allen Gleisen, auf denen Züge halten.")}),
-      html("p", {textContent:say("From section to section: signals are only an addition.", "Od úseku k úseku: návěstidla jsou jen doplněk.", "Von Abschnitt zu Abschnitt: Signale sind nur eine Ergänzung.")}),
-      html("p", {textContent:say("You can change it later: select nothing in the editor of the plan.", "Později to změníte v úpravě plánu, když nic nevyberete.", "Später ändern Sie es beim Bearbeiten des Gleisplans, wenn nichts ausgewählt ist.")}),
-      html("div", {className:"actions"},
-        html("button", {type:"button", textContent:say("From section to section", "Od úseku k úseku", "Von Abschnitt zu Abschnitt"), onclick:answer(true)}),
-        html("button", {type:"button", textContent:say("From signal to signal", "Od návěstidla k návěstidlu", "Von Signal zu Signal"), onclick:answer(false)}))));
-    o.showModal();
-  }
   /// Two switches of the plan never have the same address. Those that move together, as in a crossover,
   /// are one switch with more symbols, so it asks whether to make that out of them. True = set at once.
   setAddress(v, address) {
@@ -840,7 +826,7 @@ class Editor {
       d.push(html("p", {textContent:HINTS[this.tool]}));
       if (this.tool === "select") {
         d.push(this.mistakeList);
-        if (this.p.signals.length) checkbox(say("Trains go from section to section, signals are only an addition", "Vlaky jezdí od úseku k úseku, návěstidla jsou jen doplněk", "Züge fahren von Abschnitt zu Abschnitt, Signale sind nur eine Ergänzung"), !!this.p.by_sections, x => this.p.by_sections = x);
+        if (this.p.signals.length) checkbox(say("Trains may also stop on a track without a signal", "Vlaky smí zastavit i na koleji bez návěstidla", "Züge dürfen auch auf einem Gleis ohne Signal halten"), !!this.p.by_sections, x => this.p.by_sections = x);
         if (this.p.signals.length || (this.p.distant_signals || []).length) {
           const system = html("select", {id:"signalling", onchange:() => this.change(() => { if (system.value === "czech") delete this.p.signal_system; else this.p.signal_system = system.value; })},
             ...Object.entries(SIGNALLING).map(([value, {name}]) => html("option", {value, textContent:name})));
@@ -899,9 +885,11 @@ class Editor {
       checkbox(say("For trains going left", "Platí pro jízdu doleva", "Für Züge nach links"), v.left, x => v.left = x);
       checkbox(say("Shunting signal", "Seřaďovací (posun)", "Rangiersignal"), v.shunting, x => {
         v.shunting = x;
+        delete v.automatic;
         const c = v.proceed.shunting || v.proceed.clear || Object.values(v.proceed)[0];
         v.proceed = c ? {[x ? "shunting" : "clear"]:c} : {};
       });
+      if (!v.shunting) checkbox(say("Automatic block signal (clears by itself when the next section is free)", "Oddílové návěstidlo autobloku (povolí jízdu samo, když je další úsek volný)", "Selbstblocksignal (zeigt von selbst Fahrt, wenn der nächste Abschnitt frei ist)"), !!v.automatic, x => v.automatic = x);
       if (!v.shunting) checkbox(say("Has a distant signal (entry from a long line)", "Má předvěst (vjezd z dlouhé trati)", "Hat ein Vorsignal (Einfahrt von einer langen Strecke)"), v.distant, x => v.distant = x);
       if (!v.shunting) input(say("At stop, trains halt after (s)", "Na Stůj zastavit po (s)", "Bei Halt anhalten nach (s)"), v.stops_after ? v.stops_after.toLocaleString(LOCALE) : "", t => {
         const n = +t.trim().replace(",", ".");

@@ -190,8 +190,9 @@ nicht und zeigt nicht, ob sie geschlossen sind.
 
 Ein Pfeil neben der Strecke zeigt die Richtung der Fahrstraße, die dort eingestellt ist. Er gilt für
 die ganze Strecke zwischen den nächsten Weichen. So sehen Sie auch einen Zug, der im anderen Bahnhof
-abfährt. Ohne Fahrstraße zeigt der Pfeil auf beide Seiten. Züge richten sich nicht nach ihm. So
-fügen Sie ihn hinzu:
+abfährt. Ohne Fahrstraße zeigt der Pfeil auf beide Seiten. Hat die Strecke Selbstblock für beide
+Richtungen, zeigt ein grauer Pfeil die offene Richtung. Züge richten sich nicht nach ihm. So fügen Sie
+ihn hinzu:
 
 1. Klicken Sie beim Bearbeiten auf „+ Pfeil“. Klicken Sie dann auf die Strecke beim
    Einfahrsignal.

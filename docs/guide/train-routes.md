@@ -33,19 +33,19 @@ is possible.
 
 ## Trains without signals
 
-Signals are only an addition. If the plan has no signals, trains go from section to section. Hradlo
-then uses only the sensors. A train can stop on each track that has a sensor. It does not stop in a
-short section with switches.
+Trains go without signals too. If the plan has no signals, Hradlo uses only the sensors. A train can
+stop on each track that has a sensor. It does not stop in a short section with switches.
 
 "Send…", timetables and routes that you set by hand work without signals.
 
-When you add the first signal to such a plan, Hradlo asks you how trains go. "From signal to signal"
-means that routes start and end only at signals. In the example and in plans with signals from version
-0.2.24 and older, trains go from signal to signal. To change this later:
+When you add signals to such a plan, trains can still stop on a track without a signal. You can change
+this, so that routes start and end only at signals:
 
-1. Open the editor of the plan.
-2. Select nothing.
-3. Tick or clear "Trains go from section to section, signals are only an addition".
+1. Draw signals at all tracks where trains stop.
+2. Select nothing in the editor of the plan.
+3. Clear "Trains may also stop on a track without a signal".
+
+In the example and in plans with signals from version 0.2.24 and older, this choice is off.
 
 ## Signals
 
@@ -85,6 +85,34 @@ green. A signal without addresses changes only on the plan and can show all aspe
 If the next signal is nearer than the braking distance, tick "The next signal is nearer than the braking
 distance". The signal then repeats the warning, for example repeated caution (opakovaná výstraha). The
 signal before it already shows caution.
+
+### Automatic block
+
+On a long line, signals can divide the track into sections. Several trains can then follow each other. On
+the real railway, such signals work by themselves. To set up a signal like that:
+
+1. In the editor of the plan, select the signal at the end of the section.
+2. Tick "Automatic block signal".
+
+If the next section is free, the signal clears by itself, also without a train. If the section is
+occupied, the signal shows stop. The signal always warns about the next signal. The signal also shows
+stop when Hradlo holds a train in front of it.
+A signal at stop by hand waits until you click "Give back to the block". Trains of the automatic operation
+still go only by locked routes. If a switch follows, the signal clears only for a set route.
+
+The picture has a white mast, as the rule book D1 says (article 728). In this rule book, article 2424
+describes how such signals work.
+
+A line can have such signals for both directions. Then the line is open for one direction only, and the
+signals of the other direction show stop. This is the consent of the line from article 2429. When you set
+a route for the other direction, Hradlo turns the line. The full line must be free for that. To turn the
+line without a route:
+
+1. Click a signal of the closed direction.
+2. Click "Turn the line".
+
+An arrow beside the line shows the open direction. If you draw signals for both directions, you can not
+shunt from the station to this line.
 
 ### Decoders with several addresses
 

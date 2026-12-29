@@ -338,6 +338,9 @@ impl Controller {
                 self.train_name(a)
             ));
         }
+        if let Some(why) = self.without_consent(now, r, train) {
+            return Err(why);
+        }
         for (i, p) in r.parts.iter().enumerate() {
             let sensor = self.sensor(p.section);
             let mut blind = sensor.is_none();
@@ -451,7 +454,11 @@ impl Controller {
 
     pub(super) fn lock(&mut self, now: Instant, index: usize, c: Check, train: Option<u16>) -> u16 {
         let route = Arc::new(self.tracks.routes[index].clone());
-        self.show_signal(now, route.signal, Aspect::Stop);
+        self.turn_line(now, &route, train);
+        // a signal of an automatic block may already be clear, and then it stays so
+        if c.target_occupied || !self.works_by_itself(route.signal) {
+            self.show_signal(now, route.signal, Aspect::Stop);
+        }
         let mut switches: Vec<(u16, bool)> = vec![];
         for s in route.parts.iter().flat_map(|p| &p.switches) {
             // a switch already in position is not moved under a train
@@ -604,6 +611,7 @@ impl Controller {
                 switches.push((address, position));
             }
         }
+        self.turn_line(now, &route, Some(train));
         self.show_signal(now, route.signal, Aspect::Stop);
         self.set_switches(now, switches);
         l.id = self.new_lock_id();
@@ -685,7 +693,8 @@ impl Controller {
         }
         let has_distant = |e: usize| signals[e].distant || self.tracks.has_distant(&self.plan, e);
         let next = match route.end_signal {
-            Some(e) if has_distant(e) => Next::Clear,
+            // one of an automatic block is always the distant signal of the next one
+            Some(e) if has_distant(e) && !signals[route.signal].automatic => Next::Clear,
             // what the signal really shows, not what it was asked for
             Some(e) if !signals[e].shunting => self.announced_by(Some(e)),
             // the end of the track, or nobody knows what comes next
@@ -750,7 +759,7 @@ impl Controller {
 
     /// Do more urgent commands than those for signals after connecting wait? Without the track
     /// power the signals may not hear them.
-    fn commands_wait(&self, now: Instant) -> bool {
+    pub(super) fn commands_wait(&self, now: Instant) -> bool {
         self.state.power != Some(true)
             || !self.queue.is_empty()
             || self.detectors_busy()
@@ -771,16 +780,22 @@ impl Controller {
             }
             let (n, system) = (&self.plan.signals[i], self.plan.signal_system);
             let aspect = n.closest(system, self.route_aspect(&route));
-            if asked == Some(aspect) {
-                continue;
+            if asked != Some(aspect) {
+                self.change_signal(now, i, aspect);
             }
-            if asked.and_then(|a| n.command(system, a)) == n.command(system, aspect) {
-                // the signal can not tell them apart, there is nothing to send
-                self.asked_aspects.insert(i, aspect);
-                self.aspects.insert(i, aspect);
-            } else {
-                self.show_signal(now, i, aspect);
-            }
+        }
+    }
+
+    /// Another aspect of a signal that has already got one.
+    pub(super) fn change_signal(&mut self, now: Instant, i: usize, aspect: Aspect) {
+        let (n, system) = (&self.plan.signals[i], self.plan.signal_system);
+        let asked = self.asked_aspects.get(&i);
+        if asked.and_then(|&a| n.command(system, a)) == n.command(system, aspect) {
+            // the signal can not tell them apart, there is nothing to send
+            self.asked_aspects.insert(i, aspect);
+            self.aspects.insert(i, aspect);
+        } else {
+            self.show_signal(now, i, aspect);
         }
     }
 
@@ -848,6 +863,7 @@ impl Controller {
                     } else {
                         l.phase = Phase::Ready;
                         if l.clear_signal {
+                            self.held_blocks.remove(&route.signal);
                             let aspect = self.route_aspect(&route);
                             self.show_signal(now, route.signal, aspect);
                         }
@@ -1304,6 +1320,22 @@ impl Controller {
     pub(super) fn locks_from(&self, signal: usize) -> Vec<u16> {
         let own = self.locks.iter().filter(|l| l.route.signal == signal);
         own.map(|l| l.id).collect()
+    }
+
+    pub(super) fn has_route_from(&self, signal: usize) -> bool {
+        self.locks.iter().any(|l| l.route.signal == signal)
+    }
+
+    /// Trains of the routes that lead over the section, or whose train could run on into it.
+    /// None = a route set by hand.
+    pub(super) fn locks_over(&self, section: usize) -> impl Iterator<Item = Option<u16>> + '_ {
+        let all = self.locks.iter();
+        all.filter(move |l| l.holds_section(section) || l.guards(section))
+            .map(|l| l.train)
+    }
+
+    pub(super) fn taken_by_route(&self, section: usize) -> bool {
+        self.locks_over(section).next().is_some()
     }
 
     pub fn has_routes(&self) -> bool {

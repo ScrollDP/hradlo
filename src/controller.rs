@@ -21,6 +21,7 @@ use crate::stations::System;
 
 mod aspects;
 mod automation;
+mod blocks;
 pub mod clock;
 mod coupling;
 mod detectors;
@@ -140,6 +141,10 @@ pub struct Controller {
     aspects: BTreeMap<usize, Aspect>,
     /// What they were asked to show last.
     asked_aspects: BTreeMap<usize, Aspect>,
+    /// Signals of an automatic block that somebody has put to stop by hand.
+    held_blocks: BTreeSet<usize>,
+    /// Lines with an automatic block for both directions.
+    lines: Vec<blocks::Line>,
     /// The same for the distant signals of the plan.
     distant_aspects: BTreeMap<usize, Aspect>,
     asked_distant: BTreeMap<usize, Aspect>,
@@ -240,6 +245,8 @@ impl Controller {
             plan: Plan::default(),
             aspects: BTreeMap::new(),
             asked_aspects: BTreeMap::new(),
+            held_blocks: BTreeSet::new(),
+            lines: vec![],
             distant_aspects: BTreeMap::new(),
             outputs: signals::Heard::default(),
             unsettled: BTreeMap::new(),
@@ -310,10 +317,13 @@ impl Controller {
         self.version += u64::from(changed);
         if redraw {
             self.forget_aspects();
+            self.held_blocks.clear();
             self.locks.clear();
             self.forget_bridges();
             self.rebuild_tracks();
+            self.lines.clear();
         }
+        self.find_lines();
         self.trains_changed(redraw);
     }
 
@@ -844,6 +854,7 @@ impl Controller {
         self.repeat_functions(now);
         self.settle_aspects(now);
         self.signals_to_stop(now);
+        self.update_blocks(now);
         self.update_distant_signals(now);
         for a in give_up {
             self.throttles.remove(&a);
@@ -1045,10 +1056,15 @@ impl Controller {
                         "das Signal ist nicht im Gleisplan"
                     ));
                 }
-                let aspect = if *on == 0 || aspect == Some(Aspect::Stop) {
+                let stop = *on == 0 || aspect == Some(Aspect::Stop);
+                let wanted = aspect.filter(|&a| a != Aspect::CLEAR);
+                let asked = if stop { Some(Aspect::Stop) } else { wanted };
+                if self.block_by_hand(now, i, asked)? {
+                    return Ok(());
+                }
+                let aspect = if stop {
                     Aspect::Stop
                 } else {
-                    let wanted = aspect.filter(|&a| a != Aspect::CLEAR);
                     self.manual_aspect(i, wanted, !force.is_empty())?
                 };
                 self.show_signal(now, i, aspect);
@@ -1322,6 +1338,7 @@ impl Controller {
             self.release(now, a);
         }
         self.drop_routes(now);
+        self.close_blocks(now);
         // it was turned off only for a moment because of the detectors
         if matches!(self.power_cycle, detectors::PowerCycle::Off(_)) {
             self.leave_power();
@@ -1357,6 +1374,8 @@ impl Controller {
             let main = main.map_or("null".to_string(), |m| m.to_string());
             format!("\"{i}\":[\"{}\",{main}]", a.id())
         }));
+        let blocks_shown = self.blocks_json();
+        let lines_shown = self.lines_json();
         let throttles = json_list(self.throttles.iter().map(|(a, l)| {
             format!(
                 "{{\"address\":{a},\"speed\":{},\"forward\":{},\"functions\":{},\"owned\":{}}}",
@@ -1374,7 +1393,7 @@ impl Controller {
         format!(
             "{{\"language\":\"{}\",\"control\":\"{}\",\"version\":{},\"connected\":{},\"error\":{},\"address\":{},\"station\":{},\"system\":{},\"sensorNumbers\":{},\"bridged\":{},\"simulator\":{},\
              \"power\":{},\"unresponsive\":{},\"received\":{},\"invalid\":{},\"disconnects\":{},\"stops\":{},\
-             \"sensors\":{{{blocks}}},\"switches\":{{{switches}}},\"lastSwitches\":{{{last_switches}}},\"contacts\":{{{contacts}}},\"aspects\":{{{aspects}}},\"distant\":{{{distant}}},\"routes\":[{}],\"throttles\":[{throttles}],\"foreign\":[{}],\
+             \"sensors\":{{{blocks}}},\"switches\":{{{switches}}},\"lastSwitches\":{{{last_switches}}},\"contacts\":{{{contacts}}},\"aspects\":{{{aspects}}},\"distant\":{{{distant}}},\"blocks\":{{{blocks_shown}}},\"lines\":[{lines_shown}],\"routes\":[{}],\"throttles\":[{throttles}],\"foreign\":[{}],\
              \"automation\":{},\"upkeep\":{},\"positions\":{},\"detectors\":{},\"clock\":{},\"programming\":{},\"rules\":[{}],\"turntables\":[{}],\"whereabouts\":[{}],\"wagons\":{{{}}},\"notices\":[{notices}]}}",
             crate::lang::get().id(),
             self.control_json(),

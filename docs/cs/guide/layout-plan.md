@@ -179,7 +179,8 @@ místa. I přejezd je jen kresba. Hradlo závory neovládá a neukazuje, jestli 
 
 Šipka vedle trati ukazuje směr jízdní cesty, která je tam postavená. Platí pro celou trať mezi
 nejbližšími výhybkami. Uvidíte tak i vlak, který vyjíždí z druhé stanice. Bez jízdní cesty ukazuje
-šipka na obě strany. Vlaky se podle ní neřídí. Takhle ji přidáte:
+šipka na obě strany. Když má trať autoblok pro oba směry, ukazuje šedá šipka otevřený směr. Vlaky se
+podle ní neřídí. Takhle ji přidáte:
 
 1. V úpravě plánu klikněte na „+ Šipka“. Potom klikněte na trať u vjezdového návěstidla.
 2. Na druhou stranu koleje šipku přesunete klávesou `R`.

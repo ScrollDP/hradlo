@@ -1,6 +1,6 @@
 "use strict";
-// Arrows beside a line: the direction in which a train is going to ride there. They follow the set
-// routes and never decide about anything.
+// Arrows beside a line: the direction in which a train is going to ride there, or for which the line
+// is open. They follow the set routes and the consent and never decide about anything.
 
 const ARROW = {idle:"M-13 0L-5 -6V-2H5V-6L13 0L5 6V2H-5V6Z", set:"M-13 -2.5H2V-7L13 0L2 7V2.5H-13Z"};
 const BESIDE = 15;                                   // how far from its track an arrow is drawn
@@ -68,19 +68,23 @@ function drawArrows(p, s) {
 /// `held` = parts of routes that are still locked, in the direction of the ride
 function refreshArrows(held) {
   if (!arrowViews.length) return;
+  // without a route a line with signals for both directions has the one of its consent
+  const consent = new Set((state && state.lines || []).flat());
+  const open = consent.size ? routes.filter(r => !r.shunting && consent.has(r.signal)).flatMap(r => r.parts) : [];
   const states = arrowViews.map(({line}) => {
-    let best = [0, Infinity, false];
-    if (line) for (const p of held) { const [way, gap] = leadsOver(line, p.lines); if (way && gap < best[1]) best = [way, gap, p.phase === "broken"]; }
+    let best = [0, Infinity, false, true];
+    const take = (parts, set) => { for (const p of parts) { const [way, gap] = leadsOver(line, p.lines); if (way && gap < best[1]) best = [way, gap, p.phase === "broken", set]; } };
+    if (line) { take(held, true); if (!best[0]) take(open, false); }
     return best;
   });
-  const chosen = arrowViews.map(({g}) => !!editor && editor.isSelected(g)), key = JSON.stringify([states.map(([way, , broken]) => [way, broken]), chosen]);
+  const chosen = arrowViews.map(({g}) => !!editor && editor.isSelected(g)), key = JSON.stringify([states.map(([way, , broken, set]) => [way, broken, set]), chosen]);
   if (key === arrowKey) return;
   arrowKey = key;
   arrowViews.forEach(({g, title, shape}, i) => {
-    const [way, , broken] = states[i];
+    const [way, , broken, set] = states[i];
     shape.setAttribute("d", way ? ARROW.set : ARROW.idle);
     shape.setAttribute("transform", way < 0 ? "rotate(180)" : "");
-    g.setAttribute("class", `arrow${way ? " set" : ""}${broken ? " broken" : ""}${chosen[i] ? " selected" : ""}`);
-    text(title, way ? say("A train route is set over the line in this direction", "Na trati je postavená jízdní cesta tímhle směrem", "Auf der Strecke ist eine Fahrstraße in diese Richtung eingestellt") : say("No train route is set over the line", "Na trati není postavená žádná jízdní cesta", "Auf der Strecke ist keine Fahrstraße eingestellt"));
+    g.setAttribute("class", `arrow${way && set ? " set" : ""}${broken ? " broken" : ""}${chosen[i] ? " selected" : ""}`);
+    text(title, way && !set ? say("The line is open for this direction", "Trať má souhlas pro tento směr", "Die Strecke hat die Erlaubnis für diese Richtung") : way ? say("A train route is set over the line in this direction", "Na trati je postavená jízdní cesta tímto směrem", "Auf der Strecke ist eine Fahrstraße in diese Richtung eingestellt") : say("No train route is set over the line", "Na trati není postavená žádná jízdní cesta", "Auf der Strecke ist keine Fahrstraße eingestellt"));
   });
 }

@@ -356,18 +356,19 @@ function showRouteBar() {
   if (!isChosen()) { bar.dataset.key = ""; return; }
   const own = state.routes.filter(l => routes[l.route] && isFromStart(routes[l.route]));
   const waiting = own.some(l => l.phase !== "passing"), automatic = own.some(l => l.train !== null);
-  const key = JSON.stringify([start, startTrack, asked, shunts, version, own.map(l => [l.id, l.phase]), state.aspects[start]]);
+  const key = JSON.stringify([start, startTrack, asked, shunts, version, own.map(l => [l.id, l.phase]), state.aspects[start], state.blocks[start]]);
   if (bar.dataset.key === key) return;
   bar.dataset.key = key;
   const button = (textContent, onclick, className = "") => html("button", {textContent, onclick, className});
   const phases = {setting:say("being set", "staví se", "wird eingestellt"), ready:say("set", "postavená", "eingestellt"), passing:say("train passing", "projíždí vlak", "Zug fährt durch"), releasing:say("being released", "uvolňuje se", "wird aufgelöst"), broken:say("disturbed", "narušená", "gestört")};
   const leads = shunting => routes.some(r => isFromStart(r) && r.shunting === shunting);
   const targetName = u => u.name || (u.sensor === null ? say("the destination track", "cílovou kolej", "Zielgleis") : trackName(u.sensor));
-  const aspect = n && state.aspects[start];
+  const aspect = n && state.aspects[start], block = n && !own.length ? state.blocks[start] : undefined;
   const close = [say("Close", "Zavřít", "Schließen"), () => selectStart(null)];
   const parts = [
     html("b", {textContent:n ? say(`Signal ${n.name}`, `Návěstidlo ${n.name}`, `Signal ${n.name}`) : sectionTitle(plan.sections[startTrack])}),
     ...(aspect ? [html("span", {textContent:aspectName(n, aspect)})] : []),
+    ...(block === undefined ? [] : [html("span", {textContent:{works:say("automatic block", "autoblok", "Selbstblock"), held:say("automatic block, put to stop by hand", "autoblok, na stůj dáno ručně", "Selbstblock, von Hand auf Halt gestellt"), closed:say("automatic block, the line is open for the other direction", "autoblok, trať má souhlas pro opačný směr", "Selbstblock, die Strecke hat die Erlaubnis für die Gegenrichtung")}[block]})]),
     html("span", {textContent:asked ? say("which way?", "kterým směrem?", "in welche Richtung?") : waiting ? "" : shunts ? say("click the section where the train changes direction", "klikněte na úsek, kde vlak změní směr", "klicken Sie auf den Abschnitt, in dem der Zug die Richtung wechselt") : leads(false) ? say("click the destination track", "klikněte na cílovou kolej", "klicken Sie auf das Zielgleis") : say("no route leads from it", "nevede od něj žádná cesta", "von hier führt keine Fahrstraße")}),
     ...(asked ? asked.signals.map(s => button(capital((plan.signals[s].left ? SIDES[0] : SIDES[1])[1]), () => setRoute(asked.section, s))) : []),
     ...own.flatMap(l => [
@@ -377,7 +378,7 @@ function showRouteBar() {
       title:say("The train goes only behind the switches, changes direction and comes back to another track", "Vlak zajede jen za výhybky, změní směr a vrátí se na jinou kolej", "Der Zug fährt nur hinter die Weichen, wechselt die Richtung und kommt auf ein anderes Gleis zurück")})]),
     ...(n && !automatic ? [allows(state.aspects[start])
       ? button(say("Set to stop", "Dát na stůj", "Auf Halt stellen"), () => command(`signal ${start} 0`))
-      : button(waiting ? say("Allow a ride", "Povolit jízdu", "Fahrt erlauben") : say("Allow by hand", "Povolit ručně", "Von Hand erlauben"), () => command(`signal ${start} 1`)),
+      : block === "works" ? "" : button(block === "held" ? say("Give back to the block", "Vrátit autobloku", "An den Selbstblock zurückgeben") : block === "closed" ? say("Turn the line", "Otočit směr trati", "Richtung der Strecke wechseln") : waiting ? say("Allow a ride", "Povolit jízdu", "Fahrt erlauben") : say("Allow by hand", "Povolit ručně", "Von Hand erlauben"), () => command(`signal ${start} 1`)),
       ...(own.length ? [] : aspectChoice(n, start))] : []),
     ...(n ? [] : [button(...close)])];
   if (n) parts.splice(1, 0, iconButton("close", ...close));
