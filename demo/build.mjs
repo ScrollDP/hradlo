@@ -26,7 +26,7 @@ for (const language of ["en", "cs", "de"]) {
   mkdirSync(to, {recursive:true});
   put(language); core.start();
   for (const [path, file] of [["/", "index.html"], ["/board", "board.html"]]) {
-    const html = page(path).replace(/(src|href)="\/([\w.]+)"/g, (_, what, name) => { files.add(name); return `${what}="${up}${name}"`; })
+    const html = page(path).replace(/(src|href)="\/([\w.-]+)"/g, (_, what, name) => { files.add(name); return `${what}="${up}${name}"`; })
       .replace("<head>", `<head>\n<script src="${up}demo.js"></script>`)
       .replace("</head>", `<link rel="stylesheet" href="${up}demo.css">\n</head>`);
     if (!html.includes(`<html lang="${language}">`) || /(src|href)="\//.test(html)) throw Error(`${language}: ${path}`);

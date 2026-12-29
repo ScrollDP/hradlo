@@ -57,6 +57,8 @@ jobs:
           git fetch --depth 1 origin "refs/tags/$tag:refs/tags/$tag"
           git worktree add "$RUNNER_TEMP/released" "$tag"
           if [ -f "$RUNNER_TEMP/released/tools/build_demo.sh" ]; then
+            # a mistake in it can be repaired without a new version
+            cp demo/build.mjs "$RUNNER_TEMP/released/demo/build.mjs"
             "$RUNNER_TEMP/released/tools/build_demo.sh" "$PWD/target/book/demo"
           else
             # versions up to 0.2.25 have no demo, so nothing leads to it

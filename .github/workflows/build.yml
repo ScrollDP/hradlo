@@ -73,6 +73,13 @@ jobs:
           cargo fmt --all --check
           cargo clippy --workspace --all-targets -- -D warnings
 
+      # otherwise a mistake would show only after a release, when the website is made
+      - name: Demo
+        if: matrix.name == 'Linux'
+        run: |
+          rustup target add wasm32-wasip1
+          tools/build_demo.sh
+
       # what has failed is shown on the page of the run, the whole log needs an account
       - name: Tests
         run: |
