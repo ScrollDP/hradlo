@@ -64,6 +64,10 @@ pub struct Route {
     /// end are among the crossings of the last part: they have to be free, in case the
     /// train stops too late.
     pub shunting: bool,
+    /// Shunting that ends already in the section with the switch, once the end of the train
+    /// has cleared it. No sensor tells when, so only a journey uses it, and only for a
+    /// locomotive whose time through the section is known.
+    pub early: bool,
     /// The way back from shunting to the section in front of the one with the signal: the
     /// signal stands inside a section with switches and the train has turned behind all of it.
     #[serde(skip)]
@@ -757,6 +761,7 @@ impl Tracks {
     ) -> Result<Vec<usize>, String> {
         let from: Vec<usize> = (0..self.routes.len())
             .filter(|&r| self.routes[r].signal == signal && self.routes[r].shunting == shunting)
+            .filter(|&r| !self.routes[r].early)
             .collect();
         if shunting && !from.iter().any(|&r| self.routes[r].target == section) {
             return Err(tr!(
@@ -1486,11 +1491,11 @@ impl Tracks {
             // has to see that the whole train has left them
             let useful = r.parts.iter().any(|p| !p.switches.is_empty());
             let watched = r.parts.iter().all(|p| sees(p.section)) && r.beyond().all(&sees);
-            let room = !self.has_switch(r.target);
+            let early = self.has_switch(r.target);
             // an ordinary route to a signal does not say that the train wants to come back
-            let known = |x: &Route| same(x, &r) && (x.shunting || x.end_signal.is_none());
-            if useful && watched && room && !found.iter().any(known) {
-                found.push(r);
+            let known = |x: &Route| same(x, &r) && (x.shunting || early || x.end_signal.is_none());
+            if useful && watched && !found.iter().any(known) {
+                found.push(Route { early, ..r });
             }
         }
         let back = self.ways_back(&found, plan);
@@ -1741,6 +1746,7 @@ impl Tracks {
             end_signal: end,
             approach,
             shunting: false,
+            early: false,
             from_afar: false,
             parts,
         });
@@ -1769,7 +1775,7 @@ impl Tracks {
     /// `Route::from_afar`. They lead over all of it, past the signal and on.
     fn ways_back(&self, routes: &[Route], plan: &Plan) -> Vec<Route> {
         let mut out: Vec<Route> = vec![];
-        for there in routes.iter().filter(|r| r.shunting) {
+        for there in routes.iter().filter(|r| r.shunting && !r.early) {
             let [.., passed, _] = &there.parts[..] else {
                 continue;
             };
@@ -2092,7 +2098,10 @@ mod tests {
             );
             let t = Tracks::new(&p);
             let way = |r: &Route| (r.signal, r.start, r.target, r.shunting, r.from_afar);
-            t.routes.iter().map(way).collect::<BTreeSet<_>>()
+            let early = t.routes.iter().filter(|r| r.early).count();
+            assert_eq!(early, 2, "the same behind the switch only");
+            let all = t.routes.iter().filter(|r| !r.early);
+            all.map(way).collect::<BTreeSet<_>>()
         };
         let before = ways(300.0);
         // from both tracks behind the signal and back to both of them
@@ -2110,7 +2119,7 @@ mod tests {
         let plan = Plan::test();
         let t = Tracks::new(&plan);
         let sensor = |s: usize| plan.sections[s].sensor.unwrap();
-        let all = || t.routes.iter().filter(|r| r.shunting);
+        let all = || t.routes.iter().filter(|r| r.shunting && !r.early);
         let from = |start: u16| -> BTreeSet<u16> {
             let mine = all().filter(|r| sensor(r.start) == start);
             mine.map(|r| sensor(r.target)).collect()

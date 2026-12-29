@@ -125,6 +125,8 @@ struct Search<'a> {
     avoid: BTreeSet<usize>,
     departure: Side,
     shunting: bool,
+    /// Sections in which the program knows how long the train needs to pass them.
+    known: &'a BTreeSet<usize>,
 }
 
 impl Search<'_> {
@@ -153,10 +155,12 @@ impl Search<'_> {
             let stops = stop.is_some_and(|p| p.stands && p.section == b.target);
             b.end_signal == Some(r.signal) && !stops
         });
-        let measured = r.part_before_last().is_some() || runs_through;
+        let known = self.known.contains(&r.target);
+        let measured = r.part_before_last().is_some() && !r.early || runs_through || known;
         let must_turn = here.is_some_and(|p| p.section == r.target && p.turn);
         // to come back from the line there is a route that also wants a free section beyond
-        let twin = |x: &Route| x.shunting && (x.signal, x.target) == (r.signal, r.target);
+        let twin =
+            |x: &Route| x.shunting && !x.early && (x.signal, x.target) == (r.signal, r.target);
         let only_ahead = self.shunting && !r.shunting && self.tracks.routes.iter().any(twin);
         let all = self.tracks.routes.iter().enumerate();
         all.filter_map(|(i, n)| {
@@ -164,13 +168,16 @@ impl Search<'_> {
             if !ahead && (n.start != r.target || only_ahead) || ahead && must_turn {
                 return None;
             }
+            let clears = || r.clearance(n, self.plan).is_some_and(|c| c <= CLEARANCE);
+            if r.early {
+                return (known && clears()).then_some((i, Turn::AboveSwitch { blocked: false }));
+            }
             // nobody knows if the end of the train is clear of a switch in the section
             // between them, unless its speed is known
             if r.switches_under(n, self.plan).is_empty() {
                 return Some((i, if ahead { Turn::No } else { Turn::Usual }));
             }
-            let clears = r.clearance(n, self.plan).is_some_and(|c| c <= CLEARANCE);
-            if !self.shunting || !clears || !measured {
+            if !self.shunting || !clears() || !measured {
                 return None;
             }
             let ahead = self.tracks.behind_signal(r.end_signal?);
@@ -211,7 +218,8 @@ impl Search<'_> {
         let add = |heap: &mut BinaryHeap<_>, before: Cost, i: usize, turn, done, from| {
             let r = &self.tracks.routes[i];
             // the train would not notice that it has arrived
-            let allowed = self.shunting || !r.shunting;
+            let last = self.passed(r, done) == self.points.len();
+            let allowed = (self.shunting || !r.shunting) && !(r.early && last);
             if allowed && self.plan.sections[r.target].sensor.is_some() {
                 let c = self.cost(r, turn, done);
                 let sum = (
@@ -317,17 +325,33 @@ impl Journey {
     /// Finds the way. Places where the train has to turn are added to the points,
     /// so that the same way is found again for the same journey.
     pub fn find(&mut self, plan: &Plan, tracks: &Tracks) -> Result<Way, String> {
+        self.find_with(plan, tracks, &BTreeSet::new())
+    }
+
+    /// `known` = sections in which the program knows how long the train needs to pass them,
+    /// so it may turn there above a switch even when it starts just in front of them.
+    pub fn find_with(
+        &mut self,
+        plan: &Plan,
+        tracks: &Tracks,
+        known: &BTreeSet<usize>,
+    ) -> Result<Way, String> {
         loop {
             self.validate(plan)?;
-            let known = self.points.len();
-            let way = self.find_once(plan, tracks)?;
-            if self.points.len() == known {
+            let points = self.points.len();
+            let way = self.find_once(plan, tracks, known)?;
+            if self.points.len() == points {
                 return Ok(way);
             }
         }
     }
 
-    fn find_once(&mut self, plan: &Plan, tracks: &Tracks) -> Result<Way, String> {
+    fn find_once(
+        &mut self,
+        plan: &Plan,
+        tracks: &Tracks,
+        known: &BTreeSet<usize>,
+    ) -> Result<Way, String> {
         let section = |sensor: u16| {
             plan.section_with(sensor).ok_or_else(|| {
                 tr!(
@@ -355,6 +379,7 @@ impl Journey {
             avoid: avoid.filter_map(|&s| plan.section_with(s)).collect(),
             departure: self.departure,
             shunting: self.shunting,
+            known,
             points,
         };
         let name = |s: usize| plan.section_name(s);
@@ -369,7 +394,8 @@ impl Journey {
             ));
         }
         let mut stops = search.points.iter().filter(|p| p.stands);
-        if let Some(p) = stops.find(|p| !tracks.routes.iter().any(|r| r.target == p.section)) {
+        let ends = |p: &Wish, r: &Route| r.target == p.section && (p.turn || !r.early);
+        if let Some(p) = stops.find(|p| !tracks.routes.iter().any(|r| ends(p, r))) {
             return Err(tr!(
                 "no route ends on track {}, the train can not stop there",
                 "na koleji {} žádná cesta nekončí, vlak tam nemůže zastavit",

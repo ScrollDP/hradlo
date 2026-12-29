@@ -76,6 +76,10 @@ const LAST_CHANCE: f64 = 1.2;
 /// Reserve for the end of the train to clear the switch: seconds, and how many times longer it
 /// may take when the lengths of the sections are known and when they are only drawn.
 const CLEARING: f64 = 1.0;
+/// A long train that turns by a time known from earlier rides may go so much further.
+const FURTHER: f64 = 1.8;
+/// How long a train may take to slow down from the line speed to the one in stations.
+const SLOWING: f64 = 4.0;
 const CLEARING_MEASURED: f64 = 1.3;
 const CLEARING_DRAWN: f64 = 2.0;
 /// Reason of a fault after which the train is probably still in its last place.
@@ -174,6 +178,8 @@ pub(super) struct Run {
     pace: Option<f64>,
     /// It has been moving since it entered the latest section, so its speed can be measured.
     steady: bool,
+    /// Its speed on the route, since when, and the one before it.
+    even: (u8, f64, u8),
     /// Since when nothing behind it has been occupied at the end of its route.
     tail: Option<f64>,
     /// It has stopped only after its end had cleared the switches there.
@@ -267,6 +273,7 @@ impl Run {
             unseen: vec![],
             pace: None,
             steady: false,
+            even: (0, 0.0, 0),
             tail: None,
             clear: true,
             arrived: clock,
@@ -963,6 +970,9 @@ impl Controller {
             }
             if run.active() {
                 let speed = if held { 0 } else { run.speed };
+                if run.even.0 != speed {
+                    run.even = (speed, self.auto.clock, run.even.0);
+                }
                 if run.sent != Some(speed) && self.owns_whole(a) {
                     self.speed(now, a, speed);
                     run.sent = Some(speed);
@@ -1123,7 +1133,8 @@ impl Controller {
                 let track = stop.tracks.iter().find(|t| Some(t.sensor) == sensor);
                 let mut time = track.map_or(0.0, |t| t.time);
                 if self.clearance(run).is_some() {
-                    time = run.pace.map_or(time, |p| time.min(p * FARTHEST));
+                    let pace = self.pace_at(run);
+                    time = pace.map_or(time, |p| time.min(p * FARTHEST));
                 }
                 // the train covers about the same distance as if it stopped at once
                 let braking = BRAKING.min(2.0 * time);
@@ -1134,7 +1145,12 @@ impl Controller {
                 };
                 run.clear = self.is_clear(run);
                 if left <= braking && (self.on_switches(run) || !run.clear) {
-                    let last_chance = run.pace.map_or(0.0, |p| p * LAST_CHANCE);
+                    let far = if self.known_before(run) {
+                        FURTHER
+                    } else {
+                        LAST_CHANCE
+                    };
+                    let last_chance = self.pace_at(run).map_or(0.0, |p| p * far);
                     let long = match run.clear {
                         true => section_timeout(run.speed),
                         false => last_chance.min(section_timeout(run.speed)),
@@ -1167,8 +1183,9 @@ impl Controller {
     fn clearance(&self, run: &Run) -> Option<f64> {
         let place = run.place();
         // nothing would stop it in front of a buffer stop
-        let goes_on = place.standing && place.signal.is_some();
-        let (_, came) = self.last_route(run).filter(|_| goes_on)?;
+        let goes_on = |came: &Route| place.signal.is_some() || came.early;
+        let came = self.last_route(run).filter(|_| place.standing);
+        let (_, came) = came.filter(|(_, came)| goes_on(came))?;
         let turning = place.moves.iter().filter(|m| m.forward != place.forward);
         turning
             .filter_map(|m| came.clearance(&self.tracks.routes[m.route], &self.plan))
@@ -1204,19 +1221,57 @@ impl Controller {
         let Some(part) = self.clearance(run) else {
             return true;
         };
-        let Some((before, last)) = self.last_parts(run) else {
+        let parts = self.last_parts(run);
+        let early = self.last_route(run).is_some_and(|(_, r)| r.early);
+        if parts.is_none() && !early && self.pace_at(run).is_none() {
             // only the user knows how fast it is, from the stopping time
             return self.reaches_into(run).is_none();
-        };
-        let Some((pace, tail)) = run.pace.zip(run.tail) else {
+        }
+        let Some((pace, tail)) = self.pace_at(run).zip(run.tail) else {
             return false;
         };
         let known = |p: &Part| self.plan.sections[p.section].length.is_some();
-        let reserve = match known(before) && known(last) {
+        let measured = parts.is_some_and(|(before, last)| known(before) && known(last));
+        let reserve = match measured || self.known_before(run) {
             true => CLEARING_MEASURED,
             false => CLEARING_DRAWN,
         };
         self.auto.clock - tail >= pace * part * reserve + CLEARING
+    }
+
+    /// Seconds in which it would pass the whole section where it is stopping: from the sections
+    /// before, or on a journey from its earlier rides.
+    fn pace_at(&self, run: &Run) -> Option<f64> {
+        let earlier = || {
+            let speed = run.train.station_speed;
+            self.passing_time(run.address, run.place().section, speed)
+        };
+        run.pace
+            .or_else(|| run.journey.as_ref().and_then(|_| earlier()))
+    }
+
+    /// It turns above a switch by the time of its earlier rides only.
+    fn known_before(&self, run: &Run) -> bool {
+        run.pace.is_none() && self.clearance(run).is_some() && self.pace_at(run).is_some()
+    }
+
+    /// The train has passed the whole section, which it entered at that time.
+    fn note_pass(&mut self, run: &Run, section: usize, entered: f64) {
+        let speed = run.train.station_speed;
+        let (now, since, before) = run.even;
+        // a new speed at the border of the section is seen only in the next step
+        let even = now == coded(speed.into()) && since <= entered + 0.5;
+        let Some(sensor) = self.sensor(section).filter(|_| even) else {
+            return;
+        };
+        // it came faster and slowed down only inside
+        let faster = (f64::from(before) / f64::from(now) - 1.0).max(0.0);
+        let slowing = (SLOWING - (entered - since).max(0.0)).max(0.0);
+        let seconds = self.auto.clock - entered + faster * slowing / 2.0;
+        let records = &mut self.upkeep.service.locomotives;
+        let record = records.entry(run.address).or_default();
+        record.note_pass(sensor, speed, seconds);
+        self.service_changed();
     }
 
     /// The same for a train that has passed the whole section, so its speed there is known.
@@ -1765,6 +1820,16 @@ impl Controller {
             let steady = std::mem::replace(&mut run.steady, true);
             // the section before may belong to the previous route
             let entered = if visited > 0 { since } else { run.arrived };
+            if steady && reached == visited + 1 {
+                if let Some(passed) = self.last_route(run).and_then(|(_, r)| {
+                    let i = visited.checked_sub(1).map(|i| i + usize::from(r.approach));
+                    let section = i.map_or(run.origin().section, |i| r.parts[i].section);
+                    let all = r.parts.iter().filter(|p| p.section == section);
+                    (all.count() < 2).then_some(section)
+                }) {
+                    self.note_pass(run, passed, entered);
+                }
+            }
             run.pace = match steady && arrived && reached == visited + 1 {
                 true => self.pace_from(run, clock - entered),
                 false => None,
@@ -1913,11 +1978,12 @@ impl Controller {
     fn ran_over(&mut self, now: Instant, run: &mut Run, over: usize, turns: bool) {
         self.auto.owners.insert(over, run.address);
         run.unseen.push(over);
-        if !turns {
+        if !turns && self.clearance(run).is_none() {
             let over = self.section_name(over);
             return self.fault(now, run, &without_a_route(&over));
         }
-        if self.on_switches(run) || self.occupied(run.origin().section) {
+        let unknown = self.clearance(run).is_some();
+        if unknown || self.on_switches(run) || self.occupied(run.origin().section) {
             return self.fault(now, run, &self.too_long(run, Some(over)));
         }
         // it is behind the signal, only a bit further than it should be
@@ -2001,7 +2067,12 @@ impl Controller {
             return;
         };
         run.beyond.clear();
-        if self.on_switches(run) || !self.is_clear_beyond(run) {
+        let clear = !self.on_switches(run) && self.is_clear_beyond(run);
+        if !clear && run.speed > 0 && self.known_before(run) {
+            // a long train; the section was kept free for it, so it goes on until it is clear
+            return;
+        }
+        if !clear {
             return self.fault(now, run, &self.too_long(run, Some(s)));
         }
         run.clear = true;

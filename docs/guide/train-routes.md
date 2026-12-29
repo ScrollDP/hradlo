@@ -31,6 +31,12 @@ is possible.
 "Send…" does all these steps automatically. Refer to
 [Automatic operation](automatic-operation.md#sending-a-train-to-a-track).
 
+With "Send…", the train first goes on until the whole section with the switches is free. In automatic
+operation, Hradlo notes how long each locomotive needs for a section. After two rides through the
+section at the station speed, the train stops as soon as it is behind the switches. One shunting there
+and back is two such rides. This is an estimate with a reserve. If a locomotive is much slower than
+usual, clean its wheels before shunting.
+
 ## Trains without signals
 
 Trains go without signals too. If the plan has no signals, Hradlo uses only the sensors. A train can

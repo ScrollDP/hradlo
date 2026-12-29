@@ -29,7 +29,8 @@ const isOccupied = i => (state.sensors[plan.sections[i].sensor] || [])[0] === tr
 /// Does the route begin at a signal that the user can see?
 const fromDrawn = r => !plan.signals[r.signal].implied;
 /// The chosen or already set route, otherwise one before which a train stands and can leave
-const usualRoute = all => {
+const usualRoute = every => {
+  const all = every.filter(r => !r.early);
   const l = state.routes.find(l => all.includes(routes[l.route])), best = r => (plan.signals[r.signal].shunting ? 0 : 1) + (isOccupied(r.start) ? 4 : 0) + (isOccupied(r.target) ? 0 : 2);
   return l ? routes[l.route] : all.reduce((a, r) => !a || best(r) > best(a) ? r : a, null);
 };

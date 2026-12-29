@@ -28,6 +28,11 @@ zastavit pozdě. Tlačítko „Posun“ se ukáže jen tam, odkud je posun možn
 „Poslat…“ udělá všechny tyto kroky samo. Popisuje to
 [Automatický provoz](automatic-operation.md#poslání-vlaku-na-kolej).
 
+Při „Poslat…“ vlak nejdřív jede dál, dokud není celý úsek s výhybkami volný. V automatickém provozu si
+Hradlo zapisuje, jak dlouho každá lokomotiva úsekem projíždí. Po dvou průjezdech úsekem staniční
+rychlostí vlak zastaví hned, jak je za výhybkami. Jeden posun tam a zpět jsou dva takové průjezdy. Je
+to odhad s rezervou. Když je lokomotiva mnohem pomalejší než obvykle, před posunem jí vyčistěte kola.
+
 ## Vlaky bez návěstidel
 
 Vlaky jezdí i bez návěstidel. Když v plánu žádná nejsou, používá Hradlo jen snímače. Vlak může

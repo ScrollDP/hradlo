@@ -110,6 +110,9 @@ impl Trip {
                     m.beyond.retain(|s| !m.sections.contains(s));
                     m.sections.extend(&m.beyond);
                 }
+                if route.early {
+                    m.beyond = route.beyond().collect();
+                }
             }
             nodes[n].moves = moves;
         }
@@ -231,7 +234,8 @@ impl Builder<'_> {
                 } else {
                     from == Some(route.signal)
                 };
-                if end || !starts || self.plan.sections[route.target].sensor.is_none() {
+                let blind = self.plan.sections[route.target].sensor.is_none();
+                if end || !starts || blind || route.early {
                     continue;
                 }
                 // leaving a stop towards another signal means going back

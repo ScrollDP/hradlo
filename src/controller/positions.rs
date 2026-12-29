@@ -379,7 +379,7 @@ impl Controller {
     fn recognize(&self, p: &Position) -> Result<Known, String> {
         let (train, trip) = match p.journey.clone() {
             Some(mut j) => {
-                let way = j.find(&self.plan, &self.tracks)?;
+                let way = self.find_way(&mut j)?;
                 j.trip(&way, &self.plan, &self.tracks)
             }
             None => {
@@ -734,8 +734,10 @@ mod tests {
             }
             let text = serde_json::to_string(self.r.positions()).unwrap();
             let plan = self.r.plan().clone();
+            let service = self.r.service().clone();
             self.r = Controller::new("test".into(), true, self.t);
             self.r.set_plan(plan);
+            self.r.set_service(service);
             self.r.set_positions(serde_json::from_str(&text).unwrap());
             self.r.handle_event(self.wall(), self.t, &Event::Connected);
             self.run(1.0);

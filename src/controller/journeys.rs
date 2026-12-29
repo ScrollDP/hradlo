@@ -185,6 +185,19 @@ impl Controller {
         }
     }
 
+    /// Seconds in which the train passes the whole section at the speed, if it is known.
+    pub(super) fn passing_time(&self, address: u16, section: usize, percent: u8) -> Option<f64> {
+        let record = self.service().locomotives.get(&address)?;
+        let length = |sensor| self.plan.sections[self.plan.section_with(sensor)?].length;
+        record.passing(self.sensor(section)?, percent, length)
+    }
+
+    pub(super) fn find_way(&self, j: &mut Journey) -> Result<Way, String> {
+        let known = |&s: &usize| self.passing_time(j.address, s, j.station_speed).is_some();
+        let known = (0..self.plan.sections.len()).filter(known).collect();
+        j.find_with(&self.plan, &self.tracks, &known)
+    }
+
     /// Finds the way and fills in everything the user has not said. Also returns
     /// whether the direction of the locomotive is known.
     pub(super) fn plan_journey(&self, j: &mut Journey) -> Result<(Way, bool), String> {
@@ -192,7 +205,7 @@ impl Controller {
         if j.avoid.is_none() {
             j.avoid = Some(self.standing(start));
         }
-        let way = j.find(&self.plan, &self.tracks)?;
+        let way = self.find_way(j)?;
         let shunted = way.shunted(j.points.len(), &self.tracks);
         for (p, shunted) in j.points.iter_mut().zip(shunted) {
             let time = match shunted {
@@ -538,6 +551,8 @@ mod tests {
     use crate::journey::Point;
     use crate::plan::{Plan, Side, Stop, StopTrack};
     use crate::routes::Tracks;
+    use crate::service::Service;
+    use std::collections::BTreeSet;
     use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
     fn journey(address: u16, from: u16, points: &[u16]) -> Journey {
@@ -889,6 +904,158 @@ mod tests {
                     assert!(time < 180.0, "{time}");
                 }
             }
+        }
+    }
+
+    /// What the program notes about a train during a few usual rides.
+    fn rides(plan: &Plan, address: u16) -> Service {
+        let mut z = Bench::standing(plan.clone(), address, 11);
+        for _ in 0..2 {
+            for (from, to, side) in [(11, 5, Side::Right), (5, 11, Side::Left)] {
+                let mut j = journey(address, from, &[to]);
+                j.departure = side;
+                j.faces_left = Some(z.s.faces_left(address));
+                z.send_journey(&j).unwrap();
+                z.arrives(address, to);
+            }
+        }
+        z.r.service().clone()
+    }
+
+    /// Shunts behind the switch only and says how far it got and how long it took.
+    fn shunted_early(
+        plan: &Plan,
+        service: &Service,
+        address: u16,
+        [from, to]: [u16; 2],
+        pause: Option<f64>,
+    ) -> (BTreeSet<u16>, f64) {
+        let mut z = Bench::standing(plan.clone(), address, from);
+        z.r.set_service(service.clone());
+        let mut j = journey(address, from, &[to]);
+        (j.departure, j.faces_left) = (Side::Right, Some(z.s.faces_left(address)));
+        let answer = z.check(&j);
+        assert_eq!(answer["shunted"], serde_json::json!([true, false]));
+        let (start, mut seen) = (z.t, BTreeSet::new());
+        z.send_journey(&j).unwrap();
+        if let Some(after) = pause {
+            z.run(after);
+            z.command("pause").unwrap();
+            z.run(20.0);
+            z.command("resume").unwrap();
+        }
+        while !z.parked(address) {
+            z.run(0.1);
+            seen.extend(z.at(address));
+            if pause.is_none() {
+                z.no_accident();
+            }
+            assert!(z.s.notices.is_empty(), "{address}: {:?}", z.s.notices);
+            if pause.is_some() && z.said("Fault") {
+                return (seen, 0.0);
+            }
+            let long = (z.t - start).as_secs() > 240;
+            assert!(!long, "{address} {pause:?} {}", z.r.automation_json());
+        }
+        assert!(z.at(address).contains(&to));
+        (seen, (z.t - start).as_secs_f64())
+    }
+
+    /// Tracks among which trains turn on the line, with the section where they may turn early
+    /// and the one behind it.
+    const EARLY: [([u16; 2], [u16; 2]); 4] = [
+        ([11, 12], [1, 31]),
+        ([12, 11], [1, 31]),
+        ([9, 10], [2, 32]),
+        ([10, 9], [2, 32]),
+    ];
+
+    fn shunting_early(plan: &Plan, address: u16) {
+        let service = rides(plan, address);
+        for (ways, [at, next]) in EARLY {
+            let (seen, early) = shunted_early(plan, &service, address, ways, None);
+            assert_eq!(seen, BTreeSet::from([ways[0], ways[1], at]), "{address}");
+            // nothing is known about this one yet
+            let unknown = Service::default();
+            let (seen, late) = shunted_early(plan, &unknown, address, ways, None);
+            assert!(
+                seen.contains(&next) && early < 0.7 * late,
+                "{address} {early} {late}"
+            );
+        }
+    }
+
+    /// A train whose usual time through the section is known turns right behind the switch.
+    #[test]
+    fn shunting_behind_the_switch_only() {
+        shunting_early(&Plan::signal_at_the_switch(8.0), 10);
+        shunting_early(&Plan::signals_on_the_line(), 17);
+    }
+
+    #[test]
+    #[ignore = "long"]
+    fn shunting_of_all_trains_behind_the_switch_only() {
+        for plan in [Plan::signal_at_the_switch(8.0), Plan::signals_on_the_line()] {
+            std::thread::scope(|scope| {
+                // times of the other two on these tracks are only a guess
+                for t in plan.trains.iter().filter(|t| ![2, 7].contains(&t.address)) {
+                    let plan = &plan;
+                    scope.spawn(move || shunting_early(plan, t.address));
+                }
+            });
+        }
+    }
+
+    /// A pause on the way, before the switch, on it and behind it.
+    #[test]
+    fn shunting_behind_the_switch_with_a_pause() {
+        let plan = Plan::signal_at_the_switch(8.0);
+        let service = rides(&plan, 10);
+        for after in [4.0, 8.0, 12.0, 16.0, 24.0] {
+            shunted_early(&plan, &service, 10, [11, 12], Some(after));
+        }
+    }
+
+    /// A long train that is not clear of the switch yet goes on into the section kept for it.
+    #[test]
+    fn shunting_behind_the_switch_in_a_short_section() {
+        let mut plan = Plan::signal_at_the_switch(8.0);
+        let short = plan.section_with(1).unwrap();
+        plan.sections[short].length = Some(80);
+        let service = rides(&plan, 17);
+        let (seen, _) = shunted_early(&plan, &service, 17, [11, 12], None);
+        assert!(seen.contains(&31), "{seen:?}");
+    }
+
+    /// The section behind has to be free, a long train may need it.
+    #[test]
+    fn shunting_behind_the_switch_waits_for_the_next_section() {
+        let plan = Plan::signal_at_the_switch(8.0);
+        let service = rides(&plan, 10);
+        let mut z = Bench::standing(plan, 10, 11);
+        z.r.set_service(service);
+        z.s.place(14, Some(31));
+        z.run(5.0);
+        let mut j = journey(10, 11, &[12]);
+        (j.departure, j.faces_left) = (Side::Right, Some(z.s.faces_left(10)));
+        z.send_journey(&j).unwrap();
+        z.run(30.0);
+        assert_eq!(z.at(10), [11]);
+        z.s.trains.retain(|t| t.address != 14);
+        z.arrives(10, 12);
+        assert!(z.s.notices.is_empty());
+    }
+
+    /// The estimate has a reserve for a locomotive that is much slower today.
+    #[test]
+    fn shunting_behind_the_switch_by_a_slower_train() {
+        let plan = Plan::signal_at_the_switch(8.0);
+        for address in [10, 13] {
+            let mut service = rides(&plan, address);
+            let record = service.locomotives.get_mut(&address).unwrap();
+            let times = record.passes.iter_mut().flat_map(|p| &mut p.seconds);
+            times.for_each(|t| *t *= 0.7);
+            shunted_early(&plan, &service, address, [11, 12], None);
         }
     }
 
@@ -1314,6 +1481,34 @@ mod tests {
             }
             assert!(restarts > 5);
             assert_eq!(z.at(16), [3]);
+        }
+    }
+
+    /// The same for a train that turns right behind the switch by the time of earlier rides.
+    #[test]
+    fn restarts_while_shunting_behind_the_switch() {
+        let plan = Plan::signal_at_the_switch(8.0);
+        for address in [10, 13] {
+            let service = rides(&plan, address);
+            for after in (1..50).step_by(4) {
+                let mut z = Bench::standing(plan.clone(), address, 11);
+                z.r.set_service(service.clone());
+                let mut j = journey(address, 11, &[12]);
+                (j.departure, j.faces_left) = (Side::Right, Some(z.s.faces_left(address)));
+                z.send_journey(&j).unwrap();
+                z.run(f64::from(after));
+                let offered = z.restart();
+                if !offered.is_empty() {
+                    z.restore(&offered);
+                    z.arrives(address, 12);
+                }
+                assert!(
+                    z.s.notices.is_empty(),
+                    "{address} {after} {:?}",
+                    z.s.notices
+                );
+                assert_eq!(z.at(address), [12], "{address} {after}");
+            }
         }
     }
 

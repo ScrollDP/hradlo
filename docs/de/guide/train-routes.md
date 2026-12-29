@@ -31,6 +31,12 @@ möglich ist.
 „Senden…“ macht alle diese Schritte von selbst. Lesen Sie dazu
 [Automatikbetrieb](automatic-operation.md#einen-zug-auf-ein-gleis-senden).
 
+Bei „Senden…“ fährt der Zug zuerst weiter, bis der ganze Abschnitt mit den Weichen frei ist. Im
+Automatikbetrieb notiert Hradlo, wie lange jede Lokomotive für einen Abschnitt braucht. Nach zwei
+Fahrten durch den Abschnitt mit der Bahnhofsgeschwindigkeit hält der Zug, sobald er hinter den Weichen
+ist. Einmal Rangieren hin und zurück sind zwei solche Fahrten. Das ist eine Schätzung mit Reserve. Ist
+eine Lokomotive viel langsamer als sonst, reinigen Sie vor dem Rangieren ihre Räder.
+
 ## Züge ohne Signale
 
 Züge fahren auch ohne Signale. Hat der Gleisplan keine Signale, verwendet Hradlo nur die Melder. Ein

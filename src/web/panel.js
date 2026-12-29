@@ -317,7 +317,7 @@ let routes = [], start = null, startTrack = null, startable = new Set(), asked =
 const sameSection = (i, j) => i === j || plan.sections[i].sensor !== null && plan.sections[i].sensor === plan.sections[j].sensor;
 const isChosen = () => start !== null || startTrack !== null;
 const isFromStart = r => start !== null ? r.signal === start : startTrack !== null && sameSection(r.start, startTrack);
-const leaving = () => isChosen() ? routes.filter(r => r.shunting === shunts && isFromStart(r)) : [];
+const leaving = () => isChosen() ? routes.filter(r => r.shunting === shunts && !r.early && isFromStart(r)) : [];
 const isTarget = i => leaving().some(r => sameSection(r.target, i));
 
 function selectStart(signal, shunting = false, track = null) { start = signal; startTrack = track; shunts = shunting; asked = null; if (state) refresh(); }
@@ -361,7 +361,7 @@ function showRouteBar() {
   bar.dataset.key = key;
   const button = (textContent, onclick, className = "") => html("button", {textContent, onclick, className});
   const phases = {setting:say("being set", "staví se", "wird eingestellt"), ready:say("set", "postavená", "eingestellt"), passing:say("train passing", "projíždí vlak", "Zug fährt durch"), releasing:say("being released", "uvolňuje se", "wird aufgelöst"), broken:say("disturbed", "narušená", "gestört")};
-  const leads = shunting => routes.some(r => isFromStart(r) && r.shunting === shunting);
+  const leads = shunting => routes.some(r => isFromStart(r) && r.shunting === shunting && !r.early);
   const targetName = u => u.name || (u.sensor === null ? say("the destination track", "cílovou kolej", "Zielgleis") : trackName(u.sensor));
   const aspect = n && state.aspects[start], block = n && !own.length ? state.blocks[start] : undefined;
   const close = [say("Close", "Zavřít", "Schließen"), () => selectStart(null)];

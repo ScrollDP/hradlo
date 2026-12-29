@@ -12,6 +12,11 @@ use crate::plan::{self, Plan};
 
 /// Hours of running after which the wheels should be cleaned.
 const CLEAN_AFTER: u16 = 10;
+/// So many latest rides through a section count, and so many are needed to believe them.
+const PASSES: usize = 5;
+const ENOUGH_PASSES: usize = 2;
+/// And so many sections, before they say something about another one.
+const ENOUGH_SECTIONS: usize = 2;
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct Service {
@@ -44,6 +49,18 @@ pub struct Record {
     pub speeds: Vec<(u8, f64)>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub braking: Option<Braking>,
+    /// How long it took to pass whole sections, noted during usual rides.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub passes: Vec<Pass>,
+}
+
+/// Rides through one section at the same speed.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct Pass {
+    pub sensor: u16,
+    pub percent: u8,
+    /// The latest ones, the oldest first.
+    pub seconds: Vec<f64>,
 }
 
 /// How far the locomotive gets after the time when it should stand, at the given speed.
@@ -86,6 +103,49 @@ impl Record {
                 a.1 + (b.1 - a.1) * share
             }
         })
+    }
+
+    pub fn note_pass(&mut self, sensor: u16, percent: u8, seconds: f64) {
+        let same = |p: &&mut Pass| (p.sensor, p.percent) == (sensor, percent);
+        // tenths are enough and keep the file readable
+        let seconds = (seconds * 10.0).round() / 10.0;
+        match self.passes.iter_mut().find(same) {
+            Some(p) => {
+                p.seconds.push(seconds);
+                let old = p.seconds.len().saturating_sub(PASSES);
+                p.seconds.drain(..old);
+            }
+            None => self.passes.push(Pass {
+                sensor,
+                percent,
+                seconds: vec![seconds],
+            }),
+        }
+    }
+
+    /// Seconds to pass the whole section: the slowest of the latest rides there. Otherwise
+    /// from its length in cm, by the measured speed or the slowest ride through others.
+    pub fn passing(
+        &self,
+        sensor: u16,
+        percent: u8,
+        length: impl Fn(u16) -> Option<u32>,
+    ) -> Option<f64> {
+        let noted = self.passes.iter().filter(|p| p.percent == percent);
+        let noted = noted.filter(|p| p.seconds.len() >= ENOUGH_PASSES);
+        let slowest = |p: &Pass| p.seconds.iter().copied().fold(0.0, f64::max);
+        if let Some(p) = noted.clone().find(|p| p.sensor == sensor) {
+            return Some(slowest(p));
+        }
+        let rides = || {
+            let all = noted.filter_map(|p| Some(f64::from(length(p.sensor)?) / slowest(p)));
+            let all: Vec<f64> = all.collect();
+            // the length of one of them may be wrong
+            let enough = all.len() >= ENOUGH_SECTIONS;
+            all.into_iter().reduce(f64::min).filter(|_| enough)
+        };
+        let speed = self.speed(percent).or_else(rides)?;
+        Some(f64::from(length(sensor)?) / speed).filter(|t| t.is_finite() && *t > 0.0)
     }
 
     /// A new measurement replaces the one of the same speed.
@@ -182,6 +242,34 @@ mod tests {
         // 39 cm with braking, at 5 cm/s only 1 cm of it is braking
         assert!((r.time_at(2.0, 40, 20) - 7.6).abs() < 1e-9);
         assert_eq!(r.time_at(0.1, 20, 90), 0.0);
+    }
+
+    #[test]
+    fn times_through_sections() {
+        let mut r = Record::default();
+        let length = |sensor| (sensor != 9).then_some(u32::from(sensor) * 100);
+        r.note_pass(1, 40, 10.04);
+        assert_eq!(r.passing(1, 40, length), None);
+        // the slowest ride counts
+        r.note_pass(1, 40, 12.0);
+        assert_eq!(r.passes[0].seconds, [10.0, 12.0]);
+        assert_eq!(r.passing(1, 40, length), Some(12.0));
+        assert_eq!(r.passing(1, 60, length), None);
+        // one section says nothing about another one, its length may be wrong
+        assert_eq!(r.passing(3, 40, length), None);
+        r.note_pass(2, 40, 20.0);
+        r.note_pass(2, 40, 25.0);
+        assert_eq!(r.passing(3, 40, length), Some(37.5));
+        assert_eq!(r.passing(9, 40, length), None);
+        // old rides are forgotten
+        for _ in 0..PASSES {
+            r.note_pass(1, 40, 8.0);
+        }
+        assert_eq!(r.passing(1, 40, length), Some(8.0));
+        // a measured speed is enough
+        let mut r = Record::default();
+        r.measured(40, 10.0);
+        assert_eq!(r.passing(3, 40, length), Some(30.0));
     }
 
     #[test]
