@@ -277,6 +277,13 @@ fn second_program_stands_aside() {
         assert!(o.contains("another Hradlo controls"), "{request}: {o}");
     }
     second.ok("look-again");
+    // the state still says "other" for a moment, so wait for the second answer itself
+    let answers = || second.state().matches("Another Hradlo controls").count();
+    let since = Instant::now();
+    while answers() < 2 {
+        assert!(since.elapsed().as_secs() < 5, "no second answer");
+        sleep(Duration::from_millis(50));
+    }
     second.wait_for("\"control\":\"other\"", 5, true);
     first.ok("switch 200 0 1");
     drop(first);
